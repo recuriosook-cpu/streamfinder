@@ -4,6 +4,7 @@ import { createServerClient } from '@supabase/ssr'
 import { requireAdminClient } from '@/lib/service-role'
 import { VENTANA_POR_DEFECTO, esVentana, type Ventana } from '@/lib/metricas-ventanas'
 import { ORIGENES, ORIGEN_DESDE, type Origen } from '@/lib/origen-visitas'
+import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/origen-visitas?dias=7|30 — bloque "De dónde vienen las
@@ -15,6 +16,10 @@ import { ORIGENES, ORIGEN_DESDE, type Origen } from '@/lib/origen-visitas'
  * con las props de entrada del primer `page_view` de cada visita
  * (`lib/referencia.ts`), que existen desde el 17/11/2026. Las visitas sin ese
  * dato salen aparte como `sin_dato`.
+ *
+ * Desde el 29/11/2026 la deja calculada pg_cron cada hora, con 7 y 30 días
+ * (supabase-panel-rapido-2026-11.sql): con 30 días pasaba los 8 s de la
+ * service role y el bloque salía con error. Sin fila fresca, en vivo.
  */
 
 export const runtime = 'nodejs'
@@ -99,7 +104,8 @@ export async function GET(req: NextRequest) {
   }))
   const salida: OrigenVisitasResumen = { dias, estado: 'ok', desde: ORIGEN_DESDE, filas }
 
-  const { data, error } = await admin.rpc('analytics_origen_visitas', { p_dias: dias })
+  const { data, error } = await precalculado(admin, `analytics_origen_visitas:${dias}`, FRESCO_RAPIDO,
+    () => admin.rpc('analytics_origen_visitas', { p_dias: dias }))
   if (faltaLaMigracion(error)) {
     console.warn('[admin/origen-visitas] falta correr supabase-origen-visitas-2026-11.sql')
     return NextResponse.json({ ...salida, estado: 'sin_migracion' })

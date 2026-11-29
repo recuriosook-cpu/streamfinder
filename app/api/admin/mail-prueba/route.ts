@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { requireAdminClient } from '@/lib/service-role'
+import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/mail-prueba — bloque "Prueba mail-1" de `/admin/metricas`.
@@ -77,7 +78,11 @@ export async function GET() {
   if (failure) return failure
 
   const salida: MailPruebaResumen = { prueba: PRUEBA, estado: 'ok', grupos: [] }
-  const { data, error } = await admin.rpc('mail_prueba_resultado', { p_prueba: PRUEBA })
+  // La deja calculada pg_cron cada hora (supabase-panel-rapido-2026-11.sql,
+  // con la prueba escrita ahí: si cambia PRUEBA, cambiar también la clave del
+  // precálculo). Sin fila fresca, en vivo.
+  const { data, error } = await precalculado(admin, `mail_prueba_resultado:${PRUEBA}`, FRESCO_RAPIDO,
+    () => admin.rpc('mail_prueba_resultado', { p_prueba: PRUEBA }))
   if (faltaLaMigracion(error)) return NextResponse.json({ ...salida, estado: 'sin_migracion' })
   if (error) {
     console.error('[admin/mail-prueba]', error.message)

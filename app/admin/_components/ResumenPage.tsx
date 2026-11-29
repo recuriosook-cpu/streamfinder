@@ -4,12 +4,12 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getPosterUrl } from '@/lib/tmdb'
 import type { AdminOverview, Metrica, PorAparato, SiguenConGlynbox } from '@/app/api/admin/overview/route'
-import type { AdminContenido, TopMedia } from '@/app/api/admin/contenido/route'
+import type { ContenidoSemana, TopMedia } from '@/app/api/admin/contenido/route'
 import type { MonitorUltimo } from '@/app/api/admin/monitor/route'
 import { fmtDuracion } from '@/lib/format-duracion'
 import { RefrescoControl, useRefrescoAlVolver } from './Refresco'
 import {
-  Users, FileText, List, Star, Loader2, AlertCircle, Film, Tv,
+  Users, FileText, List, Star, AlertCircle, Film, Tv,
   UserCheck, Eye, Activity, Clock, Smartphone, TrendingUp, TrendingDown, Info, HeartHandshake,
   ShieldCheck, ShieldAlert,
 } from 'lucide-react'
@@ -92,7 +92,7 @@ function SiguenCard({ siguen, cargado }: { siguen: SiguenConGlynbox | null; carg
  * `monitor-glynbox`, 8:00, 15:00 y 22:00). Verde si está todo normal; rojo
  * con lo que se disparó, si no.
  */
-function MonitorCartel({ monitor }: { monitor: MonitorUltimo | null }) {
+function MonitorCartel({ monitor, cargando }: { monitor: MonitorUltimo | null; cargando: boolean }) {
   const c = monitor?.chequeo ?? null
   const hora = c
     ? new Date(c.creadoEn).toLocaleString('es-AR', {
@@ -107,7 +107,7 @@ function MonitorCartel({ monitor }: { monitor: MonitorUltimo | null }) {
       ? 'bg-emerald-900/20 border-emerald-800/60'
       : 'bg-red-900/30 border-red-800'
   const titulo = !c
-    ? 'todavía no corrió'
+    ? cargando ? 'cargando…' : 'todavía no corrió'
     : normal ? 'todo normal' : c.estado === 'alerta' ? 'alerta' : 'no pudo revisar todo'
 
   return (
@@ -130,7 +130,7 @@ function MonitorCartel({ monitor }: { monitor: MonitorUltimo | null }) {
         )}
         {!c && (
           <p className="text-[#A0A0B0] mt-0.5">
-            {monitor ? 'Corre a las 8:00, 15:00 y 22:00.' : 'No se pudo leer /api/admin/monitor.'}
+            {monitor || cargando ? 'Corre a las 8:00, 15:00 y 22:00.' : 'No se pudo leer /api/admin/monitor.'}
           </p>
         )}
       </div>
@@ -214,8 +214,10 @@ function lineasPorAparato(p: PorAparato | null | undefined, unidad: string): str
 }
 
 function MetricaCard({
-  icon, label, metrica, formato, sub, color = 'yellow', contra = 'el período anterior',
+  icon, label, metrica, formato, sub, color = 'yellow', contra = 'el período anterior', cargando = false,
 }: {
+  /** Todavía no llegó el resumen: muestra "…" en vez de "sin datos". */
+  cargando?: boolean
   icon: React.ReactNode
   label: string
   metrica: Metrica
@@ -245,7 +247,7 @@ function MetricaCard({
       </div>
 
       {sinDatos ? (
-        <p className="text-2xl font-black text-zinc-700 italic">sin datos</p>
+        <p className="text-2xl font-black text-zinc-700 italic">{cargando ? '…' : 'sin datos'}</p>
       ) : (
         <p className="text-3xl font-black text-white tabular-nums">{fmt(metrica.valor!)}</p>
       )}
@@ -296,18 +298,22 @@ const SIN_DATOS: Metrica = { valor: null, previo: null, deltaPct: null }
 // ── Main ──────────────────────────────────────────────────────────────────
 
 export default function ResumenPage() {
-  const [loading, setLoading] = useState(true)
+  /**
+   * Qué pedido de la primera carga todavía no volvió. La página se muestra de
+   * entrada y cada bloque dice "cargando" hasta que llega lo suyo: antes un
+   * spinner tapaba todo hasta que terminaban los tres.
+   */
+  const [cargando, setCargando] = useState({ overview: true, contenido: true, monitor: true })
   const [refrescando, setRefrescando] = useState(false)
   const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null)
   const [error,   setError]   = useState<string | null>(null)
 
   const [overview,  setOverview]  = useState<AdminOverview | null>(null)
-  const [contenido, setContenido] = useState<AdminContenido | null>(null)
+  const [contenido, setContenido] = useState<ContenidoSemana | null>(null)
   const [monitor,   setMonitor]   = useState<MonitorUltimo | null>(null)
 
-  // Carga los datos. La primera vez la pantalla está tapada por el spinner
-  // (`loading` arranca en true); las siguientes pasan por `refrescar`, que
-  // deja los números a la vista y sólo hace girar el botón.
+  // Carga los datos. Cada respuesta se pinta apenas llega; en los refrescos
+  // (`refrescar`) los números de antes quedan a la vista y sólo gira el botón.
   const fetchAll = useCallback(async () => {
     // Todo se calcula en el servidor, con service role: desde el navegador las
     // consultas pasan por RLS (no se ve a los usuarios privados) y PostgREST
@@ -317,19 +323,24 @@ export default function ResumenPage() {
         .then(async r => (r.ok ? ((await r.json()) as T) : null))
         .catch(() => null)
 
-    const [ov, cont, mon] = await Promise.all([
-      pedir<AdminOverview>('/api/admin/overview'),
-      pedir<AdminContenido>('/api/admin/contenido'),
-      pedir<MonitorUltimo>('/api/admin/monitor'),
+    const cargar = <T,>(url: string, poner: (d: T | null) => void, clave: keyof typeof cargando) =>
+      pedir<T>(url).then(d => {
+        poner(d)
+        setCargando(c => (c[clave] ? { ...c, [clave]: false } : c))
+        return d
+      })
+
+    // Resumen sólo usa la parte de la semana (totales, 7 días y top de la
+    // semana): los top de siempre son de Métricas.
+    const [ov, cont] = await Promise.all([
+      cargar<AdminOverview>('/api/admin/overview', setOverview, 'overview'),
+      cargar<ContenidoSemana>('/api/admin/contenido?parte=semana', setContenido, 'contenido'),
+      cargar<MonitorUltimo>('/api/admin/monitor', setMonitor, 'monitor'),
     ])
 
     const fallas = [!ov && '/api/admin/overview', !cont && '/api/admin/contenido'].filter(Boolean)
     setError(fallas.length > 0 ? `No se pudo leer ${fallas.join(' y ')}: parte del resumen no se muestra.` : null)
 
-    setOverview(ov)
-    setContenido(cont)
-    setMonitor(mon)
-    setLoading(false)
     setRefrescando(false)
     setActualizadoEn(new Date())
   }, [])
@@ -344,14 +355,6 @@ export default function ResumenPage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void fetchAll() }, [fetchAll])
   useRefrescoAlVolver(refrescar, actualizadoEn)
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 size={28} className="animate-spin text-[#FFFD02]" />
-      </div>
-    )
-  }
 
   // `?? null` y no `!`: si el deploy del endpoint todavía no salió, la
   // respuesta vieja no trae `actividad` y las tarjetas caen en "sin datos" en
@@ -400,7 +403,7 @@ export default function ResumenPage() {
           </div>
         )}
 
-        <MonitorCartel monitor={monitor} />
+        <MonitorCartel monitor={monitor} cargando={cargando.monitor} />
 
         {/* Stats cards */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
@@ -428,7 +431,9 @@ export default function ResumenPage() {
                     ? 'No se pudo calcular (el detalle está en los logs, [admin/overview])'
                     : overview
                       ? 'Falta correr supabase-metricas-2026-10.sql'
-                      : 'No se pudo cargar el resumen'
+                      : cargando.overview
+                        ? 'Cargando…'
+                        : 'No se pudo cargar el resumen'
                 : overview.activos7d != null
                   ? `${overview.activos7d.toLocaleString('es-AR')} en 7 días · web y app`
                   : 'Web y app'
@@ -472,6 +477,8 @@ export default function ResumenPage() {
                   incompletos: el número es un piso, no el total. Los eventos de crawlers están
                   excluidos (<code className="text-[#A0A0B0]">is_bot = false</code>).
                 </>
+              ) : !act && cargando.overview ? (
+                <>Cargando la actividad…</>
               ) : act?.fallo ? (
                 <>
                   <span className="text-white font-medium">No se pudo leer la actividad.</span>{' '}
@@ -492,6 +499,7 @@ export default function ResumenPage() {
 
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
             <MetricaCard
+              cargando={cargando.overview}
               icon={<Users size={20} />}
               label="Se conectaron hoy"
               metrica={act?.conectadosHoy ?? SIN_DATOS}
@@ -507,6 +515,7 @@ export default function ResumenPage() {
               color="yellow"
             />
             <MetricaCard
+              cargando={cargando.overview}
               icon={<UserCheck size={20} />}
               label="Se conectaron esta semana"
               metrica={act?.conectadosSemana ?? SIN_DATOS}
@@ -515,6 +524,7 @@ export default function ResumenPage() {
               color="green"
             />
             <MetricaCard
+              cargando={cargando.overview}
               icon={<Eye size={20} />}
               label="Sin sesión hoy"
               metrica={act?.anonimosHoy ?? SIN_DATOS}
@@ -523,6 +533,7 @@ export default function ResumenPage() {
               color="blue"
             />
             <MetricaCard
+              cargando={cargando.overview}
               icon={<Activity size={20} />}
               label="Sesiones hoy"
               metrica={act?.sesionesHoy ?? SIN_DATOS}
@@ -531,6 +542,7 @@ export default function ResumenPage() {
               color="teal"
             />
             <MetricaCard
+              cargando={cargando.overview}
               icon={<Clock size={20} />}
               label="Duración promedio de sesión"
               metrica={act?.duracionSesion ?? SIN_DATOS}
@@ -545,6 +557,7 @@ export default function ResumenPage() {
             />
             {act?.appUso.disponible ? (
               <MetricaCard
+                cargando={cargando.overview}
                 icon={<Smartphone size={20} />}
                 label="Usan la app (últimos 30 días)"
                 // Instalaciones, no usuarios: un `anon_id` de la app con algún
@@ -556,6 +569,7 @@ export default function ResumenPage() {
               />
             ) : (
               <MetricaCard
+                cargando={cargando.overview}
                 icon={<Smartphone size={20} />}
                 label="Con notificaciones de la app"
                 // Sin el SQL nuevo queda el número viejo, con el nombre que le
@@ -590,7 +604,7 @@ export default function ResumenPage() {
           <h2 className="text-sm font-semibold text-white mb-1">Registros por mes — últimos 12 meses</h2>
           <p className="text-xs text-[#A0A0B0] mb-5">Fecha de alta real, desde auth.users</p>
           {!overview ? (
-            <p className="text-[#A0A0B0] text-sm py-12 text-center">Sin datos</p>
+            <p className="text-[#A0A0B0] text-sm py-12 text-center">{cargando.overview ? 'Cargando…' : 'Sin datos'}</p>
           ) : (
             <ResponsiveContainer width="100%" height={200}>
               <LineChart data={overview.registrosPorMes} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
@@ -651,7 +665,7 @@ export default function ResumenPage() {
               Más calificadas esta semana
             </h2>
             {topRated.length === 0
-              ? <p className="text-[#A0A0B0] text-sm py-6 text-center">Sin calificaciones esta semana</p>
+              ? <p className="text-[#A0A0B0] text-sm py-6 text-center">{!contenido && cargando.contenido ? 'Cargando…' : 'Sin calificaciones esta semana'}</p>
               : (
                 <div className="space-y-3">
                   {topRated.map((item, i) => (
@@ -687,7 +701,7 @@ export default function ResumenPage() {
               Más agregadas a &quot;Ver después&quot; esta semana
             </h2>
             {topWatchlist.length === 0
-              ? <p className="text-[#A0A0B0] text-sm py-6 text-center">Sin actividad esta semana</p>
+              ? <p className="text-[#A0A0B0] text-sm py-6 text-center">{!contenido && cargando.contenido ? 'Cargando…' : 'Sin actividad esta semana'}</p>
               : (
                 <div className="space-y-3">
                   {topWatchlist.map((item, i) => (

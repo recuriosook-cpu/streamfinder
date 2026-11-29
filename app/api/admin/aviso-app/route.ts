@@ -12,12 +12,12 @@ import { VENTANAS, VENTANA_POR_DEFECTO, type Ventana } from '@/lib/metricas-vent
  * - Totales y serie por día: de `analytics_dia_evento` (el resumen diario de
  *   todos los eventos, sin bots, que arma `analytics_resumir` cada hora).
  *   `personas` es la suma de personas distintas de cada día.
- * - Reparto por tienda: conteos sobre `analytics_events`, que guarda estos
- *   eventos 60 días (no están entre los "masivos" de `analytics_limpiar`).
- * - Descartes (`aviso_app_descartado`, desde el 17/11/2026): por qué no salió
- *   al entrar, también contados sobre `analytics_events`.
- *
- * Sin funciones nuevas en la base: todo con lo que ya existe.
+ * - Reparto por tienda y descartes (`aviso_app_descartado`, desde el
+ *   17/11/2026: por qué no salió al entrar): conteos sobre `analytics_events`,
+ *   que guarda estos eventos 60 días (no están entre los "masivos" de
+ *   `analytics_limpiar`). Hasta el 29/11/2026 eran 14 `count exact` sueltos;
+ *   ahora `admin_aviso_app_conteos` los hace en una pasada
+ *   (supabase-panel-rapido-2026-11.sql), con las mismas condiciones.
  */
 
 export const runtime = 'nodejs'
@@ -86,6 +86,11 @@ export interface AvisoAppResumen {
   serie: { dia: string; mostrado: number; descargar: number; seguirWeb: number }[]
 }
 
+/** Lo que devuelve `admin_aviso_app_conteos`. */
+type Conteos =
+  Record<(typeof TIENDAS)[number], Record<Evento, number>> &
+  { mostrado: number; buscador: number; buscadorDespues: number; enApp: number; senales: Record<(typeof SENALES)[number], number> }
+
 const CLAVE: Record<Evento, 'mostrado' | 'descargar' | 'seguirWeb'> = {
   aviso_app_mostrado: 'mostrado',
   aviso_app_descargar: 'descargar',
@@ -119,36 +124,12 @@ export async function GET(req: NextRequest) {
   // Para los conteos por tienda: desde las 0 h de Argentina (UTC−3) del primer día.
   const desdeInstante = `${desdeDia}T03:00:00Z`
 
-  const contar = (nombre: string, prop: string, valor: string) =>
-    admin.from('analytics_events')
-      .select('*', { count: 'exact', head: true })
-      .eq('name', nombre)
-      .eq('is_bot', false)
-      .eq(`props->>${prop}`, valor)
-      .gte('created_at', desdeInstante)
-
   // Lo de la 2ª página se cuenta sólo desde que existe el descarte: antes no
-  // hay contra qué compararlo y el porcentaje pasaba del 100%.
+  // hay contra qué compararlo y el porcentaje pasaba del 100%. Los conteos por
+  // tienda y los descartes van desde el comienzo de la ventana.
   const desdeDescartes = desdeInstante > DESCARTES_DESDE ? desdeInstante : DESCARTES_DESDE
-  const mostradoDesde = (entrada?: string) => {
-    let q = admin.from('analytics_events')
-      .select('*', { count: 'exact', head: true })
-      .eq('name', 'aviso_app_mostrado')
-      .eq('is_bot', false)
-      .gte('created_at', desdeDescartes)
-    if (entrada) q = q.eq('props->>entrada', entrada)
-    return q
-  }
 
-  const descartes = Promise.all([
-    mostradoDesde(),
-    contar('aviso_app_descartado', 'motivo', 'buscador'),
-    mostradoDesde('buscador'),
-    contar('aviso_app_descartado', 'motivo', 'en_app'),
-    ...SENALES.map(senal => contar('aviso_app_descartado', 'senal', senal)),
-  ])
-
-  const [resumen, primero, ...porTienda] = await Promise.all([
+  const [resumen, primero, conteosRes] = await Promise.all([
     admin.from('analytics_dia_evento')
       .select('dia, name, eventos, personas')
       .in('name', EVENTOS as unknown as string[])
@@ -159,19 +140,16 @@ export async function GET(req: NextRequest) {
       .eq('name', 'aviso_app_mostrado')
       .order('dia', { ascending: true })
       .limit(1),
-    ...TIENDAS.flatMap(tienda => EVENTOS.map(nombre =>
-      admin.from('analytics_events')
-        .select('*', { count: 'exact', head: true })
-        .eq('name', nombre)
-        .eq('is_bot', false)
-        .eq('props->>tienda', tienda)
-        .gte('created_at', desdeInstante))),
+    admin.rpc('admin_aviso_app_conteos', { p_desde: desdeInstante, p_desde_descartes: desdeDescartes }),
   ])
 
   if (resumen.error) {
     console.error('[admin/aviso-app]', resumen.error.message)
     return NextResponse.json({ message: resumen.error.message }, { status: 500 })
   }
+  // Sin los conteos quedan en cero, como cuando fallaba un `count`; se avisa en el log.
+  if (conteosRes.error) console.error('[admin/aviso-app] admin_aviso_app_conteos:', conteosRes.error.message)
+  const conteos = (conteosRes.data ?? null) as Conteos | null
 
   const vacio = () => ({ veces: 0, personas: 0 })
   const salida: AvisoAppResumen = {
@@ -195,13 +173,12 @@ export async function GET(req: NextRequest) {
     serie: Array.from({ length: dias }, (_, i) => ({ dia: restarDias(hoy, dias - 1 - i), mostrado: 0, descargar: 0, seguirWeb: 0 })),
   }
 
-  const [mostrado, buscador, buscadorDespues, enApp, ...porSenal] = await descartes
   salida.descartado.desde = desdeDescartes
-  salida.descartado.mostrado = mostrado.count ?? 0
-  salida.descartado.buscador = buscador.count ?? 0
-  salida.descartado.buscadorDespues = buscadorDespues.count ?? 0
-  salida.descartado.enApp = enApp.count ?? 0
-  SENALES.forEach((senal, i) => { salida.descartado.enAppPorSenal[senal] = porSenal[i].count ?? 0 })
+  salida.descartado.mostrado = Number(conteos?.mostrado ?? 0)
+  salida.descartado.buscador = Number(conteos?.buscador ?? 0)
+  salida.descartado.buscadorDespues = Number(conteos?.buscadorDespues ?? 0)
+  salida.descartado.enApp = Number(conteos?.enApp ?? 0)
+  SENALES.forEach(senal => { salida.descartado.enAppPorSenal[senal] = Number(conteos?.senales?.[senal] ?? 0) })
 
   const porDia = new Map(salida.serie.map(f => [f.dia, f]))
   for (const r of (resumen.data ?? []) as { dia: string; name: Evento; eventos: number; personas: number }[]) {
@@ -213,8 +190,8 @@ export async function GET(req: NextRequest) {
     if (fila) fila[k] += r.eventos
   }
 
-  TIENDAS.forEach((tienda, t) => EVENTOS.forEach((nombre, e) => {
-    salida.porTienda[tienda][CLAVE[nombre]] = porTienda[t * EVENTOS.length + e].count ?? 0
+  TIENDAS.forEach(tienda => EVENTOS.forEach(nombre => {
+    salida.porTienda[tienda][CLAVE[nombre]] = Number(conteos?.[tienda]?.[nombre] ?? 0)
   }))
 
   return NextResponse.json(salida, { headers: { 'Cache-Control': 'private, no-store' } })

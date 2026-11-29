@@ -3,7 +3,7 @@ import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { requireAdminClient } from '@/lib/service-role'
-import { fetchAllRows, mesAR } from '@/lib/admin-filas'
+import { mesAR } from '@/lib/admin-filas'
 import { ALL_PLATFORMS, LOGOS_TMDB } from '@/lib/providers'
 import { normalizeSavedPlatforms } from '@/lib/onboarding'
 import { nombresDeProveedores } from '@/lib/nombres-plataformas'
@@ -255,62 +255,33 @@ const OVERVIEW_TTL = 60_000
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-interface AuthUserLite {
-  created_at: string
-  email_confirmed_at: string | null
-}
-
 /**
- * Trae `auth.users` completo vía la Admin API, paginando de a 1000.
+ * Lo que sale de `auth.users` y `profiles`, ya contado en la base por
+ * `admin_overview_conteos()` (supabase-panel-rapido-2026-11.sql).
  *
- * No hay forma de contar sobre `auth.users` con PostgREST: el schema `auth` no
- * está expuesto. Con ~115 usuarios esto es una sola página; el bucle está para
- * cuando deje de serlo.
+ * Hasta el 29/11/2026 se bajaban las dos tablas enteras (13.429 usuarios: 14
+ * páginas de la Admin API y 14 tandas de PostgREST, una detrás de otra) para
+ * contarlas acá. Las plataformas vienen agrupadas por combinación tal cual
+ * está guardada: la normalización (ids viejos canonizados) sigue siendo la de
+ * `normalizeSavedPlatforms`, aplicada a cada combinación con su peso.
  */
-async function fetchAuthUsers(admin: SupabaseClient): Promise<AuthUserLite[]> {
-  const out: AuthUserLite[] = []
-  let page = 1
-  // eslint-disable-next-line no-constant-condition
-  while (true) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 })
-    if (error) throw new Error(`listUsers falló: ${error.message}`)
-    if (!data?.users?.length) break
-    for (const u of data.users) {
-      out.push({
-        created_at: u.created_at,
-        // El tipo del SDK lo marca opcional; normalizamos a null.
-        email_confirmed_at: (u.email_confirmed_at as string | undefined) ?? null,
-      })
-    }
-    if (data.users.length < 1000) break
-    page++
-  }
-  return out
+interface Conteos {
+  usuarios: number
+  confirmados: number
+  /** Altas por mes de Argentina, todos los meses (la ruta se queda con 12). */
+  meses: { mes: string; total: number }[]
+  perfiles: number
+  completado: number
+  salteado: number
+  plataformas: { ids: (string | number)[]; n: number }[]
+  /** Sólo con país real: `country` y `country_source` no vacíos. */
+  paises: { country: string; n: number }[]
 }
 
-interface PerfilFila {
-  country: string | null
-  /** 'auto' | 'manual' | null. Ver `supabase-pais-real-2026-10.sql`. */
-  country_source: string | null
-  favorite_platforms: (string | number)[] | null
-  onboarding_completed_at: string | null
-  onboarding_skipped: boolean | null
-}
-
-/**
- * Los perfiles, con `country_source` si la columna ya existe. Si todavía no se
- * corrió la migración se leen sin ella: el resto del resumen no tiene por qué
- * caerse, y "Usuarios por país" queda vacío, que es lo correcto.
- */
-async function fetchProfiles(admin: SupabaseClient): Promise<PerfilFila[]> {
-  const base = 'country, favorite_platforms, onboarding_completed_at, onboarding_skipped'
-  try {
-    return await fetchAllRows<PerfilFila>(admin, 'profiles', `${base}, country_source`)
-  } catch (err) {
-    console.warn('[admin/overview] perfiles sin country_source:', (err as Error).message)
-    const filas = await fetchAllRows<Omit<PerfilFila, 'country_source'>>(admin, 'profiles', base)
-    return filas.map(f => ({ ...f, country_source: null }))
-  }
+async function fetchConteos(admin: SupabaseClient): Promise<Conteos> {
+  const { data, error } = await admin.rpc('admin_overview_conteos')
+  if (error) throw new Error(`admin_overview_conteos: ${error.message}`)
+  return data as Conteos
 }
 
 // ── Actividad (analytics) ─────────────────────────────────────────────────
@@ -586,11 +557,11 @@ async function buildActividad(admin: SupabaseClient): Promise<ActividadResumen> 
 // ── Cálculo ────────────────────────────────────────────────────────────────
 
 async function buildOverview(admin: SupabaseClient): Promise<AdminOverview> {
-  const [authUsers, profiles, actividad, siguen] = await Promise.all([
-    fetchAuthUsers(admin),
-    fetchProfiles(admin),
+  const [conteos, actividad, siguen, delCatalogo] = await Promise.all([
+    fetchConteos(admin),
     buildActividad(admin),
     leerSiguen(admin),
+    nombresDeProveedores().catch(() => new Map<number, { nombre: string; logoPath: string | null }>()),
   ])
 
   // ── Registros por mes (12 meses), con la fecha REAL de auth.users ────────
@@ -605,9 +576,8 @@ async function buildOverview(admin: SupabaseClient): Promise<AdminOverview> {
     monthBuckets[k] = 0
     monthOrder.push(k)
   }
-  for (const u of authUsers) {
-    const k = mesAR(u.created_at)
-    if (k in monthBuckets) monthBuckets[k]++
+  for (const m of conteos.meses) {
+    if (m.mes in monthBuckets) monthBuckets[m.mes] += Number(m.total)
   }
   const registrosPorMes = monthOrder.map(mes => ({ mes, total: monthBuckets[mes] }))
 
@@ -615,7 +585,8 @@ async function buildOverview(admin: SupabaseClient): Promise<AdminOverview> {
   // El trigger on_auth_user_created crea el profile en el signUp, antes de que
   // el usuario confirme. Así que "registrosTotales" incluye a gente que nunca
   // volvió del mail.
-  const confirmados = authUsers.filter(u => u.email_confirmed_at != null).length
+  const confirmados = Number(conteos.confirmados)
+  const registrosTotales = Number(conteos.usuarios)
 
   // ── Actividad ────────────────────────────────────────────────────────────
   // De los eventos, web y app: ver `activos7d` en `AdminOverview`.
@@ -627,29 +598,28 @@ async function buildOverview(admin: SupabaseClient): Promise<AdminOverview> {
   // que handleFinish(). La única señal de completado real es el timestamp.
   // El orden importa — se evalúa completado antes que salteado para que un
   // perfil con las dos marcas no se cuente dos veces.
-  let completadoReal = 0
-  let salteado = 0
-  let abandonado = 0
-  for (const p of profiles) {
-    if (p.onboarding_completed_at != null) completadoReal++
-    else if (p.onboarding_skipped === true) salteado++
-    else abandonado++
-  }
+  const totalPerfiles = Number(conteos.perfiles)
+  const completadoReal = Number(conteos.completado)
+  const salteado = Number(conteos.salteado)
+  const abandonado = totalPerfiles - completadoReal - salteado
 
   // ── Plataformas favoritas ────────────────────────────────────────────────
   // Las que cada uno eligió en el onboarding (web o app), no el proveedor de
   // los títulos que marcó con "Me gusta": ese lo guardaba sólo la web, crudo
   // de TMDB y de cualquier país ("Sooner Amazon Channel"). Ids viejos
-  // canonizados (384 → 1899) y nombres de `ALL_PLATFORMS`.
+  // canonizados (384 → 1899) y nombres de `ALL_PLATFORMS`. Cada combinación
+  // guardada viene una vez con cuántos perfiles la tienen, en el orden del
+  // primer perfil (por id) que la tiene: así un id fuera de `ALL_PLATFORMS`
+  // entra al mapa en el mismo lugar que cuando se recorrían los perfiles.
   const provCounts = new Map<number, number>(ALL_PLATFORMS.map(pl => [pl.id, 0]))
   let conPlataformas = 0
-  for (const p of profiles) {
-    const ids = normalizeSavedPlatforms(p.favorite_platforms)
+  for (const combo of conteos.plataformas) {
+    const ids = normalizeSavedPlatforms(combo.ids)
     if (ids.length === 0) continue
-    conPlataformas++
-    for (const id of ids) provCounts.set(id, (provCounts.get(id) ?? 0) + 1)
+    const n = Number(combo.n)
+    conPlataformas += n
+    for (const id of ids) provCounts.set(id, (provCounts.get(id) ?? 0) + n)
   }
-  const delCatalogo = await nombresDeProveedores().catch(() => new Map<number, { nombre: string; logoPath: string | null }>())
   const plataformasFavoritas = [...provCounts.entries()]
     .map(([id, count]) => {
       const pl = ALL_PLATFORMS.find(x => x.id === id)
@@ -670,32 +640,31 @@ async function buildOverview(admin: SupabaseClient): Promise<AdminOverview> {
   // de antes de la detección, y contarlo mostraría una distribución inventada.
   const countryCounts: Record<string, number> = {}
   let conPais = 0
-  for (const p of profiles) {
-    if (!p.country || !p.country_source) continue
-    conPais++
-    countryCounts[p.country] = (countryCounts[p.country] ?? 0) + 1
+  for (const c of conteos.paises) {
+    conPais += Number(c.n)
+    countryCounts[c.country] = (countryCounts[c.country] ?? 0) + Number(c.n)
   }
   const paises = Object.entries(countryCounts)
     // Todos, no un top: el panel los muestra en una grilla.
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([country, count]) => ({ country, count }))
-  const paisesCobertura = { conPais, total: profiles.length }
+  const paisesCobertura = { conPais, total: totalPerfiles }
 
   return {
     registrosPorMes,
-    registrosTotales: authUsers.length,
+    registrosTotales,
     confirmados,
-    sinConfirmar: authUsers.length - confirmados,
+    sinConfirmar: registrosTotales - confirmados,
     activos7d,
     activos30d,
     onboarding: {
       completadoReal,
       salteado,
       abandonado,
-      total: profiles.length,
+      total: totalPerfiles,
     },
     plataformasFavoritas,
-    plataformasCobertura: { conPlataformas, total: profiles.length },
+    plataformasCobertura: { conPlataformas, total: totalPerfiles },
     paises,
     paisesCobertura,
     actividad,

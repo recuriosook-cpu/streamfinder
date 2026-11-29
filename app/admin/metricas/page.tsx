@@ -3,14 +3,14 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getPosterUrl } from '@/lib/tmdb'
-import { Film, Tv, Loader2, AlertTriangle, CheckCircle2, SkipForward, LogOut } from 'lucide-react'
+import { Film, Tv, AlertTriangle, CheckCircle2, SkipForward, LogOut } from 'lucide-react'
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis,
   Tooltip, CartesianGrid, LineChart, Line,
 } from 'recharts'
 import { GrillaPaises, GrillaPlataformas } from '@/app/admin/_components/GrillasMetricas'
 import type { AdminOverview } from '@/app/api/admin/overview/route'
-import type { AdminContenido } from '@/app/api/admin/contenido/route'
+import type { ContenidoHistorico } from '@/app/api/admin/contenido/route'
 import { LandingDescargarPanel } from '@/app/admin/_components/LandingDescargarPanel'
 import { GooglePlayPanel } from '@/app/admin/_components/GooglePlayPanel'
 import { AvisoAppPanel } from '@/app/admin/_components/AvisoAppPanel'
@@ -55,26 +55,29 @@ function OnboardingCard({
 }
 
 export default function MetricasPage() {
-  const [loading, setLoading] = useState(true)
+  /**
+   * Qué pedido de la primera carga todavía no volvió. La página y los paneles
+   * se muestran de entrada (cada panel pide lo suyo al montarse); antes un
+   * spinner tapaba todo hasta que volvían overview y contenido, y recién ahí
+   * los paneles arrancaban a pedir.
+   */
+  const [cargando, setCargando] = useState({ overview: true, contenido: true })
   const [refrescando, setRefrescando] = useState(false)
   const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null)
   /** Sube en cada refresco; los paneles lo escuchan para volver a pedir lo suyo. */
   const [recarga, setRecarga] = useState(0)
 
   const [overview,  setOverview]  = useState<AdminOverview | null>(null)
-  const [contenido, setContenido] = useState<AdminContenido | null>(null)
+  const [contenido, setContenido] = useState<ContenidoHistorico | null>(null)
 
   useEffect(() => { fetchAll() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useRefrescoAlVolver(fetchAll, actualizadoEn)
 
   async function fetchAll() {
-    // La primera carga tapa la pantalla con el spinner. Las siguientes dejan
-    // los gráficos a la vista y sólo hacen girar el botón.
+    // En los refrescos los gráficos quedan a la vista y sólo gira el botón.
     if (actualizadoEn) {
       setRefrescando(true)
       setRecarga(n => n + 1)
-    } else {
-      setLoading(true)
     }
 
     // Todo sale del servidor, con service role. Desde el navegador las
@@ -86,23 +89,21 @@ export default function MetricasPage() {
         .then(async r => (r.ok ? ((await r.json()) as T) : null))
         .catch(() => null)
 
-    const [ov, cont] = await Promise.all([
-      pedir<AdminOverview>('/api/admin/overview'),
-      pedir<AdminContenido>('/api/admin/contenido'),
+    // Cada respuesta se pinta apenas llega.
+    await Promise.all([
+      pedir<AdminOverview>('/api/admin/overview').then(ov => {
+        setOverview(ov)
+        setCargando(c => ({ ...c, overview: false }))
+      }),
+      pedir<ContenidoHistorico>('/api/admin/contenido?parte=historico').then(cont => {
+        setContenido(cont)
+        setCargando(c => ({ ...c, contenido: false }))
+      }),
     ])
 
-    setOverview(ov)
-    setContenido(cont)
-    setLoading(false)
     setRefrescando(false)
     setActualizadoEn(new Date())
   }
-
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center">
-      <Loader2 size={28} className="animate-spin text-[#FFFD02]" />
-    </div>
-  )
 
   const byHour = (contenido?.porHora ?? []).map(h => ({
     hour: `${String(h.hora).padStart(2, '0')}h`,
@@ -178,7 +179,7 @@ export default function MetricasPage() {
             {' '}<code className="text-zinc-500">onboarding_completed</code> por sí solo mezcla completado con salteado
           </p>
           {!overview ? (
-            <p className="text-[#A0A0B0] text-sm py-6 text-center">Sin datos</p>
+            <p className="text-[#A0A0B0] text-sm py-6 text-center">{cargando.overview ? 'Cargando…' : 'Sin datos'}</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <OnboardingCard
@@ -227,7 +228,7 @@ export default function MetricasPage() {
             {overview && ` · ${overview.registrosTotales} en total, ${overview.sinConfirmar} sin confirmar el email`}
           </p>
           {!overview ? (
-            <p className="text-[#A0A0B0] text-sm py-12 text-center">Sin datos</p>
+            <p className="text-[#A0A0B0] text-sm py-12 text-center">{cargando.overview ? 'Cargando…' : 'Sin datos'}</p>
           ) : (
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={overview.registrosPorMes} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
