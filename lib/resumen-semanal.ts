@@ -3,7 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ALL_PLATFORMS, PLATAFORMAS_GRANDES } from './providers'
 import { elegidasEnElPais, plataformasDelPais, type PlataformaPais } from './plataformas-pais'
-import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage } from './expo-push'
+import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage, type ExpoTicketRef } from './expo-push'
 import { envioApagado, faltaLaTabla } from './push-envios'
 import { idiomaDe, idiomaTmdb, idiomasDe, type Idioma } from './idioma'
 
@@ -65,8 +65,6 @@ const TITULO_POR_IDIOMA: Record<Idioma, string> = {
 export const LIMITE_NOTIFICACIONES = 3
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
-/** Una corrida real por semana: si Vercel dispara el cron dos veces, la segunda no hace nada. */
-const ENTRE_CORRIDAS_MS = 5 * DIA_MS
 
 /** Argentina no tiene horario de verano: siempre UTC-3. */
 const AR_OFFSET_MS = 3 * 60 * 60 * 1000
@@ -155,72 +153,96 @@ interface Candidato {
   popularidad: number
 }
 
+/** Una ficha de TMDB con sólo lo que se usa, para todos los países a la vez. */
+interface FichaGuardada {
+  nombre: string
+  generos: number[]
+  porPais: Record<string, Ficha['proveedores']>
+}
+
+/** Más que esto en memoria y se empieza de cero (cada ficha guardada pesa ~1 KB). */
+const TMDB_MAXIMO = 30_000
+
 /**
  * Las mismas fichas y los mismos estrenos se repiten entre personas: cada
- * pedido a TMDB se hace una sola vez por corrida.
+ * pedido a TMDB se hace una sola vez, y lo que se guarda es lo recortado (no
+ * la respuesta entera), así la memoria sirve para toda la corrida: todas las
+ * tandas que caen en la misma instancia (ver `tmdbCompartido`). Un pedido que
+ * falla no se guarda: se vuelve a intentar con la persona siguiente.
  */
 class Tmdb {
   private memoria = new Map<string, Promise<unknown>>()
-  private listas = new Map<string, Promise<PlataformaPais[] | null>>()
 
   constructor(private key: string) {}
 
-  /** Las plataformas del país, una vez por corrida. `null` si TMDB no respondió. */
-  plataformasDe(pais: string): Promise<PlataformaPais[] | null> {
-    let lista = this.listas.get(pais)
-    if (!lista) {
-      lista = plataformasDelPais(pais).catch(() => null)
-      this.listas.set(pais, lista)
-    }
-    return lista
-  }
-
-  private get<T>(ruta: string, params: Record<string, string> = {}): Promise<T | null> {
-    const qs = new URLSearchParams({ api_key: this.key, language: 'es-AR', ...params })
-    const url = `${TMDB}${ruta}?${qs}`
-    let p = this.memoria.get(url) as Promise<T | null> | undefined
+  private recordar<T>(clave: string, fn: () => Promise<T | null>): Promise<T | null> {
+    let p = this.memoria.get(clave) as Promise<T | null> | undefined
     if (!p) {
-      p = fetch(url, { cache: 'no-store' })
-        .then(r => (r.ok ? (r.json() as Promise<T>) : null))
-        .catch(() => null)
-      this.memoria.set(url, p)
+      if (this.memoria.size >= TMDB_MAXIMO) this.memoria.clear()
+      p = fn().catch(() => null)
+      this.memoria.set(clave, p)
+      p.then(v => { if (v === null) this.memoria.delete(clave) })
     }
     return p
   }
 
-  async ficha(mediaType: MediaType, id: number, pais: string): Promise<Ficha | null> {
-    type Proveedor = { provider_id: number; provider_name: string }
-    const json = await this.get<{
-      title?: string; name?: string
-      genres?: { id: number }[]
-      'watch/providers'?: { results?: Record<string, { flatrate?: Proveedor[]; free?: Proveedor[]; ads?: Proveedor[] }> }
-    }>(`/${mediaType}/${id}`, { append_to_response: 'watch/providers' })
-    if (!json) return null
-    const nombre = (mediaType === 'movie' ? json.title : json.name)?.trim()
-    if (!nombre) return null
+  /** Las plataformas del país. `null` si TMDB no respondió. */
+  plataformasDe(pais: string): Promise<PlataformaPais[] | null> {
+    return this.recordar(`plataformas:${pais}`, () => plataformasDelPais(pais))
+  }
 
-    const region = json['watch/providers']?.results?.[pais]
-    const proveedores: Ficha['proveedores'] = []
-    for (const p of [...(region?.flatrate ?? []), ...(region?.free ?? []), ...(region?.ads ?? [])]) {
-      if (!proveedores.some(x => x.id === p.provider_id)) {
-        proveedores.push({ id: p.provider_id, nombre: p.provider_name })
+  private async get<T>(ruta: string, params: Record<string, string> = {}): Promise<T | null> {
+    const qs = new URLSearchParams({ api_key: this.key, language: 'es-AR', ...params })
+    const r = await fetch(`${TMDB}${ruta}?${qs}`, { cache: 'no-store' })
+    return r.ok ? ((await r.json()) as T) : null
+  }
+
+  private fichaGuardada(mediaType: MediaType, id: number): Promise<FichaGuardada | null> {
+    return this.recordar(`ficha:${mediaType}:${id}`, async () => {
+      type Proveedor = { provider_id: number; provider_name: string }
+      const json = await this.get<{
+        title?: string; name?: string
+        genres?: { id: number }[]
+        'watch/providers'?: { results?: Record<string, { flatrate?: Proveedor[]; free?: Proveedor[]; ads?: Proveedor[] }> }
+      }>(`/${mediaType}/${id}`, { append_to_response: 'watch/providers' })
+      if (!json) return null
+      const nombre = (mediaType === 'movie' ? json.title : json.name)?.trim()
+      // Sin nombre no sirve, pero la respuesta llegó: se guarda para no volver a pedirla.
+      const porPais: FichaGuardada['porPais'] = {}
+      for (const [pais, region] of Object.entries(json['watch/providers']?.results ?? {})) {
+        const proveedores: Ficha['proveedores'] = []
+        for (const p of [...(region?.flatrate ?? []), ...(region?.free ?? []), ...(region?.ads ?? [])]) {
+          if (!proveedores.some(x => x.id === p.provider_id)) {
+            proveedores.push({ id: p.provider_id, nombre: p.provider_name })
+          }
+        }
+        if (proveedores.length > 0) porPais[pais] = proveedores
       }
-    }
-    return {
-      nombre,
-      generos: generosComoPelicula((json.genres ?? []).map(g => g.id)),
-      proveedores,
-    }
+      return { nombre: nombre ?? '', generos: generosComoPelicula((json.genres ?? []).map(g => g.id)), porPais }
+    })
+  }
+
+  async ficha(mediaType: MediaType, id: number, pais: string): Promise<Ficha | null> {
+    const f = await this.fichaGuardada(mediaType, id)
+    if (!f || !f.nombre) return null
+    return { nombre: f.nombre, generos: f.generos, proveedores: f.porPais[pais] ?? [] }
   }
 
   /** Estrenos recientes disponibles hoy en alguna de esas plataformas, en ese país. */
-  async estrenos(mediaType: MediaType, proveedores: number[], pais: string): Promise<Candidato[]> {
+  estrenos(mediaType: MediaType, proveedores: number[], pais: string): Promise<Candidato[]> {
+    const lista = [...proveedores].sort((a, b) => a - b).join('|')
+    return this.recordar(`estrenos:${mediaType}:${pais}:${lista}:${fechaArgentina(0)}`, () =>
+      this.estrenosDeTmdb(mediaType, lista, pais)
+    ).then(c => c ?? [])
+  }
+
+  private async estrenosDeTmdb(mediaType: MediaType, lista: string, pais: string): Promise<Candidato[] | null> {
     const hoy = fechaArgentina(0)
     const desde = fechaArgentina(mediaType === 'movie' ? 180 : 90)
     const campo = mediaType === 'movie' ? 'primary_release_date' : 'first_air_date'
     const params = {
       watch_region: pais,
-      with_watch_providers: [...proveedores].sort((a, b) => a - b).join('|'),
+      with_watch_providers: lista,
       with_watch_monetization_types: 'flatrate|free|ads',
       sort_by: 'popularity.desc',
       include_adult: 'false',
@@ -230,8 +252,10 @@ class Tmdb {
     }
     type Resultado = { id: number; genre_ids?: number[]; vote_average?: number; popularity?: number }
     const paginas = await Promise.all(
-      ['1', '2'].map(page => this.get<{ results?: Resultado[] }>(`/discover/${mediaType}`, { ...params, page }))
+      ['1', '2'].map(page => this.get<{ results?: Resultado[] }>(`/discover/${mediaType}`, { ...params, page }).catch(() => null))
     )
+    // Si alguna página falló no se guarda: la próxima persona la vuelve a pedir.
+    if (paginas.some(p => p === null)) return null
     return paginas.flatMap(p => p?.results ?? []).map(r => ({
       mediaType,
       id: r.id,
@@ -242,16 +266,20 @@ class Tmdb {
   }
 
   /** Sólo el nombre, en otro idioma que el de la ficha. */
-  async nombreEn(mediaType: MediaType, id: number, idioma: Idioma): Promise<string | null> {
-    const json = await this.get<{ title?: string; name?: string }>(`/${mediaType}/${id}`, { language: idiomaTmdb(idioma) })
-    return (mediaType === 'movie' ? json?.title : json?.name)?.trim() || null
+  nombreEn(mediaType: MediaType, id: number, idioma: Idioma): Promise<string | null> {
+    return this.recordar(`nombre:${mediaType}:${id}:${idioma}`, async () => {
+      const json = await this.get<{ title?: string; name?: string }>(`/${mediaType}/${id}`, { language: idiomaTmdb(idioma) })
+      return (mediaType === 'movie' ? json?.title : json?.name)?.trim() || null
+    })
   }
 
-  async recomendaciones(mediaType: MediaType, id: number): Promise<string[]> {
-    const json = await this.get<{ results?: { id: number; media_type?: string }[] }>(
-      `/${mediaType}/${id}/recommendations`
-    )
-    return (json?.results ?? []).map(r => clave(r.media_type ?? mediaType, r.id))
+  recomendaciones(mediaType: MediaType, id: number): Promise<string[]> {
+    return this.recordar(`recos:${mediaType}:${id}`, async () => {
+      const json = await this.get<{ results?: { id: number; media_type?: string }[] }>(
+        `/${mediaType}/${id}/recommendations`
+      )
+      return json ? (json.results ?? []).map(r => clave(r.media_type ?? mediaType, r.id)) : null
+    }).then(r => r ?? [])
   }
 }
 
@@ -510,6 +538,22 @@ function nuevoTmdb(): Tmdb {
   return new Tmdb(key)
 }
 
+/** Lo que dura la memoria compartida: más que una corrida, menos que una semana. */
+const TMDB_VIDA_MS = 6 * 60 * 60 * 1000
+let tmdbDeLaInstancia: { tmdb: Tmdb; desde: number } | null = null
+
+/**
+ * La misma memoria de TMDB para todas las tandas que caen en esta instancia:
+ * con Fluid Compute las invocaciones seguidas (cada 5 minutos, de pg_cron)
+ * suelen reusarla, y las fichas y estrenos de la tanda anterior ya están.
+ */
+function tmdbCompartido(): Tmdb {
+  if (!tmdbDeLaInstancia || Date.now() - tmdbDeLaInstancia.desde > TMDB_VIDA_MS) {
+    tmdbDeLaInstancia = { tmdb: nuevoTmdb(), desde: Date.now() }
+  }
+  return tmdbDeLaInstancia.tmdb
+}
+
 /** Los títulos que salieron en "Ferlage te recomienda ver". */
 async function titulosRecomendados(admin: SupabaseClient): Promise<Set<string>> {
   const { data, error } = await admin
@@ -637,18 +681,63 @@ async function perfilesDe(admin: SupabaseClient, ids: string[]): Promise<Perfil[
   return perfiles
 }
 
-// ── La corrida de los viernes ──────────────────────────────────────────────
+// ── La corrida de los viernes, por tandas ──────────────────────────────────
+//
+// Hasta el 2026-11 se armaba y se mandaba todo en una sola invocación de 5
+// minutos como mucho; con más de 5.000 aparatos ya no alcanzaba (el 20/11 se
+// cortó después de mandar y quedó en "Armando…"; el 27/11 no salió).
+//
+// Ahora (supabase-semanal-por-tandas-2026-11.sql):
+//
+//   - `semanal_empezar` da la corrida de la semana, y la crea una sola vez.
+//   - Cada invocación toma el turno (`semanal_tomar`: nadie más trabaja con
+//     esa corrida mientras tanto) y sigue desde `cursor`: las personas van en
+//     orden de user_id, de a `TANDA`. Después de cada tanda guarda el cursor,
+//     los totales y los tickets, y actualiza la fila de `push_envios`, así el
+//     panel ve cómo va. Con tiempo de sobra sigue con otra tanda.
+//   - pg_cron la vuelve a llamar cada 5 minutos los viernes de 18 a 21 de
+//     Argentina hasta que termina; ahí la fila queda con el resumen y los
+//     tickets, y los recibos se revisan como en los demás envíos.
+//
+// Nunca dos a la misma persona: `semanal_reservar` anota a cada una antes de
+// mandar, con un único por envío y persona. Si una invocación se corta en el
+// medio de una tanda, la siguiente la repite, saltea a quien ya quedó anotado
+// y manda al resto. Quien quedó anotado justo antes del corte puede quedarse
+// sin la push esa semana: mejor eso que mandarle dos.
+
+/** Personas por tanda. */
+const TANDA = 400
+/**
+ * Otra tanda en la misma invocación sólo si, tardando 1,5 veces lo que tardó
+ * la última, termina antes de esto (el máximo de la función es 300 s). Medido
+ * el 2026-11-29: una tanda de 400 tarda ~55-70 s.
+ */
+const PRESUPUESTO_MS = 230 * 1000
+/** El turno vence después de lo que puede durar una invocación: si sigue tomado, la anterior sigue viva. */
+const TURNO_S = 330
+/** Una corrida que no terminó en esto se cierra con lo que llegó a mandar. */
+const VIDA_CORRIDA_MS = 6 * 60 * 60 * 1000
+/** Personas eligiéndose a la vez (cada una hace varios pedidos a TMDB). */
+const EN_PARALELO = 6
 
 export interface ResumenCorrida {
   envioId: number | null
   /** Por qué no corrió, si no corrió. */
   saltada?: string
+  /** Si con esta invocación la corrida quedó terminada. */
+  terminada: boolean
+  /** Personas con aparato en total, y cuántas ya se revisaron. */
+  total: number
+  revisados: number
+  tandas: number
   conAparato: number
   apagada: number
   sinPlataformas: number
   porLimite: number
   nadaEncaja: number
   errores: number
+  /** Ya estaban anotadas en esta corrida (una tanda repetida tras un corte). */
+  yaAnotadas: number
   deLaWatchlist: number
   estrenos: number
   destinatarios: number
@@ -657,114 +746,290 @@ export interface ResumenCorrida {
   tokensBorrados: number
 }
 
-export async function correrSemanal(admin: SupabaseClient): Promise<ResumenCorrida> {
-  const resumen: ResumenCorrida = {
-    envioId: null, conAparato: 0, apagada: 0, sinPlataformas: 0, porLimite: 0, nadaEncaja: 0,
-    errores: 0, deLaWatchlist: 0, estrenos: 0, destinatarios: 0, enviados: 0, fallidos: 0, tokensBorrados: 0,
-  }
+/** Los contadores que se suman tanda por tanda. */
+const CONTADORES = [
+  'conAparato', 'apagada', 'sinPlataformas', 'porLimite', 'nadaEncaja', 'errores', 'yaAnotadas',
+  'deLaWatchlist', 'estrenos', 'destinatarios', 'enviados', 'fallidos', 'tokensBorrados',
+] as const
+type Contadores = Record<(typeof CONTADORES)[number], number>
 
-  const corridasRecientes = () => admin
-    .from('push_envios')
-    .select('id')
-    .eq('tipo', 'semanal')
-    .eq('prueba', false)
-    .gte('creado_en', new Date(Date.now() - ENTRE_CORRIDAS_MS).toISOString())
-    .order('creado_en', { ascending: true })
-    .order('id', { ascending: true })
-
-  const { data: previas, error: previasError } = await corridasRecientes()
-  if (faltaLaTabla(previasError)) throw new Error('Falta correr supabase-push-semanal-2026-10.sql.')
-  if (previasError) throw new Error(previasError.message)
-  if ((previas ?? []).length > 0) return { ...resumen, saltada: 'Ya corrió esta semana.' }
-
-  // La fila va primero y se vuelve a contar: si el cron entró dos veces a la
-  // vez, sigue sólo la más vieja.
-  const { data: fila, error: insertError } = await admin
-    .from('push_envios')
-    .insert({ tipo: 'semanal', prueba: false, titulo: TITULO_SEMANAL, cuerpo: 'Armando…', url: '/', destinatarios: 0 })
-    .select('id')
-    .single()
-  if (insertError || !fila) throw new Error(insertError?.message ?? 'No se pudo registrar la corrida.')
-  const { data: ahora } = await corridasRecientes()
-  if ((ahora ?? [])[0]?.id !== fila.id) {
-    await admin.from('push_envios').delete().eq('id', fila.id)
-    return { ...resumen, saltada: 'Otra corrida empezó antes.' }
-  }
-  resumen.envioId = fila.id
-
-  let armado: Awaited<ReturnType<typeof armarCorrida>>
-  try {
-    armado = await armarCorrida(admin, fila.id, resumen)
-  } catch (err) {
-    // Todavía no salió nada: se borra todo para que se pueda volver a correr.
-    await admin.from('push_semanal_enviados').delete().eq('envio_id', fila.id)
-    await admin.from('push_envios').delete().eq('id', fila.id)
-    throw err
-  }
-  const { tokens, elegidos, reservados, idiomas } = armado
-
-  const mensajes: ExpoMessage[] = []
-  for (const { userId, eleccion: e } of elegidos) {
-    if (!reservados.has(userId)) continue
-    if (e.motivo === 'watchlist') resumen.deLaWatchlist++
-    else resumen.estrenos++
-    for (const token of tokens.get(userId) ?? []) {
-      mensajes.push({
-        token,
-        title: TITULO_POR_IDIOMA[idiomas.get(userId) ?? 'es'],
-        body: e.cuerpo,
-        // `entityId` es el envío: la app lo devuelve en `push_abierta`.
-        data: { url: e.url, type: 'semanal', entityId: String(fila.id) },
-      })
-    }
-  }
-
-  const resultado = await sendExpoPushMessages(mensajes)
-  const borrados = await deleteDeadTokens(admin, resultado.muertos)
-  Object.assign(resumen, {
-    destinatarios: mensajes.length,
-    enviados: resultado.aceptados.length,
-    fallidos: resultado.fallidos,
-    tokensBorrados: borrados,
-  })
-
-  const personas = resumen.deLaWatchlist + resumen.estrenos
-  const { error: updateError } = await admin
-    .from('push_envios')
-    .update({
-      cuerpo: `${personas} ${personas === 1 ? 'persona' : 'personas'}: ${resumen.deLaWatchlist} de la watchlist, ${resumen.estrenos} estrenos`,
-      destinatarios: mensajes.length,
-      enviados: resultado.aceptados.length,
-      fallidos: resultado.fallidos,
-      tokens_borrados: borrados,
-      tickets: resultado.aceptados.length > 0 ? resultado.aceptados : null,
-      recibos_revisados_en: resultado.aceptados.length > 0 ? null : new Date().toISOString(),
-    })
-    .eq('id', fila.id)
-  if (updateError) console.error('[semanal] no se pudo guardar el resultado:', updateError.message)
-
-  return resumen
+function contadoresVacios(): Contadores {
+  return Object.fromEntries(CONTADORES.map(c => [c, 0])) as Contadores
 }
 
-/** Quién recibe qué, con cada título ya reservado. Todavía no manda nada. */
-async function armarCorrida(admin: SupabaseClient, envioId: number, resumen: ResumenCorrida) {
+function sumar(a: Contadores, b: Contadores) {
+  for (const c of CONTADORES) a[c] += b[c]
+}
+
+interface FilaCorrida {
+  envio_id: number
+  cursor: string | null
+  revisados: number
+  tandas: number
+  resumen: Partial<Contadores> & { total?: number }
+  tickets: ExpoTicketRef[]
+  terminada_en: string | null
+  creada_en: string
+}
+
+export interface OpcionesCorrida {
+  /** Sólo estas personas (la prueba). */
+  soloUsuarios?: string[]
+  /** No mira el tope de 3 notificaciones en 7 días (la prueba). */
+  ignorarTope?: boolean
+  /** Personas por tanda; por defecto `TANDA`. */
+  tanda?: number
+  /** Elige pero no anota ni manda nada (para medir una tanda). */
+  simular?: boolean
+}
+
+function resumenDe(fila: FilaCorrida, extra: Partial<ResumenCorrida> = {}): ResumenCorrida {
+  return {
+    ...contadoresVacios(),
+    ...fila.resumen,
+    envioId: fila.envio_id,
+    terminada: !!fila.terminada_en,
+    total: fila.resumen.total ?? 0,
+    revisados: fila.revisados,
+    tandas: fila.tandas,
+    ...extra,
+  }
+}
+
+async function leerCorrida(admin: SupabaseClient, envioId: number): Promise<FilaCorrida | null> {
+  const { data, error } = await admin
+    .from('push_semanal_corridas')
+    .select('envio_id, cursor, revisados, tandas, resumen, tickets, terminada_en, creada_en')
+    .eq('envio_id', envioId)
+    .maybeSingle()
+  if (faltaLaTabla(error)) throw new Error('Falta correr supabase-semanal-por-tandas-2026-11.sql.')
+  if (error) throw new Error(`push_semanal_corridas: ${error.message}`)
+  return data as FilaCorrida | null
+}
+
+/**
+ * Lo que llama el cron: empieza la corrida de la semana o sigue la que está
+ * en curso. Se puede llamar todas las veces que haga falta.
+ */
+export async function correrSemanal(admin: SupabaseClient): Promise<ResumenCorrida> {
+  const { data, error } = await admin.rpc('semanal_empezar', { p_titulo: TITULO_SEMANAL })
+  if (error) {
+    if (/semanal_empezar/.test(error.message)) throw new Error('Falta correr supabase-semanal-por-tandas-2026-11.sql.')
+    throw new Error(`semanal_empezar: ${error.message}`)
+  }
+  const envioId = ((data ?? []) as { envio_id: number }[])[0]?.envio_id
+  if (!envioId) throw new Error('semanal_empezar no devolvió la corrida.')
+
+  const fila = await leerCorrida(admin, envioId)
+  const vacia = { ...contadoresVacios(), envioId, terminada: true, total: 0, revisados: 0, tandas: 0 }
+  // Una corrida de antes de las tandas (sin fila de progreso): ya pasó.
+  if (!fila) return { ...vacia, saltada: 'Ya corrió esta semana.' }
+  if (fila.terminada_en) return resumenDe(fila, { saltada: 'Ya terminó esta semana.' })
+  if (Date.now() - Date.parse(fila.creada_en) > VIDA_CORRIDA_MS) {
+    await cerrarCorrida(admin, fila, resumenDe(fila), true)
+    return resumenDe(fila, { terminada: true, saltada: 'Se cerró con lo que llegó a mandar: pasaron más de 6 horas.' })
+  }
+  return seguirCorrida(admin, envioId)
+}
+
+/**
+ * Una prueba de la corrida por tandas, de punta a punta, sólo para estas
+ * personas: queda como envío de prueba (`prueba: true`) en el historial.
+ */
+export async function probarCorridaPorTandas(
+  admin: SupabaseClient,
+  userIds: string[],
+  opciones: Omit<OpcionesCorrida, 'soloUsuarios'> = {}
+): Promise<ResumenCorrida> {
+  const { data: fila, error } = await admin
+    .from('push_envios')
+    .insert({ tipo: 'semanal', prueba: true, titulo: TITULO_SEMANAL, cuerpo: 'Empezando…', url: '/', destinatarios: 0, enviado_por: userIds[0] ?? null })
+    .select('id')
+    .single()
+  if (error || !fila) throw new Error(error?.message ?? 'No se pudo registrar la prueba.')
+  const { error: e } = await admin.from('push_semanal_corridas').insert({ envio_id: fila.id })
+  if (e) throw new Error(`push_semanal_corridas: ${e.message}`)
+  return seguirCorrida(admin, fila.id, { ...opciones, soloUsuarios: userIds })
+}
+
+/** Toma el turno y procesa tandas hasta terminar o quedarse sin tiempo. */
+export async function seguirCorrida(
+  admin: SupabaseClient,
+  envioId: number,
+  opciones: OpcionesCorrida = {}
+): Promise<ResumenCorrida> {
+  const inicio = Date.now()
+  const { data: tomada, error } = await admin.rpc('semanal_tomar', { p_envio: envioId, p_segundos: TURNO_S })
+  if (error) throw new Error(`semanal_tomar: ${error.message}`)
+  const fila = ((tomada ?? []) as FilaCorrida[])[0]
+  if (!fila) {
+    const actual = await leerCorrida(admin, envioId)
+    if (!actual) throw new Error(`No existe la corrida ${envioId}.`)
+    return resumenDe(actual, {
+      saltada: actual.terminada_en ? 'Ya terminó.' : 'Otra invocación está trabajando con esta corrida.',
+    })
+  }
+
+  try {
+    const tamano = opciones.tanda ?? TANDA
+    const tokens = await tokensPorUsuario(admin)
+    // El orden de user_id es el del cursor: el mismo en todas las invocaciones.
+    let ids = [...tokens.keys()].sort()
+    if (opciones.soloUsuarios) {
+      const solo = new Set(opciones.soloUsuarios)
+      ids = ids.filter(id => solo.has(id))
+    }
+    const tmdb = tmdbCompartido()
+    const yaRecomendados = await titulosRecomendados(admin)
+
+    const acumulado: Contadores = { ...contadoresVacios(), ...fila.resumen }
+    let { cursor, revisados, tandas } = fila
+    let tickets = fila.tickets ?? []
+
+    for (;;) {
+      const desde = cursor
+      const pendientes = desde ? ids.filter(id => id > desde) : ids
+      const tanda = pendientes.slice(0, tamano)
+      const inicioTanda = Date.now()
+      if (tanda.length > 0) {
+        const parcial = await procesarTanda(admin, envioId, tanda, tokens, tmdb, yaRecomendados, opciones)
+        sumar(acumulado, parcial.contadores)
+        tickets = [...tickets, ...parcial.tickets]
+        cursor = tanda[tanda.length - 1]
+        revisados += tanda.length
+        tandas++
+      }
+
+      const progreso = {
+        cursor, revisados, tandas, tickets,
+        resumen: { ...acumulado, total: ids.length },
+        ocupada_hasta: new Date(Date.now() + TURNO_S * 1000).toISOString(),
+      }
+      const { error: e } = await admin.from('push_semanal_corridas').update(progreso).eq('envio_id', envioId)
+      if (e) throw new Error(`push_semanal_corridas: ${e.message}`)
+      const actual: FilaCorrida = { ...fila, ...progreso }
+
+      if (pendientes.length <= tamano) {
+        await cerrarCorrida(admin, actual, resumenDe(actual), false)
+        return resumenDe(actual, { terminada: true })
+      }
+      await guardarAvance(admin, envioId, resumenDe(actual))
+      const ultima = Date.now() - inicioTanda
+      if (Date.now() - inicio + ultima * 1.5 > PRESUPUESTO_MS) return resumenDe(actual)
+    }
+  } finally {
+    // Se suelta el turno: la próxima llamada sigue sin esperar a que venza.
+    await admin.from('push_semanal_corridas').update({ ocupada_hasta: null }).eq('envio_id', envioId)
+  }
+}
+
+/**
+ * Mide tandas con gente real sin escribir nada: elige para las primeras
+ * personas (en el orden de la corrida) y cuenta qué les tocaría. Las tandas
+ * van seguidas con la misma memoria de TMDB, como en una corrida.
+ */
+export async function simularTandas(admin: SupabaseClient, cuantas = TANDA, veces = 2) {
   const tokens = await tokensPorUsuario(admin)
-  const perfiles = await perfilesDe(admin, [...tokens.keys()])
-  resumen.conAparato = perfiles.length
-
-  const prendidos = perfiles.filter(p => !envioApagado(p.notification_preferences, 'semanal'))
-  resumen.apagada = perfiles.length - prendidos.length
-  const conPlataformas = prendidos.filter(p => plataformasDe(p.favorite_platforms).size > 0)
-  resumen.sinPlataformas = prendidos.length - conPlataformas.length
-
-  const recibidas = await notificacionesDeLaSemana(admin, conPlataformas)
-  const candidatos = conPlataformas.filter(p => (recibidas.get(p.id) ?? 0) < LIMITE_NOTIFICACIONES)
-  resumen.porLimite = conPlataformas.length - candidatos.length
-
-  const tmdb = nuevoTmdb()
+  const ids = [...tokens.keys()].sort()
+  const tmdb = tmdbCompartido()
   const yaRecomendados = await titulosRecomendados(admin)
+  const salida: { desde: number; personas: number; segundos: number; contadores: Contadores }[] = []
+  for (let v = 0; v < veces; v++) {
+    const tanda = ids.slice(v * cuantas, (v + 1) * cuantas)
+    if (tanda.length === 0) break
+    const inicio = Date.now()
+    const { contadores } = await procesarTanda(admin, -1, tanda, tokens, tmdb, yaRecomendados, { simular: true })
+    salida.push({ desde: v * cuantas, personas: tanda.length, segundos: (Date.now() - inicio) / 1000, contadores })
+  }
+  return { total: ids.length, tandas: salida }
+}
+
+function textoDe(r: ResumenCorrida): string {
+  const personas = r.deLaWatchlist + r.estrenos
+  return `${personas} ${personas === 1 ? 'persona' : 'personas'}: ${r.deLaWatchlist} de la watchlist, ${r.estrenos} estrenos`
+}
+
+/** Los números hasta ahora, en la fila del panel. Los tickets van recién al cerrar. */
+async function guardarAvance(admin: SupabaseClient, envioId: number, r: ResumenCorrida) {
+  const { error } = await admin
+    .from('push_envios')
+    .update({
+      cuerpo: `Enviando… ${textoDe(r)} (${r.revisados} de ${r.total} revisadas)`,
+      destinatarios: r.destinatarios,
+      enviados: r.enviados,
+      fallidos: r.fallidos,
+      tokens_borrados: r.tokensBorrados,
+    })
+    .eq('id', envioId)
+  if (error) console.error('[semanal] no se pudo guardar el avance:', error.message)
+}
+
+/** Deja la fila de `push_envios` como cualquier envío terminado y la corrida cerrada. */
+async function cerrarCorrida(admin: SupabaseClient, fila: FilaCorrida, r: ResumenCorrida, cortada: boolean) {
+  const tickets = fila.tickets ?? []
+  const { error } = await admin
+    .from('push_envios')
+    .update({
+      cuerpo: cortada ? `${textoDe(r)} · se cortó con ${r.revisados} de ${r.total} revisadas` : textoDe(r),
+      destinatarios: r.destinatarios,
+      enviados: r.enviados,
+      fallidos: r.fallidos,
+      tokens_borrados: r.tokensBorrados,
+      tickets: tickets.length > 0 ? tickets : null,
+      recibos_revisados_en: tickets.length > 0 ? null : new Date().toISOString(),
+    })
+    .eq('id', fila.envio_id)
+  if (error) throw new Error(`push_envios: ${error.message}`)
+  const { error: e } = await admin
+    .from('push_semanal_corridas')
+    // Los tickets ya están en push_envios: no se guardan dos veces.
+    .update({ terminada_en: new Date().toISOString(), tickets: [] })
+    .eq('envio_id', fila.envio_id)
+  if (e) throw new Error(`push_semanal_corridas: ${e.message}`)
+}
+
+/** Elige, anota y manda a una tanda. */
+async function procesarTanda(
+  admin: SupabaseClient,
+  envioId: number,
+  ids: string[],
+  tokens: Map<string, string[]>,
+  tmdb: Tmdb,
+  yaRecomendados: Set<string>,
+  opciones: OpcionesCorrida
+): Promise<{ contadores: Contadores; tickets: ExpoTicketRef[] }> {
+  const c = contadoresVacios()
+
+  // Quien ya quedó anotado en esta corrida (la tanda se repite tras un corte) no se vuelve a elegir.
+  // De a 100: 400 ids en la URL de un solo pedido la hacen demasiado larga.
+  const anotadas = new Set<string>()
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data: previas, error: previasError } = await admin
+      .from('push_semanal_enviados')
+      .select('user_id')
+      .eq('envio_id', envioId)
+      .in('user_id', ids.slice(i, i + 100))
+    if (previasError) throw new Error(`push_semanal_enviados: ${previasError.message}`)
+    for (const r of (previas ?? []) as { user_id: string }[]) anotadas.add(r.user_id)
+  }
+  c.yaAnotadas = anotadas.size
+
+  const perfiles = await perfilesDe(admin, ids.filter(id => !anotadas.has(id)))
+  c.conAparato = perfiles.length
+  const prendidos = perfiles.filter(p => !envioApagado(p.notification_preferences, 'semanal'))
+  c.apagada = perfiles.length - prendidos.length
+  const conPlataformas = prendidos.filter(p => plataformasDe(p.favorite_platforms).size > 0)
+  c.sinPlataformas = prendidos.length - conPlataformas.length
+
+  let candidatos = conPlataformas
+  if (!opciones.ignorarTope) {
+    const recibidas = await notificacionesDeLaSemana(admin, conPlataformas)
+    candidatos = conPlataformas.filter(p => (recibidas.get(p.id) ?? 0) < LIMITE_NOTIFICACIONES)
+    c.porLimite = conPlataformas.length - candidatos.length
+  }
+
   const idiomas = await idiomasDe(admin, candidatos.map(p => p.id))
-  const elecciones = await enParalelo(candidatos, 4, async p => {
+  const elecciones = await enParalelo(candidatos, EN_PARALELO, async p => {
     try {
       const eleccion = await elegir(admin, tmdb, p, yaRecomendados)
       return {
@@ -779,37 +1044,59 @@ async function armarCorrida(admin: SupabaseClient, envioId: number, resumen: Res
 
   const elegidos: { userId: string; eleccion: Eleccion }[] = []
   for (const { perfil, eleccion } of elecciones) {
-    if (eleccion === null) resumen.errores++
-    else if (eleccion === 'sin_plataformas' || eleccion === 'sin_plataformas_en_su_pais') resumen.sinPlataformas++
-    else if (eleccion === 'nada_encaja') resumen.nadaEncaja++
+    if (eleccion === null) c.errores++
+    else if (eleccion === 'sin_plataformas' || eleccion === 'sin_plataformas_en_su_pais') c.sinPlataformas++
+    else if (eleccion === 'nada_encaja') c.nadaEncaja++
     else elegidos.push({ userId: perfil.id, eleccion })
   }
-
-  // Se reserva cada título antes de mandar: el único por persona y título
-  // hace que nunca salga dos veces, aunque algo se cruce.
-  let reservados = new Set<string>()
-  if (elegidos.length > 0) {
-    const { data, error } = await admin
-      .from('push_semanal_enviados')
-      .upsert(
-        elegidos.map(({ userId, eleccion: e }) => ({
-          envio_id: envioId,
-          user_id: userId,
-          media_type: e.mediaType,
-          tmdb_id: e.tmdbId,
-          motivo: e.motivo,
-          plataforma: e.plataforma,
-          cuerpo: e.cuerpo,
-          aparatos: tokens.get(userId)?.length ?? 0,
-        })),
-        { onConflict: 'user_id,media_type,tmdb_id', ignoreDuplicates: true }
-      )
-      .select('user_id')
-    if (error) throw new Error(`push_semanal_enviados: ${error.message}`)
-    reservados = new Set(((data ?? []) as { user_id: string }[]).map(r => r.user_id))
+  if (elegidos.length === 0) return { contadores: c, tickets: [] }
+  if (opciones.simular) {
+    for (const { eleccion: e } of elegidos) {
+      if (e.motivo === 'watchlist') c.deLaWatchlist++
+      else c.estrenos++
+    }
+    return { contadores: c, tickets: [] }
   }
 
-  return { tokens, elegidos, reservados, idiomas }
+  // Se anota a cada una antes de mandar: a quien no quedó anotada no se le manda.
+  const { data: reservadas, error } = await admin.rpc('semanal_reservar', {
+    p_envio: envioId,
+    p_filas: elegidos.map(({ userId, eleccion: e }) => ({
+      user_id: userId,
+      media_type: e.mediaType,
+      tmdb_id: e.tmdbId,
+      motivo: e.motivo,
+      plataforma: e.plataforma,
+      cuerpo: e.cuerpo,
+      aparatos: tokens.get(userId)?.length ?? 0,
+    })),
+  })
+  if (error) throw new Error(`semanal_reservar: ${error.message}`)
+  const reservados = new Set(((reservadas ?? []) as { user_id: string }[]).map(r => r.user_id))
+
+  const mensajes: ExpoMessage[] = []
+  for (const { userId, eleccion: e } of elegidos) {
+    if (!reservados.has(userId)) continue
+    if (e.motivo === 'watchlist') c.deLaWatchlist++
+    else c.estrenos++
+    for (const token of tokens.get(userId) ?? []) {
+      mensajes.push({
+        token,
+        title: TITULO_POR_IDIOMA[idiomas.get(userId) ?? 'es'],
+        body: e.cuerpo,
+        // `entityId` es el envío: la app lo devuelve en `push_abierta`.
+        data: { url: e.url, type: 'semanal', entityId: String(envioId) },
+      })
+    }
+  }
+  if (mensajes.length === 0) return { contadores: c, tickets: [] }
+
+  const resultado = await sendExpoPushMessages(mensajes)
+  c.destinatarios = mensajes.length
+  c.enviados = resultado.aceptados.length
+  c.fallidos = resultado.fallidos
+  c.tokensBorrados = await deleteDeadTokens(admin, resultado.muertos)
+  return { contadores: c, tickets: resultado.aceptados }
 }
 
 // ── La prueba del panel ────────────────────────────────────────────────────
