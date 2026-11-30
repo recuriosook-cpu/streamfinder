@@ -5,7 +5,7 @@ import { GENRE_NAMES } from '@/app/generos/[id]/genre-constants'
 import { GENEROS_EN } from './generos-en'
 import type { Idioma } from './idioma'
 import {
-  armarTarjetas, textosWrapped,
+  armarTarjetas, textosWrapped, WRAPPED_MINIMO,
   type WrappedPerfil, type WrappedRespuesta, type WrappedVista,
 } from './wrapped'
 
@@ -45,17 +45,35 @@ export const cargarWrapped = cache(async (usuario: string, anio: number, idioma:
     ? (await nombresDePlataformas([datos.plataforma_id]).catch(() => []))[0] ?? null
     : null
 
-  // El número grande son las películas; si sólo vio series, las series.
-  const soloSeries = datos.peliculas === 0
-  const numero = soloSeries ? datos.series : datos.peliculas
+  // El número grande son las películas; si sólo vio series, las series. Con
+  // menos de WRAPPED_MINIMO vistas (tiene Wrapped por lo que calificó o
+  // agregó a "Ver después"), lo que más hizo de eso.
+  // `?? 0`: con la función de antes (sin estos campos) queda como era.
+  const calificados = datos.calificados ?? 0
+  const agregados = datos.agregados ?? 0
+  let numero: number
+  let numeroDice: string
+  let numeroExtra: string | null = null
+  if (datos.total >= WRAPPED_MINIMO || (calificados === 0 && agregados === 0)) {
+    const soloSeries = datos.peliculas === 0
+    numero = soloSeries ? datos.series : datos.peliculas
+    numeroDice = soloSeries ? t.series(numero) : t.peliculas(numero)
+    numeroExtra = !soloSeries && datos.series > 0 ? t.ySeries(datos.series) : null
+  } else if (calificados >= agregados) {
+    numero = calificados
+    numeroDice = t.calificados(numero)
+  } else {
+    numero = agregados
+    numeroDice = t.agregados(numero)
+  }
   return {
     estado: 'ok',
     vista: {
       perfil,
       datos,
       numero,
-      numeroDice: soloSeries ? t.series(numero) : t.peliculas(numero),
-      numeroExtra: !soloSeries && datos.series > 0 ? t.ySeries(datos.series) : null,
+      numeroDice,
+      numeroExtra,
       tarjetas: armarTarjetas(datos, idioma, { genero, plataforma }),
     },
   }

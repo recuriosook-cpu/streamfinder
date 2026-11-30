@@ -24,7 +24,11 @@ export const WRAPPED_ABRE = '12-01T00:00:00-03:00'
 /** El primer año con Wrapped. Los anteriores no tienen datos útiles: 404. */
 export const WRAPPED_PRIMER_ANIO = 2026
 
-/** Con menos vistas en el año no hay Wrapped (la función devuelve `hay_wrapped: false`). */
+/**
+ * Con menos títulos en el año no hay Wrapped (la función devuelve `hay_wrapped: false`).
+ * Cuenta cada título una vez si en el año se vio, se calificó o se agregó a
+ * "Ver después" (`wrapped_titulos_usuario`, supabase-wrapped-para-todos-2026-11.sql).
+ */
 export const WRAPPED_MINIMO = 5
 
 /** El año de la URL, o `null` si no es un año de cuatro cifras. */
@@ -70,7 +74,12 @@ export interface WrappedFavorita {
 export interface WrappedDatos {
   anio: number
   hay_wrapped: true
+  /** Vistas del año (películas + series). */
   total: number
+  /** Títulos vistos, calificados o agregados a "Ver después" en el año. */
+  titulos: number
+  calificados: number
+  agregados: number
   peliculas: number
   series: number
   minutos_peliculas: number
@@ -97,7 +106,7 @@ export interface WrappedPerfil {
 
 /** Una de las cuatro tarjetas, ya con su texto. */
 export interface WrappedTarjeta {
-  clave: 'genero' | 'plataforma' | 'puntaje' | 'top' | 'series' | 'notas' | 'horas'
+  clave: 'genero' | 'plataforma' | 'puntaje' | 'top' | 'series' | 'notas' | 'horas' | 'vistas' | 'agregados'
   titulo: string
   valor: string
 }
@@ -131,6 +140,8 @@ export function textosWrapped(idioma: Idioma) {
       en ? `${num(n)} ${dice} in ${anio}. How many did you watch?` : `${num(n)} ${dice} en ${anio}. ¿Y vos cuántas viste?`,
     peliculas: (n: number) => (en ? (n === 1 ? 'movie watched' : 'movies watched') : n === 1 ? 'película vista' : 'películas vistas'),
     series: (n: number) => (en ? (n === 1 ? 'series watched' : 'series watched') : n === 1 ? 'serie vista' : 'series vistas'),
+    calificados: (n: number) => (en ? (n === 1 ? 'title rated' : 'titles rated') : n === 1 ? 'título calificado' : 'títulos calificados'),
+    agregados: (n: number) => (en ? (n === 1 ? 'title added to Watch later' : 'titles added to Watch later') : n === 1 ? 'título para ver después' : 'títulos para ver después'),
     ySeries: (n: number) => (en ? `and ${num(n)} ${n === 1 ? 'series' : 'series'}` : `y ${num(n)} ${n === 1 ? 'serie' : 'series'}`),
     tarjeta: {
       genero: en ? 'Top genre' : 'Género favorito',
@@ -139,6 +150,8 @@ export function textosWrapped(idioma: Idioma) {
       top: en ? 'Film buff ranking' : 'De los más cinéfilos',
       series: en ? 'Series' : 'Series',
       notas: en ? 'Ratings given' : 'Calificaciones',
+      vistas: en ? 'Watched' : 'Vistas',
+      agregados: en ? 'Watch later' : 'Para ver después',
       horas: en ? 'Hours of movies' : 'Horas de películas',
     },
     favoritas: en ? 'Favorites of the year' : 'Favoritas del año',
@@ -150,11 +163,11 @@ export function textosWrapped(idioma: Idioma) {
       titulo: (anio: number) => (en ? `No ${anio} Wrapped yet` : `Todavía no hay Wrapped ${anio}`),
       texto: (usuario: string, total: number, anio: number) =>
         en
-          ? `@${usuario} has marked ${num(total)} of ${WRAPPED_MINIMO} movies or series needed for ${anio}. The Wrapped is built from what you mark as watched during the year.`
-          : `@${usuario} marcó ${num(total)} de las ${WRAPPED_MINIMO} películas o series que hacen falta en ${anio}. El Wrapped se arma con lo que marcás como visto durante el año.`,
+          ? `@${usuario} has ${num(total)} of the ${WRAPPED_MINIMO} movies or series needed for ${anio}. The Wrapped is built from what you watch, rate or add to Watch later during the year.`
+          : `@${usuario} tiene ${num(total)} de las ${WRAPPED_MINIMO} películas o series que hacen falta en ${anio}. El Wrapped se arma con lo que ves, calificás o agregás a "Ver después" durante el año.`,
       invitacion: en
-        ? 'Is it yours? Mark what you watched on Glynbox and come back: it updates on its own.'
-        : '¿Es tuyo? Marcá en Glynbox lo que viste y volvé: se actualiza solo.',
+        ? 'Is it yours? Mark or rate what you watched on Glynbox and come back: it updates on its own.'
+        : '¿Es tuyo? Marcá o calificá en Glynbox lo que viste y volvé: se actualiza solo.',
       boton: en ? 'Mark what I watched' : 'Marcar lo que vi',
     },
   }
@@ -181,6 +194,9 @@ export function armarTarjetas(
     datos.minutos_peliculas > 0
       ? { clave: 'horas', titulo: t.tarjeta.horas, valor: `~${t.num(Math.round(datos.minutos_peliculas / 60))} h` }
       : null,
+    // Para quien casi no marca vistas: lo que sí hizo en el año.
+    datos.total > 0 && datos.total < WRAPPED_MINIMO ? { clave: 'vistas', titulo: t.tarjeta.vistas, valor: t.num(datos.total) } : null,
+    (datos.agregados ?? 0) > 0 ? { clave: 'agregados', titulo: t.tarjeta.agregados, valor: t.num(datos.agregados) } : null,
   ]
   return todas.filter((x): x is WrappedTarjeta => !!x).slice(0, 4)
 }

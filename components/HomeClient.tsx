@@ -15,6 +15,7 @@ import { createClient } from '@/lib/supabase'
 import type { User } from '@supabase/supabase-js'
 import HeroCarousel, { type HeroSlide } from '@/components/HeroCarousel'
 import VerifiedBadge from '@/components/VerifiedBadge'
+import CartelWrapped from '@/components/CartelWrapped'
 
 const BirthdayCarousel = dynamic(() => import('@/components/BirthdayCarousel'), {
   ssr: false,
@@ -1295,6 +1296,9 @@ export default function HomeClient() {
           🎬 ¡Bienvenido a Glynbox! Tu experiencia está personalizada
         </div>
       )}
+
+      {/* "Tu 2026 en Glynbox": desde el 1/12, a quien tiene Wrapped */}
+      <CartelWrapped userId={user?.id} />
 
       {/* SECCIÓN 1 — HERO CAROUSEL (todos los usuarios) */}
       <HeroCarousel slides={heroSlides} user={user} userName={userName} />
