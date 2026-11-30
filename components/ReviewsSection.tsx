@@ -11,6 +11,7 @@ import { usePushPrompt } from '@/lib/use-push-prompt'
 import { toast } from 'sonner'
 import { avisoDeLinksEn, esRechazoPorLinks, mensajeSinLinks } from '@/lib/sin-links'
 import { useIdioma } from '@/components/useIdioma'
+import { FERLAGE_ID, textoDeResena } from '@/lib/ferlage'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -21,6 +22,8 @@ interface RawReview {
   id: string; user_id: string; media_id: number; media_type: 'movie' | 'tv'
   title: string; poster_path: string | null; rating: number | null
   body: string | null; recommended: boolean; has_spoiler: boolean; created_at: string
+  /** La traducción al inglés. Sólo se muestra en las de @Ferlageok (`lib/ferlage.ts`). */
+  body_en?: string | null
   review_likes: Like[]
 }
 
@@ -140,16 +143,30 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
     if (mostrarCarga) setLoading(true)
 
     // Step 1 — fetch the 10 most recent reviews + their like rows, and the
-    // total count in the same query
-    const { data: raw, error, count } = await supabase
-      .from('reviews')
-      .select('*, review_likes(user_id)', { count: 'exact' })
-      .eq('media_id', mediaId)
-      .eq('media_type', mediaType)
-      .order('created_at', { ascending: false })
-      .limit(10)
-
-    if (error || !raw) { setLoading(false); setListaCompleta(true); return }
+    // total count in the same query. Aparte, la de @Ferlageok, que va siempre
+    // primero aunque sea más vieja que esas 10.
+    const [lista, suya] = await Promise.all([
+      supabase
+        .from('reviews')
+        .select('*, review_likes(user_id)', { count: 'exact' })
+        .eq('media_id', mediaId)
+        .eq('media_type', mediaType)
+        .order('created_at', { ascending: false })
+        .limit(10),
+      supabase
+        .from('reviews')
+        .select('*, review_likes(user_id)')
+        .eq('media_id', mediaId)
+        .eq('media_type', mediaType)
+        .eq('user_id', FERLAGE_ID)
+        .maybeSingle(),
+    ])
+    const { error, count } = lista
+    if (error || !lista.data) { setLoading(false); setListaCompleta(true); return }
+    const deFerlage = suya.data as RawReview | null
+    const raw: RawReview[] = deFerlage
+      ? [deFerlage, ...(lista.data as RawReview[]).filter(r => r.id !== deFerlage.id)]
+      : (lista.data as RawReview[])
 
     // Step 2 — fetch author profiles in one query
     const userIds = [...new Set((raw as RawReview[]).map(r => r.user_id))]
@@ -526,7 +543,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
               rating={review.rating}
               recommended={review.recommended}
               hasSpoiler={review.has_spoiler ?? false}
-              body={review.body}
+              body={textoDeResena(review, idioma)}
               date={review.created_at}
               likeCount={review.review_likes.length}
               likedByCurrentUser={review.review_likes.some(l => l.user_id === currentUserId)}
