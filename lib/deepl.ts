@@ -13,6 +13,7 @@
  *     `<`, `>` o `&` se escapa antes y se des-escapa al volver.
  *   - Las menciones (@usuario): marcadas `translate="no"`.
  *   - Los emojis: DeepL los deja como están.
+ *   - Sin Markdown: los asteriscos que agrega DeepL a los títulos se sacan.
  */
 
 const URL_DEEPL = 'https://api-free.deepl.com/v2/translate'
@@ -84,7 +85,12 @@ export async function traducirAlIngles(textos: string[]): Promise<string[]> {
       const original = separados[t][i]
       const antes = original.match(/^\s*/)![0]
       const despues = original.match(/\s*$/)![0]
-      separados[t][i] = antes + deHtml(translations[k].text).trim() + despues
+      // DeepL marca a veces los títulos de películas como Markdown
+      // (`*Interstellar*`) y la reseña no lo interpreta: si el original no
+      // tenía asteriscos, se sacan.
+      let traducida = deHtml(translations[k].text).trim()
+      if (!original.includes('*')) traducida = traducida.replace(/\*/g, '')
+      separados[t][i] = antes + traducida + despues
     })
   }
 
