@@ -7,12 +7,18 @@ import { idiomasDe, type Idioma } from './idioma'
 import { rutaWrapped, WRAPPED_ABRE } from './wrapped'
 
 /**
- * "Ya está tu resumen 2026 🎬": el aviso del Wrapped, el día que abre
- * (`WRAPPED_ABRE`, el 1 de diciembre) a las 19 de Argentina, a cada uno que
- * tiene Wrapped (`wrapped_destinatarios`: 5 o más títulos vistos, calificados o
- * agregados a "Ver después" en el año, sin "Ocultar actividad"). Al tocarla abre su Wrapped.
+ * "Ya está tu resumen 2026 🎬": el aviso del Wrapped. Al tocarla abre su Wrapped.
  *
- * Lo llama el cron de cada hora (`/api/cron/push-dia1`, pg_cron en punto),
+ * Tiene Wrapped quien vio, calificó o agregó a "Ver después" 5 o más títulos
+ * en el año, sin "Ocultar actividad" (`wrapped_destinatarios`). El aviso va en
+ * dos tandas (`GrupoAviso`):
+ *  - 'vistas': quien tiene 5 o más vistas en el año. Sale solo el día que abre
+ *    (`WRAPPED_ABRE`, el 1 de diciembre) a las 19 de Argentina.
+ *  - 'resto': los demás (casi todos por las calificaciones del onboarding).
+ *    No sale solo: lo manda Fer a mano desde el panel (/api/admin/wrapped),
+ *    cualquier día desde que abre el Wrapped.
+ *
+ * La tanda 'vistas' la llama el cron de cada hora (`/api/cron/push-dia1`, pg_cron en punto),
  * así sale a las 19:00 y no "en algún momento de esa hora" como los crons de
  * Vercel. Fuera de la ventana —de las 19 a las 24 de ese día— no hace nada.
  *
@@ -27,6 +33,12 @@ import { rutaWrapped, WRAPPED_ABRE } from './wrapped'
 
 /** La hora de Argentina del aviso, el día que abre el Wrapped. */
 export const WRAPPED_AVISO_HORA = 19
+
+/** Con cuántas vistas en el año el aviso sale solo el día que abre. */
+export const WRAPPED_AVISO_VISTAS = 5
+
+/** 'vistas': 5 o más vistas, sale solo el 1/12. 'resto': los demás, a mano desde el panel. */
+export type GrupoAviso = 'vistas' | 'resto'
 
 const HORA_MS = 60 * 60 * 1000
 const PAGINA = 1000
@@ -46,6 +58,7 @@ export function anioDelAviso(ahora = Date.now()): number | null {
 
 export interface ResumenAvisoWrapped {
   anio: number | null
+  grupo: GrupoAviso
   saltada?: string
   envioId: number | null
   conWrapped: number
@@ -59,28 +72,50 @@ export interface ResumenAvisoWrapped {
   tokensBorrados: number
 }
 
+/** El año del Wrapped que ya abrió (el de este año desde el 1/12, si no el pasado), o `null`. */
+export function anioAbierto(ahora = Date.now()): number | null {
+  const anio = new Date(ahora - 3 * HORA_MS).getUTCFullYear()
+  for (const a of [anio, anio - 1]) {
+    if (a >= 2026 && ahora >= new Date(`${a}-${WRAPPED_ABRE}`).getTime()) return a
+  }
+  return null
+}
+
 /**
+ * `grupo`: por defecto 'vistas' (el del cron, sólo en la ventana del 1/12).
+ * Con 'resto' (el envío a mano del panel) no mira la hora: manda el del último
+ * Wrapped que ya abrió.
+ *
  * `simular`: cuenta a quién le llegaría sin anotar ni mandar nada (con
  * `anio` se simula ese año a cualquier hora).
  */
 export async function correrAvisoWrapped(
   admin: SupabaseClient,
-  opciones: { ahora?: number; simular?: boolean; anio?: number } = {},
+  opciones: { ahora?: number; simular?: boolean; anio?: number; grupo?: GrupoAviso } = {},
 ): Promise<ResumenAvisoWrapped> {
-  const anio = opciones.simular && opciones.anio ? opciones.anio : anioDelAviso(opciones.ahora)
+  const grupo = opciones.grupo ?? 'vistas'
+  const anio = opciones.simular && opciones.anio
+    ? opciones.anio
+    : grupo === 'resto' ? anioAbierto(opciones.ahora) : anioDelAviso(opciones.ahora)
   const resumen: ResumenAvisoWrapped = {
-    anio, envioId: null, conWrapped: 0, sinAparato: 0, apagada: 0, yaAvisados: 0,
+    anio, grupo, envioId: null, conWrapped: 0, sinAparato: 0, apagada: 0, yaAvisados: 0,
     personas: 0, mensajes: 0, enviados: 0, fallidos: 0, tokensBorrados: 0,
   }
-  if (anio == null) return { ...resumen, saltada: 'No es la hora del aviso del Wrapped.' }
+  if (anio == null) {
+    return {
+      ...resumen,
+      saltada: grupo === 'resto' ? 'Todavía no abrió el Wrapped.' : 'No es la hora del aviso del Wrapped.',
+    }
+  }
 
   // Por páginas: PostgREST devuelve como mucho 1.000 filas por pedido, y
   // desde que cuentan calificaciones y "Ver después" son más de 10.000.
   const usuarios = new Map<string, string>()
   for (let desde = 0; ; desde += PAGINA) {
-    const { data, error } = await admin
-      .rpc('wrapped_destinatarios', { p_anio: anio })
-      .select('user_id, username')
+    const pedido = admin.rpc('wrapped_destinatarios', { p_anio: anio }).select('user_id, username')
+    const { data, error } = await (grupo === 'vistas'
+      ? pedido.gte('vistas', WRAPPED_AVISO_VISTAS)
+      : pedido.lt('vistas', WRAPPED_AVISO_VISTAS))
       .order('user_id')
       .range(desde, desde + PAGINA - 1)
     if (error) throw new Error(`wrapped_destinatarios: ${error.message}`)
@@ -192,7 +227,7 @@ export async function correrAvisoWrapped(
   const { error: updateError } = await admin
     .from('push_envios')
     .update({
-      cuerpo: `${t.cuerpo} · ${reservados.size} ${reservados.size === 1 ? 'persona' : 'personas'}`,
+      cuerpo: `${t.cuerpo} · ${reservados.size} ${reservados.size === 1 ? 'persona' : 'personas'}${grupo === 'resto' ? ' (a mano, menos de 5 vistas)' : ' (5 o más vistas)'}`,
       destinatarios: mensajes.length,
       enviados: resultado.aceptados.length,
       fallidos: resultado.fallidos,

@@ -12,6 +12,7 @@ import type { NotificarEstado } from '@/app/api/admin/recomendaciones/notificar/
 import { EnviarNotificacion, HistorialEnvios } from './Notificaciones'
 import { ResumenSemanal } from './ResumenSemanal'
 import { Dia1 } from './Dia1'
+import { AvisoWrapped } from './AvisoWrapped'
 
 /**
  * Carga de recomendaciones de creadores, de a una: el link del post de
@@ -246,6 +247,7 @@ export default function AdminRecomendacionesPage() {
 
         <ResumenSemanal recargar={actualizadoEn?.getTime() ?? 0} />
         <Dia1 recargar={actualizadoEn?.getTime() ?? 0} />
+        <AvisoWrapped recargar={actualizadoEn?.getTime() ?? 0} />
 
         {/* Lista */}
         <div className="space-y-3">
