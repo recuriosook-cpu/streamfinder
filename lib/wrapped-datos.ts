@@ -1,12 +1,11 @@
 import { cache } from 'react'
 import { createServerClient } from './supabase-server'
-import { nombresDePlataformas } from './nombres-plataformas'
 import { GENRE_NAMES } from '@/app/generos/[id]/genre-constants'
 import { GENEROS_EN } from './generos-en'
 import type { Idioma } from './idioma'
 import {
   armarTarjetas, textosWrapped, WRAPPED_MINIMO,
-  type WrappedPerfil, type WrappedRespuesta, type WrappedVista,
+  type WrappedHistorias, type WrappedHoras, type WrappedPerfil, type WrappedRespuesta, type WrappedVista,
 } from './wrapped'
 
 export type WrappedCarga =
@@ -41,9 +40,18 @@ export const cargarWrapped = cache(async (usuario: string, anio: number, idioma:
   const genero = datos.genero_id != null
     ? (idioma === 'en' ? GENEROS_EN : GENRE_NAMES)[datos.genero_id] ?? null
     : null
-  const plataforma = datos.plataforma_id != null
-    ? (await nombresDePlataformas([datos.plataforma_id]).catch(() => []))[0] ?? null
-    : null
+  // Horas reales y la peor calificada, para la tarjeta y la imagen; y las
+  // pantallas de las historias. Si falla, las horas de `wrapped_anual` y sin peor.
+  const historias = await cargarHistorias(perfil.id, anio, datos.genero_id)
+  const horas: WrappedHoras | null = historias
+    ? { horas: historias.horas_total, estimado: historias.series_estimadas > 0 }
+    : datos.horas > 0 ? { horas: datos.horas, estimado: false } : null
+  const peor = historias?.peor ?? null
+  // Con la peor al lado van 3 favoritas, sin repetirla (con pocas calificadas
+  // podría estar entre las cuatro mejores).
+  const favoritas = peor
+    ? datos.favoritas.filter(f => !(f.media_type === peor.media_type && f.media_id === peor.media_id)).slice(0, 3)
+    : datos.favoritas
 
   // El número grande son las películas; si sólo vio series, las series. Con
   // menos de WRAPPED_MINIMO vistas (tiene Wrapped por lo que calificó o
@@ -74,7 +82,30 @@ export const cargarWrapped = cache(async (usuario: string, anio: number, idioma:
       numero,
       numeroDice,
       numeroExtra,
-      tarjetas: armarTarjetas(datos, idioma, { genero, plataforma }),
+      tarjetas: armarTarjetas(datos, idioma, { genero, horas, historias }),
+      genero,
+      historias,
+      peor,
+      favoritas,
     },
   }
+})
+
+/**
+ * Los datos de las pantallas nuevas (`wrapped_historias`). Aparte de
+ * `cargarWrapped` porque sólo los usa la página: las imágenes para compartir
+ * no los necesitan y así no tardan más. Si la función falla, `null`: la página
+ * sigue con las pantallas que salen de `wrapped_anual`.
+ *
+ * `generoId` es el `genero_id` de `wrapped_anual`: los pósters del género son
+ * de ése, aunque haya empate entre dos géneros.
+ */
+export const cargarHistorias = cache(async (userId: string, anio: number, generoId: number | null): Promise<WrappedHistorias | null> => {
+  const supabase = createServerClient()
+  const { data, error } = await supabase.rpc('wrapped_historias', { p_user: userId, p_anio: anio, p_genero: generoId })
+  if (error) {
+    console.error('[wrapped] wrapped_historias:', error.message)
+    return null
+  }
+  return (data as WrappedHistorias | null) ?? null
 })
