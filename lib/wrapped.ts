@@ -132,6 +132,13 @@ export interface WrappedPersona {
   foto: string | null
   /** En cuántos de los títulos vistos en el año aparece. */
   titulos: number
+  /** Hasta 4 de esos títulos, los más recientes primero. */
+  posters: WrappedPoster[]
+}
+
+export interface WrappedPoster {
+  titulo: string | null
+  poster_path: string
 }
 
 export interface WrappedExtremo {
@@ -161,8 +168,16 @@ export interface WrappedHistorias {
   director: WrappedPersona | null
   mejor: WrappedExtremo | null
   peor: WrappedExtremo | null
-  /** Mes (1 a 12) con más títulos y episodios vistos, sin fechas de cargas masivas. */
-  mes: { mes: number; cantidad: number } | null
+  /**
+   * Mes (1 a 12) con más títulos y episodios vistos, sin fechas de cargas
+   * masivas, con hasta 4 pósters de lo visto ese mes.
+   */
+  mes: { mes: number; cantidad: number; posters: WrappedPoster[] } | null
+  /**
+   * El género que se le pasó (`genero_id` de wrapped_anual), con hasta 4
+   * pósters de ese género, lo mejor calificado primero.
+   */
+  genero: { id: number; posters: WrappedPoster[] } | null
 }
 
 /** Una pantalla de las historias. Las que no tienen datos ni se arman. */
@@ -170,11 +185,12 @@ export type WrappedPantalla =
   | { tipo: 'intro' }
   | { tipo: 'horas'; horas: number; estimadas: number }
   | { tipo: 'cantidad'; peliculas: number; series: number }
-  | { tipo: 'genero'; nombre: string }
+  | { tipo: 'genero'; nombre: string; posters: WrappedPoster[] }
   | { tipo: 'persona'; rol: 'actor' | 'actriz' | 'director'; persona: WrappedPersona }
   | { tipo: 'extremos'; mejor: WrappedExtremo; peor: WrappedExtremo }
-  | { tipo: 'mes'; mes: number; cantidad: number }
-  | { tipo: 'comunidad'; top: number; usuarios: number }
+  | { tipo: 'mes'; mes: number; cantidad: number; posters: WrappedPoster[] }
+  /** `masQue`: el % de los usuarios del año que vio menos (100 − top %). */
+  | { tipo: 'comunidad'; masQue: number }
   | { tipo: 'final' }
 
 /**
@@ -191,13 +207,21 @@ export function armarPantallas(vista: WrappedVista, historias: WrappedHistorias 
       ? (h.horas_total > 0 ? { tipo: 'horas', horas: h.horas_total, estimadas: h.series_estimadas } : null)
       : (datos.horas > 0 ? { tipo: 'horas', horas: datos.horas, estimadas: 0 } : null),
     datos.peliculas + datos.series > 0 ? { tipo: 'cantidad', peliculas: datos.peliculas, series: datos.series } : null,
-    vista.genero ? { tipo: 'genero', nombre: vista.genero } : null,
+    vista.genero
+      ? {
+          tipo: 'genero',
+          nombre: vista.genero,
+          // Por las dudas: sólo si los pósters son del mismo género que el nombre.
+          posters: h?.genero && h.genero.id === datos.genero_id ? h.genero.posters : [],
+        }
+      : null,
     h?.actor ? { tipo: 'persona', rol: 'actor', persona: h.actor } : null,
     h?.actriz ? { tipo: 'persona', rol: 'actriz', persona: h.actriz } : null,
     h?.director ? { tipo: 'persona', rol: 'director', persona: h.director } : null,
     h?.mejor && h.peor ? { tipo: 'extremos', mejor: h.mejor, peor: h.peor } : null,
-    h?.mes ? { tipo: 'mes', mes: h.mes.mes, cantidad: h.mes.cantidad } : null,
-    datos.top_pct != null ? { tipo: 'comunidad', top: datos.top_pct, usuarios: datos.usuarios_del_anio } : null,
+    h?.mes ? { tipo: 'mes', mes: h.mes.mes, cantidad: h.mes.cantidad, posters: h.mes.posters ?? [] } : null,
+    // "Viste más que el X %": con top 100 % sería "más que el 0 %", y no se muestra.
+    datos.top_pct != null && datos.top_pct < 100 ? { tipo: 'comunidad', masQue: 100 - datos.top_pct } : null,
     { tipo: 'final' },
   ]
   return lista.filter((p): p is WrappedPantalla => !!p)
@@ -269,12 +293,10 @@ export function textosWrapped(idioma: Idioma) {
         return s.charAt(0).toUpperCase() + s.slice(1)
       },
       mesCantidad: (n: number) => (en ? `${num(n)} titles and episodes` : `${num(n)} títulos y episodios`),
-      comunidadAntes: en ? 'Among the' : 'Está en el',
-      comunidad: (top: number) => `Top ${top}%`,
-      comunidadDespues: (usuarios: number, anio: number) =>
-        en
-          ? `of the ${num(usuarios)} people who watched the most on Glynbox in ${anio}`
-          : `de las ${num(usuarios)} personas que más vieron en Glynbox en ${anio}`,
+      // "Viste más que el X % de los usuarios de Glynbox".
+      comunidadAntes: en ? 'You watched more than' : 'Viste más que el',
+      comunidad: (masQue: number) => (en ? `${num(masQue)}%` : `${num(masQue)} %`),
+      comunidadDespues: en ? 'of Glynbox users' : 'de los usuarios de Glynbox',
       anterior: en ? 'Previous' : 'Anterior',
       siguiente: en ? 'Next' : 'Siguiente',
       pausar: en ? 'Pause' : 'Pausar',

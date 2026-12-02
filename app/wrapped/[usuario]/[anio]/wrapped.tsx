@@ -82,7 +82,7 @@ export default async function Wrapped({ params, idioma }: { params: Params; idio
 
   const t = textosWrapped(idioma)
   // Las pantallas nuevas; si `wrapped_historias` falla, quedan las de `wrapped_anual`.
-  const historias = carga.estado === 'ok' ? await cargarHistorias(carga.vista.perfil.id, anio) : null
+  const historias = carga.estado === 'ok' ? await cargarHistorias(carga.vista.perfil.id, anio, carga.vista.datos.genero_id) : null
   return (
     <main
       className="min-h-screen flex flex-col items-center px-4 py-6 sm:py-10 gap-5"

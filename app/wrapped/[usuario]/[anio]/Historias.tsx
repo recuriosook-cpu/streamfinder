@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Idioma } from '@/lib/idioma'
-import { textosWrapped, type WrappedExtremo, type WrappedPantalla, type WrappedPerfil } from '@/lib/wrapped'
+import { textosWrapped, type WrappedExtremo, type WrappedPantalla, type WrappedPerfil, type WrappedPoster } from '@/lib/wrapped'
 import s from './historias.module.css'
 
 /**
@@ -18,6 +18,12 @@ import s from './historias.module.css'
  */
 
 const DURACION_MS = 5500
+/**
+ * Alto que no es la pantalla de 9:16: el encabezado del sitio, el margen de
+ * arriba de la página, las barras de progreso y un respiro abajo. Medido con
+ * el encabezado de escritorio.
+ */
+const RESERVADO_PX = 150
 /** Cuánto hay que mantener apretado para que sea pausa y no un toque. */
 const PAUSA_MS = 220
 const TMDB_IMG = 'https://image.tmdb.org/t/p'
@@ -116,7 +122,12 @@ export default function Historias({ pantallas, perfil, anio, idioma, final }: Pr
 
   return (
     // `pausada` envuelve las barras: pausa la animación de la activa (historias.module.css).
-    <div className={`w-full max-w-[420px] flex flex-col gap-3 select-none ${pausada ? s.pausada : ''}`}>
+    // El ancho también depende del alto de la ventana, para que la pantalla (y
+    // la tarjeta final) de 9:16 entre entera sin bajar en una computadora.
+    <div
+      className={`flex flex-col gap-3 select-none ${pausada ? s.pausada : ''}`}
+      style={{ width: `min(100%, 420px, calc((100dvh - ${RESERVADO_PX}px) * 9 / 16))` }}
+    >
       {/* Barras de progreso */}
       <div className="flex gap-1.5 px-1" aria-hidden>
         {pantallas.map((p, i) => (
@@ -297,16 +308,21 @@ function Contenido({ pantalla, perfil, anio, idioma }: {
           <span className={`font-extrabold ${s.grande}`} style={{ fontSize: pantalla.nombre.length > 12 ? '12cqw' : '16cqw', lineHeight: 1.05, ...degradeTexto }}>
             {pantalla.nombre}
           </span>
+          <FilaPosters posters={pantalla.posters} demora={0.5} />
         </div>
       )
 
     case 'persona':
       return (
-        <div className="flex flex-col items-center text-center" style={{ gap: '4cqw' }}>
+        <div className="flex flex-col items-center text-center" style={{ gap: '3cqw' }}>
           <span className={s.entra} style={chico}>{h.persona[pantalla.rol]}</span>
           <div
             className={`overflow-hidden rounded-full ${s.foto}`}
-            style={{ width: '52cqw', height: '52cqw', border: '1.2cqw solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.08)', ...retraso(0.2) }}
+            style={{
+              width: pantalla.persona.posters.length ? '40cqw' : '52cqw',
+              height: pantalla.persona.posters.length ? '40cqw' : '52cqw',
+              border: '1.2cqw solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.08)', ...retraso(0.2),
+            }}
           >
             {pantalla.persona.foto ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -319,6 +335,7 @@ function Contenido({ pantalla, perfil, anio, idioma }: {
           </div>
           <span className={`font-extrabold ${s.grande}`} style={{ fontSize: '9.5cqw', lineHeight: 1.1, ...retraso(0.45) }}>{pantalla.persona.nombre}</span>
           <span className={s.entra} style={{ ...chico, ...retraso(0.65) }}>{h.enTitulos(pantalla.persona.titulos, pantalla.rol)}</span>
+          <FilaPosters posters={pantalla.persona.posters} demora={0.8} />
         </div>
       )
 
@@ -341,6 +358,7 @@ function Contenido({ pantalla, perfil, anio, idioma }: {
             {h.nombreMes(pantalla.mes)}
           </span>
           <span className={s.entra} style={{ ...chico, ...retraso(0.45) }}>{h.mesCantidad(pantalla.cantidad)}</span>
+          <FilaPosters posters={pantalla.posters} demora={0.6} />
         </div>
       )
 
@@ -348,16 +366,35 @@ function Contenido({ pantalla, perfil, anio, idioma }: {
       return (
         <div className="flex flex-col" style={{ gap: '2cqw' }}>
           <span className={s.entra} style={chico}>{h.comunidadAntes}</span>
-          <span className={`font-extrabold leading-none ${s.grande}`} style={{ fontSize: '24cqw', letterSpacing: '-0.03em', ...degradeTexto }}>
-            {h.comunidad(pantalla.top)}
+          <span className={`font-extrabold leading-none ${s.grande}`} style={{ fontSize: '30cqw', letterSpacing: '-0.04em', ...degradeTexto }}>
+            {h.comunidad(pantalla.masQue)}
           </span>
-          <span className={s.entra} style={{ ...chico, ...retraso(0.45) }}>{h.comunidadDespues(pantalla.usuarios, anio)}</span>
+          <span className={s.entra} style={{ ...chico, ...retraso(0.45) }}>{h.comunidadDespues}</span>
         </div>
       )
 
     case 'final':
       return null
   }
+}
+
+/** Hasta 4 pósters en fila, entrando de a uno. Sin pósters, nada. */
+function FilaPosters({ posters, demora }: { posters: WrappedPoster[]; demora: number }) {
+  if (posters.length === 0) return null
+  return (
+    <div className="grid w-full grid-cols-4" style={{ gap: '2.5cqw', marginTop: '3cqw' }}>
+      {posters.slice(0, 4).map((p, i) => (
+        <div
+          key={p.poster_path}
+          className={`overflow-hidden ${s.foto}`}
+          style={{ aspectRatio: '2 / 3', borderRadius: '2cqw', background: 'rgba(255,255,255,0.08)', ...retraso(demora + i * 0.12) }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${TMDB_IMG}/w185${p.poster_path}`} alt={p.titulo ?? ''} title={p.titulo ?? undefined} className="w-full h-full object-cover" />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function Poster({ extremo, etiqueta, demora, idioma }: { extremo: WrappedExtremo; etiqueta: string; demora: number; idioma: Idioma }) {

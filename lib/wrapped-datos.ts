@@ -85,10 +85,13 @@ export const cargarWrapped = cache(async (usuario: string, anio: number, idioma:
  * `cargarWrapped` porque sólo los usa la página: las imágenes para compartir
  * no los necesitan y así no tardan más. Si la función falla, `null`: la página
  * sigue con las pantallas que salen de `wrapped_anual`.
+ *
+ * `generoId` es el `genero_id` de `wrapped_anual`: los pósters del género son
+ * de ése, aunque haya empate entre dos géneros.
  */
-export const cargarHistorias = cache(async (userId: string, anio: number): Promise<WrappedHistorias | null> => {
+export const cargarHistorias = cache(async (userId: string, anio: number, generoId: number | null): Promise<WrappedHistorias | null> => {
   const supabase = createServerClient()
-  const { data, error } = await supabase.rpc('wrapped_historias', { p_user: userId, p_anio: anio })
+  const { data, error } = await supabase.rpc('wrapped_historias', { p_user: userId, p_anio: anio, p_genero: generoId })
   if (error) {
     console.error('[wrapped] wrapped_historias:', error.message)
     return null
