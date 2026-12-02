@@ -106,7 +106,7 @@ export interface WrappedPerfil {
 
 /** Una de las cuatro tarjetas, ya con su texto. */
 export interface WrappedTarjeta {
-  clave: 'genero' | 'puntaje' | 'series' | 'notas' | 'horas' | 'vistas' | 'agregados'
+  clave: 'genero' | 'puntaje' | 'persona' | 'series' | 'notas' | 'horas' | 'vistas' | 'agregados'
   titulo: string
   valor: string
 }
@@ -269,6 +269,9 @@ export function textosWrapped(idioma: Idioma) {
       horas: en ? 'Hours watched' : 'Horas vistas',
       // Incluye series sin episodios marcados, contadas como una temporada.
       horasEstimado: en ? 'Hours watched (est.)' : 'Horas vistas (estimado)',
+      director: en ? 'Top director' : 'Director más visto',
+      actor: en ? 'Top actor' : 'Actor más visto',
+      actriz: en ? 'Top actress' : 'Actriz más vista',
     },
     favoritas: en ? 'Favorites of the year' : 'Favoritas del año',
     peor: en ? 'Liked it least' : 'La que menos me gustó',
@@ -340,10 +343,18 @@ export function textosWrapped(idioma: Idioma) {
 export function armarTarjetas(
   datos: WrappedDatos,
   idioma: Idioma,
-  extra: { genero: string | null; horas: WrappedHoras | null },
+  extra: { genero: string | null; horas: WrappedHoras | null; historias: WrappedHistorias | null },
 ): WrappedTarjeta[] {
   const t = textosWrapped(idioma)
-  const { horas } = extra
+  const { horas, historias: h } = extra
+  // El primer respaldo: el director más visto; si no hay, el actor; si no, la actriz.
+  const persona: WrappedTarjeta | null = h?.director
+    ? { clave: 'persona', titulo: t.tarjeta.director, valor: h.director.nombre }
+    : h?.actor
+      ? { clave: 'persona', titulo: t.tarjeta.actor, valor: h.actor.nombre }
+      : h?.actriz
+        ? { clave: 'persona', titulo: t.tarjeta.actriz, valor: h.actriz.nombre }
+        : null
   const todas: (WrappedTarjeta | null)[] = [
     extra.genero ? { clave: 'genero', titulo: t.tarjeta.genero, valor: extra.genero } : null,
     horas && horas.horas > 0
@@ -354,6 +365,7 @@ export function armarTarjetas(
       { clave: 'puntaje', titulo: t.tarjeta.puntaje, valor: t.num(datos.puntaje_promedio, 1) }
       : null,
     // Respaldo, en este orden.
+    persona,
     datos.series > 0 && datos.peliculas > 0 ? { clave: 'series', titulo: t.tarjeta.series, valor: t.num(datos.series) } : null,
     datos.puntajes > 0 ? { clave: 'notas', titulo: t.tarjeta.notas, valor: t.num(datos.puntajes) } : null,
     // Para quien casi no marca vistas: lo que sí hizo en el año.

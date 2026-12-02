@@ -216,7 +216,11 @@ function Tarjeta({ vista, idioma, anio }: { vista: WrappedVista; idioma: Idioma;
               }}
             >
               <span style={{ fontSize: '2.9cqw', color: 'rgba(255,255,255,0.6)', lineHeight: 1.2 }}>{c.titulo}</span>
-              <span className="font-extrabold truncate" style={{ fontSize: '5.6cqw', lineHeight: 1.15 }}>
+              <span
+                className={`font-extrabold ${c.clave === 'persona' ? 'line-clamp-2' : 'truncate'}`}
+                // Un nombre ("Christopher Nolan") no entra con la letra de los números: más chica y hasta dos renglones.
+                style={c.clave === 'persona' ? { fontSize: '4cqw', lineHeight: 1.05 } : { fontSize: '5.6cqw', lineHeight: 1.15 }}
+              >
                 {c.valor}
                 {c.clave === 'puntaje' && <span style={{ color: '#FFFD02' }}> ★</span>}
               </span>

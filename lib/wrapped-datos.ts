@@ -82,7 +82,7 @@ export const cargarWrapped = cache(async (usuario: string, anio: number, idioma:
       numero,
       numeroDice,
       numeroExtra,
-      tarjetas: armarTarjetas(datos, idioma, { genero, horas }),
+      tarjetas: armarTarjetas(datos, idioma, { genero, horas, historias }),
       genero,
       historias,
       peor,
