@@ -2,12 +2,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { Idioma } from '@/lib/idioma'
-import { cargarWrapped } from '@/lib/wrapped-datos'
+import { cargarHistorias, cargarWrapped } from '@/lib/wrapped-datos'
 import {
-  anioDeRuta, rutaImagenWrapped, rutaWrapped, textosWrapped, wrappedAbierto,
+  anioDeRuta, armarPantallas, rutaImagenWrapped, rutaWrapped, textosWrapped, wrappedAbierto,
   type WrappedVista,
 } from '@/lib/wrapped'
 import BotonDescargarWrapped from './BotonDescargarWrapped'
+import Historias from './Historias'
 
 /**
  * La página del Wrapped, en castellano (`/wrapped/[usuario]/[año]`) y en
@@ -80,13 +81,23 @@ export default async function Wrapped({ params, idioma }: { params: Params; idio
   if (carga.estado === 'no-existe') notFound()
 
   const t = textosWrapped(idioma)
+  // Las pantallas nuevas; si `wrapped_historias` falla, quedan las de `wrapped_anual`.
+  const historias = carga.estado === 'ok' ? await cargarHistorias(carga.vista.perfil.id, anio) : null
   return (
     <main
       className="min-h-screen flex flex-col items-center px-4 py-6 sm:py-10 gap-5"
       style={{ background: FONDO }}
     >
       {carga.estado === 'ok'
-        ? <Tarjeta vista={carga.vista} idioma={idioma} anio={anio} />
+        ? (
+          <Historias
+            pantallas={armarPantallas(carga.vista, historias)}
+            perfil={carga.vista.perfil}
+            anio={anio}
+            idioma={idioma}
+            final={<Tarjeta vista={carga.vista} idioma={idioma} anio={anio} />}
+          />
+        )
         : <SinWrapped usuario={carga.perfil.username} total={carga.total} anio={anio} idioma={idioma} />}
 
       <div className="w-full max-w-[420px] flex flex-col gap-3">

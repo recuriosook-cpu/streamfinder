@@ -6,7 +6,7 @@ import { GENEROS_EN } from './generos-en'
 import type { Idioma } from './idioma'
 import {
   armarTarjetas, textosWrapped, WRAPPED_MINIMO,
-  type WrappedPerfil, type WrappedRespuesta, type WrappedVista,
+  type WrappedHistorias, type WrappedPerfil, type WrappedRespuesta, type WrappedVista,
 } from './wrapped'
 
 export type WrappedCarga =
@@ -75,6 +75,23 @@ export const cargarWrapped = cache(async (usuario: string, anio: number, idioma:
       numeroDice,
       numeroExtra,
       tarjetas: armarTarjetas(datos, idioma, { genero, plataforma }),
+      genero,
     },
   }
+})
+
+/**
+ * Los datos de las pantallas nuevas (`wrapped_historias`). Aparte de
+ * `cargarWrapped` porque sólo los usa la página: las imágenes para compartir
+ * no los necesitan y así no tardan más. Si la función falla, `null`: la página
+ * sigue con las pantallas que salen de `wrapped_anual`.
+ */
+export const cargarHistorias = cache(async (userId: string, anio: number): Promise<WrappedHistorias | null> => {
+  const supabase = createServerClient()
+  const { data, error } = await supabase.rpc('wrapped_historias', { p_user: userId, p_anio: anio })
+  if (error) {
+    console.error('[wrapped] wrapped_historias:', error.message)
+    return null
+  }
+  return (data as WrappedHistorias | null) ?? null
 })

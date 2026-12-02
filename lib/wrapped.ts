@@ -121,6 +121,86 @@ export interface WrappedVista {
   /** "y 12 series", si corresponde. */
   numeroExtra: string | null
   tarjetas: WrappedTarjeta[]
+  /** El género favorito ya traducido, o null. */
+  genero: string | null
+}
+
+export interface WrappedPersona {
+  id: number
+  nombre: string
+  /** profile_path de TMDB. */
+  foto: string | null
+  /** En cuántos de los títulos vistos en el año aparece. */
+  titulos: number
+}
+
+export interface WrappedExtremo {
+  media_type: 'movie' | 'tv'
+  media_id: number
+  titulo: string | null
+  poster_path: string | null
+  puntaje: number
+}
+
+/**
+ * Lo que devuelve `wrapped_historias` (supabase-wrapped-historias-2026-12.sql):
+ * lo de las pantallas nuevas. Cada dato es `null` si no alcanza para mostrarlo.
+ */
+export interface WrappedHistorias {
+  /** Películas por su duración, episodios marcados por la suya y series sin episodios estimadas en una temporada. */
+  horas_total: number
+  minutos_peliculas: number
+  minutos_episodios: number
+  minutos_estimados: number
+  /** Series vistas sin episodios marcados: su tiempo es una temporada estimada. */
+  series_estimadas: number
+  episodios: number
+  actor: WrappedPersona | null
+  actriz: WrappedPersona | null
+  /** Sólo de películas. */
+  director: WrappedPersona | null
+  mejor: WrappedExtremo | null
+  peor: WrappedExtremo | null
+  /** Mes (1 a 12) con más títulos y episodios vistos, sin fechas de cargas masivas. */
+  mes: { mes: number; cantidad: number } | null
+}
+
+/** Una pantalla de las historias. Las que no tienen datos ni se arman. */
+export type WrappedPantalla =
+  | { tipo: 'intro' }
+  | { tipo: 'horas'; horas: number; estimadas: number }
+  | { tipo: 'cantidad'; peliculas: number; series: number }
+  | { tipo: 'genero'; nombre: string }
+  | { tipo: 'persona'; rol: 'actor' | 'actriz' | 'director'; persona: WrappedPersona }
+  | { tipo: 'extremos'; mejor: WrappedExtremo; peor: WrappedExtremo }
+  | { tipo: 'mes'; mes: number; cantidad: number }
+  | { tipo: 'comunidad'; top: number; usuarios: number }
+  | { tipo: 'final' }
+
+/**
+ * Las pantallas en orden, salteando las que no tienen datos. Sin
+ * `historias` (si la función nueva falla) quedan las que salen de
+ * `wrapped_anual`, con las horas de antes.
+ */
+export function armarPantallas(vista: WrappedVista, historias: WrappedHistorias | null): WrappedPantalla[] {
+  const { datos } = vista
+  const h = historias
+  const lista: (WrappedPantalla | null)[] = [
+    { tipo: 'intro' },
+    h
+      ? (h.horas_total > 0 ? { tipo: 'horas', horas: h.horas_total, estimadas: h.series_estimadas } : null)
+      : (datos.horas > 0 ? { tipo: 'horas', horas: datos.horas, estimadas: 0 } : null),
+    datos.peliculas + datos.series > 0 ? { tipo: 'cantidad', peliculas: datos.peliculas, series: datos.series } : null,
+    vista.genero ? { tipo: 'genero', nombre: vista.genero } : null,
+    h?.actor ? { tipo: 'persona', rol: 'actor', persona: h.actor } : null,
+    h?.actriz ? { tipo: 'persona', rol: 'actriz', persona: h.actriz } : null,
+    h?.director ? { tipo: 'persona', rol: 'director', persona: h.director } : null,
+    h?.mejor && h.peor ? { tipo: 'extremos', mejor: h.mejor, peor: h.peor } : null,
+    h?.mes ? { tipo: 'mes', mes: h.mes.mes, cantidad: h.mes.cantidad } : null,
+    datos.top_pct != null ? { tipo: 'comunidad', top: datos.top_pct, usuarios: datos.usuarios_del_anio } : null,
+    { tipo: 'final' },
+  ]
+  return lista.filter((p): p is WrappedPantalla => !!p)
 }
 
 // ---------------------------------------------------------------------------
@@ -156,6 +236,51 @@ export function textosWrapped(idioma: Idioma) {
     },
     favoritas: en ? 'Favorites of the year' : 'Favoritas del año',
     pie: en ? 'How many did you watch?' : '¿Y vos cuántas viste?',
+    historias: {
+      intro: (usuario: string, anio: number) => (en ? `@${usuario}'s ${anio} on Glynbox` : `El ${anio} de @${usuario} en Glynbox`),
+      introAyuda: en ? 'Tap to go forward · hold to pause' : 'Tocá para avanzar · mantené apretado para pausar',
+      horasAntes: (usuario: string) => (en ? `@${usuario} spent` : `@${usuario} pasó`),
+      horas: (n: number) => (en ? (n === 1 ? 'hour' : 'hours') : n === 1 ? 'hora' : 'horas'),
+      horasDespues: en ? 'watching movies and series' : 'mirando películas y series',
+      horasEstimado: (n: number) =>
+        en
+          ? `Estimated: includes ${num(n)} series counted as one season each.`
+          : `Estimado: incluye ${num(n)} ${n === 1 ? 'serie contada' : 'series contadas'} como una temporada cada una.`,
+      cantidadAntes: (usuario: string) => (en ? `@${usuario} watched` : `@${usuario} vio`),
+      peliculas: (n: number) => (en ? (n === 1 ? 'movie' : 'movies') : n === 1 ? 'película' : 'películas'),
+      series: (n: number) => (en ? 'series' : n === 1 ? 'serie' : 'series'),
+      ySeries: (n: number) => (en ? `and ${num(n)} series` : `y ${num(n)} ${n === 1 ? 'serie' : 'series'}`),
+      genero: en ? 'Top genre of the year' : 'El género del año',
+      persona: {
+        actor: en ? 'Most watched actor' : 'El actor que más vio',
+        actriz: en ? 'Most watched actress' : 'La actriz que más vio',
+        director: en ? 'Most watched director' : 'El director que más vio',
+      },
+      enTitulos: (n: number, rol: 'actor' | 'actriz' | 'director') =>
+        rol === 'director'
+          ? (en ? `in ${num(n)} movies` : `en ${num(n)} películas`)
+          : (en ? `in ${num(n)} titles` : `en ${num(n)} títulos`),
+      extremos: en ? 'Best and worst of the year' : 'Lo mejor y lo peor del año',
+      mejor: en ? 'Best' : 'La mejor',
+      peor: en ? 'Worst' : 'La peor',
+      mes: en ? 'Busiest month' : 'Su mes más cinéfilo',
+      nombreMes: (mes: number) => {
+        const s = new Date(Date.UTC(2000, mes - 1, 15)).toLocaleString(en ? 'en-US' : 'es-AR', { month: 'long', timeZone: 'UTC' })
+        return s.charAt(0).toUpperCase() + s.slice(1)
+      },
+      mesCantidad: (n: number) => (en ? `${num(n)} titles and episodes` : `${num(n)} títulos y episodios`),
+      comunidadAntes: en ? 'Among the' : 'Está en el',
+      comunidad: (top: number) => `Top ${top}%`,
+      comunidadDespues: (usuarios: number, anio: number) =>
+        en
+          ? `of the ${num(usuarios)} people who watched the most on Glynbox in ${anio}`
+          : `de las ${num(usuarios)} personas que más vieron en Glynbox en ${anio}`,
+      anterior: en ? 'Previous' : 'Anterior',
+      siguiente: en ? 'Next' : 'Siguiente',
+      pausar: en ? 'Pause' : 'Pausar',
+      seguir: en ? 'Play' : 'Seguir',
+      deNuevo: en ? 'Watch again' : 'Ver de nuevo',
+    },
     descargar: en ? 'Get Glynbox and make yours' : 'Descargá Glynbox y armá el tuyo',
     historia: en ? 'Download for stories' : 'Descargar para historias',
     verPerfil: en ? 'See profile' : 'Ver perfil',
