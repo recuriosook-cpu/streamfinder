@@ -1,12 +1,11 @@
 import { cache } from 'react'
 import { createServerClient } from './supabase-server'
-import { nombresDePlataformas } from './nombres-plataformas'
 import { GENRE_NAMES } from '@/app/generos/[id]/genre-constants'
 import { GENEROS_EN } from './generos-en'
 import type { Idioma } from './idioma'
 import {
   armarTarjetas, textosWrapped, WRAPPED_MINIMO,
-  type WrappedHistorias, type WrappedPerfil, type WrappedRespuesta, type WrappedVista,
+  type WrappedHistorias, type WrappedHoras, type WrappedPerfil, type WrappedRespuesta, type WrappedVista,
 } from './wrapped'
 
 export type WrappedCarga =
@@ -41,9 +40,18 @@ export const cargarWrapped = cache(async (usuario: string, anio: number, idioma:
   const genero = datos.genero_id != null
     ? (idioma === 'en' ? GENEROS_EN : GENRE_NAMES)[datos.genero_id] ?? null
     : null
-  const plataforma = datos.plataforma_id != null
-    ? (await nombresDePlataformas([datos.plataforma_id]).catch(() => []))[0] ?? null
-    : null
+  // Horas reales y la peor calificada, para la tarjeta y la imagen; y las
+  // pantallas de las historias. Si falla, las horas de `wrapped_anual` y sin peor.
+  const historias = await cargarHistorias(perfil.id, anio, datos.genero_id)
+  const horas: WrappedHoras | null = historias
+    ? { horas: historias.horas_total, estimado: historias.series_estimadas > 0 }
+    : datos.horas > 0 ? { horas: datos.horas, estimado: false } : null
+  const peor = historias?.peor ?? null
+  // Con la peor al lado van 3 favoritas, sin repetirla (con pocas calificadas
+  // podría estar entre las cuatro mejores).
+  const favoritas = peor
+    ? datos.favoritas.filter(f => !(f.media_type === peor.media_type && f.media_id === peor.media_id)).slice(0, 3)
+    : datos.favoritas
 
   // El número grande son las películas; si sólo vio series, las series. Con
   // menos de WRAPPED_MINIMO vistas (tiene Wrapped por lo que calificó o
@@ -74,8 +82,11 @@ export const cargarWrapped = cache(async (usuario: string, anio: number, idioma:
       numero,
       numeroDice,
       numeroExtra,
-      tarjetas: armarTarjetas(datos, idioma, { genero, plataforma }),
+      tarjetas: armarTarjetas(datos, idioma, { genero, horas }),
       genero,
+      historias,
+      peor,
+      favoritas,
     },
   }
 })

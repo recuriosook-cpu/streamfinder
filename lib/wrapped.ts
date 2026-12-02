@@ -106,9 +106,15 @@ export interface WrappedPerfil {
 
 /** Una de las cuatro tarjetas, ya con su texto. */
 export interface WrappedTarjeta {
-  clave: 'genero' | 'plataforma' | 'puntaje' | 'top' | 'series' | 'notas' | 'horas' | 'vistas' | 'agregados'
+  clave: 'genero' | 'puntaje' | 'series' | 'notas' | 'horas' | 'vistas' | 'agregados'
   titulo: string
   valor: string
+}
+
+/** Las horas vistas del año; `estimado` si incluye series contadas como una temporada. */
+export interface WrappedHoras {
+  horas: number
+  estimado: boolean
 }
 
 /** Todo lo que dibujan la página y las imágenes, ya resuelto. */
@@ -123,6 +129,12 @@ export interface WrappedVista {
   tarjetas: WrappedTarjeta[]
   /** El género favorito ya traducido, o null. */
   genero: string | null
+  /** Lo de `wrapped_historias`, o null si falló (quedan los datos de `wrapped_anual`). */
+  historias: WrappedHistorias | null
+  /** La peor calificada del año, o null si no hay (menos de 3 calificadas o todas iguales). */
+  peor: WrappedExtremo | null
+  /** Las favoritas que se muestran: sin la peor, y 3 si va la peor al lado. */
+  favoritas: WrappedFavorita[]
 }
 
 export interface WrappedPersona {
@@ -249,16 +261,17 @@ export function textosWrapped(idioma: Idioma) {
     ySeries: (n: number) => (en ? `and ${num(n)} ${n === 1 ? 'series' : 'series'}` : `y ${num(n)} ${n === 1 ? 'serie' : 'series'}`),
     tarjeta: {
       genero: en ? 'Top genre' : 'Género favorito',
-      plataforma: en ? 'Top platform' : 'Plataforma top',
       puntaje: en ? 'Average rating' : 'Puntaje promedio',
-      top: en ? 'Film buff ranking' : 'De los más cinéfilos',
       series: en ? 'Series' : 'Series',
       notas: en ? 'Ratings given' : 'Calificaciones',
       vistas: en ? 'Watched' : 'Vistas',
       agregados: en ? 'Watch later' : 'Para ver después',
-      horas: en ? 'Hours of movies' : 'Horas de películas',
+      horas: en ? 'Hours watched' : 'Horas vistas',
+      // Incluye series sin episodios marcados, contadas como una temporada.
+      horasEstimado: en ? 'Hours watched (est.)' : 'Horas vistas (estimado)',
     },
     favoritas: en ? 'Favorites of the year' : 'Favoritas del año',
+    peor: en ? 'Liked it least' : 'La que menos me gustó',
     pie: en ? 'How many did you watch?' : '¿Y vos cuántas viste?',
     historias: {
       intro: (usuario: string, anio: number) => (en ? `@${usuario}'s ${anio} on Glynbox` : `El ${anio} de @${usuario} en Glynbox`),
@@ -320,27 +333,29 @@ export function textosWrapped(idioma: Idioma) {
   }
 }
 
-/** Las tarjetas en orden; si falta alguna de las cuatro principales, se completa con las de respaldo. */
+/**
+ * Las tarjetas en orden; si falta alguna de las principales (género, horas y
+ * puntaje promedio), se completa con las de respaldo, hasta cuatro.
+ */
 export function armarTarjetas(
   datos: WrappedDatos,
   idioma: Idioma,
-  nombres: { genero: string | null; plataforma: string | null },
+  extra: { genero: string | null; horas: WrappedHoras | null },
 ): WrappedTarjeta[] {
   const t = textosWrapped(idioma)
+  const { horas } = extra
   const todas: (WrappedTarjeta | null)[] = [
-    nombres.genero ? { clave: 'genero', titulo: t.tarjeta.genero, valor: nombres.genero } : null,
-    nombres.plataforma ? { clave: 'plataforma', titulo: t.tarjeta.plataforma, valor: nombres.plataforma } : null,
+    extra.genero ? { clave: 'genero', titulo: t.tarjeta.genero, valor: extra.genero } : null,
+    horas && horas.horas > 0
+      ? { clave: 'horas', titulo: horas.estimado ? t.tarjeta.horasEstimado : t.tarjeta.horas, valor: `${t.num(horas.horas)} h` }
+      : null,
     datos.puntaje_promedio != null
       ? // Sin la estrella: la dibuja cada uno (las fuentes de las imágenes no la tienen).
       { clave: 'puntaje', titulo: t.tarjeta.puntaje, valor: t.num(datos.puntaje_promedio, 1) }
       : null,
-    datos.top_pct != null ? { clave: 'top', titulo: t.tarjeta.top, valor: `Top ${datos.top_pct}%` } : null,
     // Respaldo, en este orden.
     datos.series > 0 && datos.peliculas > 0 ? { clave: 'series', titulo: t.tarjeta.series, valor: t.num(datos.series) } : null,
     datos.puntajes > 0 ? { clave: 'notas', titulo: t.tarjeta.notas, valor: t.num(datos.puntajes) } : null,
-    datos.minutos_peliculas > 0
-      ? { clave: 'horas', titulo: t.tarjeta.horas, valor: `~${t.num(Math.round(datos.minutos_peliculas / 60))} h` }
-      : null,
     // Para quien casi no marca vistas: lo que sí hizo en el año.
     datos.total > 0 && datos.total < WRAPPED_MINIMO ? { clave: 'vistas', titulo: t.tarjeta.vistas, valor: t.num(datos.total) } : null,
     (datos.agregados ?? 0) > 0 ? { clave: 'agregados', titulo: t.tarjeta.agregados, valor: t.num(datos.agregados) } : null,

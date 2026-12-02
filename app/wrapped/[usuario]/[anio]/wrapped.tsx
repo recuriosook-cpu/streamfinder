@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { Idioma } from '@/lib/idioma'
-import { cargarHistorias, cargarWrapped } from '@/lib/wrapped-datos'
+import { cargarWrapped } from '@/lib/wrapped-datos'
 import {
   anioDeRuta, armarPantallas, rutaImagenWrapped, rutaWrapped, textosWrapped, wrappedAbierto,
   type WrappedVista,
@@ -81,8 +81,9 @@ export default async function Wrapped({ params, idioma }: { params: Params; idio
   if (carga.estado === 'no-existe') notFound()
 
   const t = textosWrapped(idioma)
-  // Las pantallas nuevas; si `wrapped_historias` falla, quedan las de `wrapped_anual`.
-  const historias = carga.estado === 'ok' ? await cargarHistorias(carga.vista.perfil.id, anio, carga.vista.datos.genero_id) : null
+  // Las pantallas nuevas (las trae `cargarWrapped`); si `wrapped_historias`
+  // falla, quedan las de `wrapped_anual`.
+  const historias = carga.estado === 'ok' ? carga.vista.historias : null
   return (
     <main
       className="min-h-screen flex flex-col items-center px-4 py-6 sm:py-10 gap-5"
@@ -136,7 +137,7 @@ const fondoDegrade = [
  */
 function Tarjeta({ vista, idioma, anio }: { vista: WrappedVista; idioma: Idioma; anio: number }) {
   const t = textosWrapped(idioma)
-  const { perfil, datos, numero, numeroDice, numeroExtra, tarjetas } = vista
+  const { perfil, numero, numeroDice, numeroExtra, tarjetas, favoritas, peor } = vista
   return (
     <div className="w-full max-w-[420px]" style={{ containerType: 'inline-size' }}>
       <section
@@ -223,29 +224,71 @@ function Tarjeta({ vista, idioma, anio }: { vista: WrappedVista; idioma: Idioma;
           ))}
         </div>
 
-        {/* Favoritas */}
-        {datos.favoritas.length > 0 && (
-          <div className="flex flex-col" style={{ marginTop: '5cqw', gap: '2.5cqw' }}>
-            <span className="font-semibold" style={{ fontSize: '3.4cqw', color: 'rgba(255,255,255,0.7)' }}>{t.favoritas}</span>
-            <div className="grid grid-cols-4" style={{ gap: '2.5cqw' }}>
-              {datos.favoritas.map(f => (
-                <div
-                  key={`${f.media_type}-${f.media_id}`}
-                  className="overflow-hidden"
-                  style={{ aspectRatio: '2 / 3', borderRadius: '2cqw', background: 'rgba(255,255,255,0.06)' }}
+        {/* Favoritas y, si hay, la que menos le gustó al lado: 3 + 1 en la misma fila. */}
+        {(favoritas.length > 0 || peor) && (
+          <div className="grid grid-cols-4" style={{ marginTop: '5cqw', columnGap: '2.5cqw', rowGap: '2.5cqw' }}>
+            {favoritas.length > 0 && (
+              <span
+                className="font-semibold flex items-end"
+                style={{ gridColumn: `span ${peor ? 3 : 4}`, fontSize: '3.4cqw', color: 'rgba(255,255,255,0.7)', lineHeight: 1.15 }}
+              >
+                {t.favoritas}
+              </span>
+            )}
+            {peor && (
+              <span
+                className="font-semibold flex items-end"
+                style={{ gridColumn: favoritas.length > 0 ? 'span 1' : 'span 4', fontSize: '2.6cqw', color: '#F9A8D4', lineHeight: 1.15 }}
+              >
+                {t.peor}
+              </span>
+            )}
+            {favoritas.map(f => (
+              <div
+                key={`${f.media_type}-${f.media_id}`}
+                className="overflow-hidden"
+                style={{ aspectRatio: '2 / 3', borderRadius: '2cqw', background: 'rgba(255,255,255,0.06)' }}
+              >
+                {f.poster_path && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`${TMDB_IMG}/w342${f.poster_path}`}
+                    alt={f.titulo ?? ''}
+                    title={f.titulo ?? undefined}
+                    className="w-full h-full object-cover"
+                  />
+                )}
+              </div>
+            ))}
+            {peor && (
+              <div
+                className="relative overflow-hidden"
+                style={{
+                  gridColumn: favoritas.length > 0 ? undefined : 'span 1',
+                  aspectRatio: '2 / 3', borderRadius: '2cqw', background: 'rgba(255,255,255,0.06)',
+                  boxShadow: '0 0 0 0.5cqw rgba(249,168,212,0.55)',
+                }}
+              >
+                {peor.poster_path && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`${TMDB_IMG}/w342${peor.poster_path}`}
+                    alt={peor.titulo ?? ''}
+                    title={peor.titulo ?? undefined}
+                    className="w-full h-full object-cover"
+                  />
+                )}
+                <span
+                  className="absolute font-extrabold"
+                  style={{
+                    left: '1.2cqw', bottom: '1.2cqw', padding: '0.6cqw 1.6cqw', borderRadius: '99px',
+                    fontSize: '3cqw', background: 'rgba(10,10,15,0.85)',
+                  }}
                 >
-                  {f.poster_path && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`${TMDB_IMG}/w342${f.poster_path}`}
-                      alt={f.titulo ?? ''}
-                      title={f.titulo ?? undefined}
-                      className="w-full h-full object-cover"
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
+                  {t.num(peor.puntaje, Number.isInteger(peor.puntaje) ? 0 : 1)}<span style={{ color: '#FFFD02' }}> ★</span>
+                </span>
+              </div>
+            )}
           </div>
         )}
 

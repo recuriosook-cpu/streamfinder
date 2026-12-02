@@ -103,23 +103,62 @@ function Tarjetas({ vista, ancho, alto, gap, titulo, valor }: {
   )
 }
 
-function Posters({ vista, ancho, gap }: { vista: WrappedVista; ancho: number; gap: number }) {
+/**
+ * Las favoritas y, si hay, la que menos le gustó al lado (3 + 1), con su
+ * puntaje encima del póster. Con `etiquetas`, los títulos arriba de cada grupo.
+ */
+function Posters({ vista, idioma, ancho, gap, etiquetas }: {
+  vista: WrappedVista; idioma: Idioma; ancho: number; gap: number; etiquetas?: { titulo: number; peor: number }
+}) {
+  const t = textosWrapped(idioma)
+  const { favoritas, peor } = vista
+  const alto = Math.round(ancho * 1.5)
+  const caja = { display: 'flex', width: ancho, height: alto, borderRadius: ancho * 0.08, overflow: 'hidden', background: 'rgba(255,255,255,0.06)' } as const
+  const anchoFavoritas = favoritas.length * ancho + Math.max(0, favoritas.length - 1) * gap
   return (
-    <div style={{ display: 'flex', gap }}>
-      {vista.datos.favoritas.map(f => (
-        <div
-          key={`${f.media_type}-${f.media_id}`}
-          style={{
-            display: 'flex', width: ancho, height: ancho * 1.5, borderRadius: ancho * 0.08,
-            overflow: 'hidden', background: 'rgba(255,255,255,0.06)',
-          }}
-        >
-          {f.poster_path && (
-            // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
-            <img src={`${TMDB_IMG}/w342${f.poster_path}`} width={ancho} height={ancho * 1.5} style={{ objectFit: 'cover' }} />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: etiquetas ? etiquetas.titulo * 0.7 : 0 }}>
+      {etiquetas && (
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap }}>
+          {favoritas.length > 0 && (
+            <div style={{ display: 'flex', width: anchoFavoritas, fontFamily: 'Manrope', fontWeight: 600, fontSize: etiquetas.titulo, color: 'rgba(255,255,255,0.7)' }}>
+              {t.favoritas}
+            </div>
+          )}
+          {peor && (
+            <div style={{ display: 'flex', width: favoritas.length > 0 ? ancho : ancho * 4, fontFamily: 'Manrope', fontWeight: 700, fontSize: etiquetas.peor, lineHeight: 1.15, color: '#F9A8D4' }}>
+              {t.peor}
+            </div>
           )}
         </div>
-      ))}
+      )}
+      <div style={{ display: 'flex', gap }}>
+        {favoritas.map(f => (
+          <div key={`${f.media_type}-${f.media_id}`} style={caja}>
+            {f.poster_path && (
+              // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+              <img src={`${TMDB_IMG}/w342${f.poster_path}`} width={ancho} height={alto} style={{ objectFit: 'cover' }} />
+            )}
+          </div>
+        ))}
+        {peor && (
+          <div style={{ ...caja, position: 'relative', border: `${Math.max(2, Math.round(ancho * 0.025))}px solid rgba(249,168,212,0.6)` }}>
+            {peor.poster_path && (
+              // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+              <img src={`${TMDB_IMG}/w342${peor.poster_path}`} width={ancho} height={alto} style={{ objectFit: 'cover' }} />
+            )}
+            <div
+              style={{
+                display: 'flex', alignItems: 'center', position: 'absolute', left: ancho * 0.06, bottom: ancho * 0.06,
+                padding: `${ancho * 0.03}px ${ancho * 0.08}px`, borderRadius: 999, background: 'rgba(10,10,15,0.85)',
+                fontFamily: 'Inter Tight', fontWeight: 800, fontSize: Math.round(ancho * 0.14), color: '#fff',
+              }}
+            >
+              {t.num(peor.puntaje, Number.isInteger(peor.puntaje) ? 0 : 1)}
+              <Estrella size={Math.round(ancho * 0.12)} />
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -175,12 +214,13 @@ export function WrappedHistoria({ vista, idioma, logo, avatar }: Props) {
         <div style={{ display: 'flex', marginTop: u(5) }}>
           <Tarjetas vista={vista} ancho={(width - 2 * u(6) - u(2.5)) / 2} alto={u(17)} gap={u(2.5)} titulo={u(2.9)} valor={u(5.6)} />
         </div>
-        {vista.datos.favoritas.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', marginTop: u(5), gap: u(2.5) }}>
-            <div style={{ display: 'flex', fontFamily: 'Manrope', fontWeight: 600, fontSize: u(3.4), color: 'rgba(255,255,255,0.7)' }}>
-              {t.favoritas}
-            </div>
-            <Posters vista={vista} ancho={(width - 2 * u(6) - 3 * u(2.5)) / 4} gap={u(2.5)} />
+        {(vista.favoritas.length > 0 || vista.peor) && (
+          <div style={{ display: 'flex', marginTop: u(5) }}>
+            <Posters
+              vista={vista} idioma={idioma}
+              ancho={Math.floor((width - 2 * u(6) - 3 * u(2.5)) / 4)} gap={u(2.5)}
+              etiquetas={{ titulo: u(3.4), peor: u(2.6) }}
+            />
           </div>
         )}
         <div style={{ display: 'flex', flexGrow: 1, minHeight: u(4) }} />
@@ -230,8 +270,8 @@ export function WrappedLink({ vista, idioma, logo, avatar }: Props) {
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 22, flexGrow: 1 }}>
           <Tarjetas vista={vista} ancho={279} alto={96} gap={14} titulo={18} valor={32} />
-          {vista.datos.favoritas.length > 0 && (
-            <Posters vista={vista} ancho={130} gap={13} />
+          {(vista.favoritas.length > 0 || vista.peor) && (
+            <Posters vista={vista} idioma={idioma} ancho={130} gap={13} />
           )}
         </div>
       </div>
