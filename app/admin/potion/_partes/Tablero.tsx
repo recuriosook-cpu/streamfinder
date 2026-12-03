@@ -460,7 +460,10 @@ function Listado({
                 <td className="py-2.5 pr-3 max-w-[150px]"><Pais codigo={j.pais} /></td>
                 <td className="py-2.5 pr-3">
                   <Aparato j={j} />
-                  <p className="text-[10px] text-zinc-600 font-mono mt-0.5">{j.id.slice(0, 8)}</p>
+                  <p className="text-[10px] text-zinc-600 font-mono mt-0.5">
+                    {j.id.slice(0, 8)}
+                    {j.nombre && <span className="ml-1.5 font-sans text-[11px] text-amber-300/90" title="El nombre que le dio a Daisy">{j.nombre}</span>}
+                  </p>
                 </td>
                 <td className="py-2.5 pr-3 text-xs text-white whitespace-nowrap">{fecha(j.desde)}</td>
                 <td className="py-2.5 pr-3"><Nivel j={j} /></td>
@@ -501,7 +504,10 @@ function Listado({
             </dl>
             {conMotivo && j.motivo && <p className="mt-2 text-[11px] text-[#A0A0B0] leading-snug">{j.motivo}</p>}
             <div className="mt-2.5 flex items-center justify-between gap-2">
-              <span className="text-[10px] text-zinc-600 font-mono">{j.id.slice(0, 8)}</span>
+              <span className="text-[10px] text-zinc-600 font-mono">
+                {j.id.slice(0, 8)}
+                {j.nombre && <span className="ml-1.5 font-sans text-[11px] text-amber-300/90">{j.nombre}</span>}
+              </span>
               <Mover j={j} onMover={onMover} />
             </div>
           </li>

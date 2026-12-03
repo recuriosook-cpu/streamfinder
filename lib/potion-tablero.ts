@@ -58,6 +58,12 @@ export type Clase = 'real' | 'prueba' | 'robot'
 
 export interface Jugador {
   id: string
+  /**
+   * El nombre o apodo que el jugador le dio a Daisy, desde la 1.5.0 del juego
+   * (evento `jugador_nombre`, el último que mandó). `null` si no eligió ninguno
+   * o lo borró en Ajustes.
+   */
+  nombre: string | null
   plataforma: Plataforma | 'web'
   version: string
   /** Código de dos letras. `null`: los eventos de antes del 16/11 no lo traen. */
@@ -417,7 +423,28 @@ function clasificar(
   return { clase: 'real', motivo: null, marcado: false }
 }
 
-function aJugador(a: AparatoCrudo, c: ReturnType<typeof clasificar>): Jugador {
+/**
+ * EL NOMBRE DE CADA APARATO: el último `jugador_nombre` que mandó. Uno vacío
+ * es que lo borró. Se lee aparte de `potion_aparatos` para no tener que tocar
+ * esa función en Supabase. Si falla, la lista sale igual, sin nombres.
+ */
+async function leerNombres(potion: SupabaseClient): Promise<Map<string, string | null>> {
+  const mapa = new Map<string, string | null>()
+  const { data, error } = await potion
+    .from('potion_eventos')
+    .select('instalacion, props, cuando')
+    .eq('nombre', 'jugador_nombre')
+    .order('cuando', { ascending: true })
+    .limit(10000)
+  if (error || !data) return mapa
+  for (const f of data as { instalacion: string; props: { nombre?: unknown } | null }[]) {
+    const n = typeof f.props?.nombre === 'string' ? f.props.nombre.trim().slice(0, 40) : ''
+    mapa.set(f.instalacion, n === '' ? null : n)
+  }
+  return mapa
+}
+
+function aJugador(a: AparatoCrudo, c: ReturnType<typeof clasificar>): Omit<Jugador, 'nombre'> {
   let total = nivelesDeLaVersion(a.version)
   // La tabla de niveles quedó vieja para esta versión: mejor "sin dato" que
   // decir que terminó. Misma regla que `revisarTablaDeNiveles`.
@@ -587,7 +614,7 @@ export async function armarTablero(potion: SupabaseClient | null, admin: Supabas
   // Todo en paralelo: cada fuente que falla deja su parte "sin dato" y no
   // arrastra a las otras.
   type Lectura = { data: AparatoCrudo[]; error?: undefined } | { data?: undefined; error: string }
-  const [crudo, versionesIos, play, apple] = await Promise.all([
+  const [crudo, versionesIos, play, apple, nombres] = await Promise.all([
     potion
       ? potion.rpc('potion_aparatos', { p_zona: ZONA }).then(
           (r): Lectura => (r.error ? { error: r.error.message } : { data: (r.data ?? []) as AparatoCrudo[] }),
@@ -597,6 +624,7 @@ export async function armarTablero(potion: SupabaseClient | null, admin: Supabas
     potion ? asegurarVersionesIos(potion) : Promise.resolve(null),
     admin ? leerPlay(admin) : Promise.resolve<Play>({ ok: false, motivo: 'Sin conexión con la base de Glynbox', total: 0, base: null, ultimaFecha: null, copiaEn: null }),
     admin ? leerApple(admin) : Promise.resolve<Apple>({ ok: false, motivo: 'Sin conexión con la base de Glynbox', total: 0, ultimoDiaRespondido: null, corrida: null, otrasApps: [] }),
+    potion ? leerNombres(potion) : Promise.resolve(new Map<string, string | null>()),
   ])
 
   // ── Jugadores ──
@@ -613,7 +641,7 @@ export async function armarTablero(potion: SupabaseClient | null, admin: Supabas
     }
     avisosNiveles = revisarTablaDeNiveles(crudo.data)
     const robots = robotsProbables(crudo.data)
-    jugadores = crudo.data.map(a => aJugador(a, clasificar(a, robots, mapaIos)))
+    jugadores = crudo.data.map(a => ({ ...aJugador(a, clasificar(a, robots, mapaIos)), nombre: nombres.get(a.id) ?? null }))
     for (const j of jugadores) if (!ultimoEvento || j.ultimo > ultimoEvento) ultimoEvento = j.ultimo
   }
   const reales = jugadores.filter(j => j.clase === 'real').sort((a, b) => (a.ultimo < b.ultimo ? 1 : -1))
