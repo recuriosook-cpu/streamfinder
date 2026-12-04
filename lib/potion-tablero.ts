@@ -77,6 +77,12 @@ export interface Jugador {
   maxGanado: number | null
   /** Los niveles de su versión. `null`: versión desconocida. */
   totalNiveles: number | null
+  /**
+   * Si su versión es más nueva que la última de `NIVELES_POR_VERSION`, la
+   * versión de la tabla de la que se tomó `totalNiveles` (un supuesto, hasta
+   * que se cargue la suya). `null`: el total está cargado.
+   */
+  totalSupuestoDe: string | null
   /** Ganó el último nivel de la versión que tiene hoy. */
   termino: boolean
   terminoEn: string | null
@@ -167,11 +173,12 @@ const DESDE_DIA = LANZAMIENTO.slice(0, 10)
  *   - Desde la 1.4.0 (19/11): 1500.
  *
  * AL PUBLICAR UNA VERSIÓN NUEVA HAY QUE AGREGARLA ACÁ, aunque no traiga
- * niveles nuevos (con el mismo total que la anterior). Si no, el panel avisa
- * arriba de todo (`revisarTablaDeNiveles`):
+ * niveles nuevos (con el mismo total que la anterior). Mientras no esté, el
+ * panel le supone el total de la última de la tabla (`totalSupuestoDe`, en
+ * amarillo en la fila) y avisa arriba de todo (`revisarTablaDeNiveles`):
  *
  *   - en amarillo, apenas alguien juega con una versión más nueva que la
- *     última de la tabla;
+ *     última de la tabla, diciendo qué total le está suponiendo;
  *   - en rojo, si alguien pasó el total que la tabla le da a su versión. Ese
  *     jugador muestra "sin dato" en vez de decir que terminó.
  */
@@ -227,6 +234,14 @@ function compararVersiones(a: string, b: string): number {
   return 0
 }
 
+/** La versión de la tabla de la que se supone el total, si `version` es más nueva que la última. */
+function totalSupuestoDe(version: string | null | undefined): string | null {
+  const v = nombreDeVersion(version)
+  if (!/^\d+\.\d+\.\d+$/.test(v)) return null
+  const ultima = NIVELES_POR_VERSION[NIVELES_POR_VERSION.length - 1]
+  return compararVersiones(v, ultima.desde) > 0 ? ultima.desde : null
+}
+
 export function nivelesDeLaVersion(version: string | null | undefined): number | null {
   const v = nombreDeVersion(version)
   if (!/^\d+\.\d+\.\d+$/.test(v)) return null
@@ -273,7 +288,7 @@ function revisarTablaDeNiveles(crudos: AparatoCrudo[]): Alerta[] {
     const lista = soloNuevas.map(v => `${v} (${nuevas.get(v) === 1 ? '1 aparato' : `${nuevas.get(v)} aparatos`})`).join(', ')
     avisos.push({
       tipo: 'niveles', nivel: 'aviso', fecha: null,
-      texto: `Hay quien juega con ${soloNuevas.length === 1 ? 'una versión que no está' : 'versiones que no están'} en la tabla de niveles: ${lista}. La tabla llega hasta la ${ultima.desde} (${fmt(ultima.niveles)} niveles). Agregá ${soloNuevas.length === 1 ? 'esa versión' : 'esas versiones'} en NIVELES_POR_VERSION (lib/potion-tablero.ts) con su total, aunque no traiga${soloNuevas.length === 1 ? '' : 'n'} niveles nuevos.`,
+      texto: `Hay quien juega con ${soloNuevas.length === 1 ? 'una versión que no está' : 'versiones que no están'} en la tabla de niveles: ${lista}. Mientras tanto el panel le${soloNuevas.length === 1 ? '' : 's'} supone el total de la ${ultima.desde}, la última de la tabla (${fmt(ultima.niveles)} niveles), y lo marca en amarillo en cada jugador. Agregá ${soloNuevas.length === 1 ? 'esa versión' : 'esas versiones'} en NIVELES_POR_VERSION (lib/potion-tablero.ts) con su total, aunque no traiga${soloNuevas.length === 1 ? '' : 'n'} niveles nuevos.`,
     })
   }
   return avisos
@@ -464,6 +479,7 @@ function aJugador(a: AparatoCrudo, c: ReturnType<typeof clasificar>): Omit<Jugad
     nivelActual: a.nivelActual,
     maxGanado: a.maxGanado,
     totalNiveles: total,
+    totalSupuestoDe: total === null ? null : totalSupuestoDe(a.version),
     termino,
     terminoEn: termino ? a.ganadoEn : null,
     clase: c.clase,
@@ -754,7 +770,7 @@ export async function armarTablero(potion: SupabaseClient | null, admin: Supabas
     if (j.termino && j.terminoEn && Date.parse(j.terminoEn) >= ahora - 30 * DIA_MS) {
       alertas.push({
         tipo: 'ultimo_nivel', nivel: 'info', jugador: j.id, fecha: j.terminoEn,
-        texto: `Un jugador de ${j.plataforma === 'ios' ? 'iPhone' : 'Android'}${j.pais ? ` (${j.pais})` : ''} llegó al último nivel (${j.totalNiveles}).`,
+        texto: `Un jugador de ${j.plataforma === 'ios' ? 'iPhone' : 'Android'}${j.pais ? ` (${j.pais})` : ''} llegó al último nivel (${j.totalNiveles}${j.totalSupuestoDe ? `, total supuesto de la ${j.totalSupuestoDe}` : ''}).`,
       })
     }
     if (j.plataforma === 'ios' && diaAR(Date.parse(j.desde)) >= hace7) {

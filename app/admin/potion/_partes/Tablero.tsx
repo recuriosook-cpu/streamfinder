@@ -354,7 +354,7 @@ function Nivel({ j }: { j: Jugador }) {
   if (j.termino) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/40 px-2 py-0.5 text-[11px] font-bold text-amber-300 whitespace-nowrap">
-        <Trophy size={11} /> Terminó · {j.totalNiveles} de {j.totalNiveles}
+        <Trophy size={11} /> Terminó · {j.totalNiveles} de {j.totalNiveles}{j.totalSupuestoDe && '?'}
       </span>
     )
   }
@@ -364,7 +364,9 @@ function Nivel({ j }: { j: Jugador }) {
     <span className="inline-flex flex-col gap-1 min-w-[92px]">
       <span className="text-xs text-white tabular-nums whitespace-nowrap">
         {actual === null ? '—' : numero(actual)}
-        <span className="text-zinc-500"> de {total === null ? 'sin dato' : numero(total)}</span>
+        {j.totalSupuestoDe && total !== null
+          ? <span className="text-amber-300" title={`Su versión no está en la tabla de niveles: total supuesto de la ${j.totalSupuestoDe}`}> de {numero(total)}?</span>
+          : <span className="text-zinc-500"> de {total === null ? 'sin dato' : numero(total)}</span>}
       </span>
       {actual !== null && total !== null && (
         <span className="h-1 rounded-full bg-[#1C1C27] overflow-hidden w-full">
