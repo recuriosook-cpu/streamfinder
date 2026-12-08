@@ -188,6 +188,7 @@ const NIVELES_POR_VERSION: { desde: string; niveles: number }[] = [
   { desde: '1.4.0', niveles: 1500 },
   { desde: '1.5.0', niveles: 1500 },
   { desde: '1.5.1', niveles: 1500 },
+  { desde: '1.6.0', niveles: 1800 },
 ]
 
 /**
