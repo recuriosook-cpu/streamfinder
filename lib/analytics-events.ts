@@ -457,6 +457,21 @@ export const EVENT_NAMES = [
    * `components/HeaderBackButton.tsx` de glynbox-mobile.
    */
   'volver_inicio',
+
+  // ── Glynbox Premium — Próximamente (sólo la app, 2026-12) ───────────────
+  //
+  // Prueba de demanda, sin pagos. Todos llevan { pais, region: 'latam' |
+  // 'global', plataforma: 'ios' | 'android' }. Ver `src/lib/premium.ts` de
+  // glynbox-mobile. Interesados: COUNT(DISTINCT user_id) de premium_notify_me.
+
+  /** Se vio la tarjeta del perfil o la fila de Ajustes. props: { lugar: 'perfil' | 'ajustes' }. Una vez por lugar y corrida. */
+  'premium_card_view',
+  /** Abrió la pantalla. props: { desde: 'perfil' | 'ajustes', ya_avisado } */
+  'premium_screen_open',
+  /** Tocó "Avisame cuando salga". props: { desde }. Una vez por usuario (marca en el teléfono). */
+  'premium_notify_me',
+  /** Se fue sin pedir el aviso. props: { desde, via: 'ahora_no' | 'atras' } */
+  'premium_dismiss',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]

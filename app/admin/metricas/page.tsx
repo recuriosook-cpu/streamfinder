@@ -19,6 +19,7 @@ import { RetencionPanel } from '@/app/admin/_components/RetencionPanel'
 import { MailPruebaPanel } from '@/app/admin/_components/MailPruebaPanel'
 import { AppMedicionPanel } from '@/app/admin/_components/AppMedicionPanel'
 import { IdiomaAppPanel } from '@/app/admin/_components/IdiomaAppPanel'
+import { PremiumPanel } from '@/app/admin/_components/PremiumPanel'
 import { RefrescoControl, useRefrescoAlVolver } from '@/app/admin/_components/Refresco'
 
 // ── Tarjeta del desglose de onboarding ─────────────────────────────────────
@@ -217,6 +218,9 @@ export default function MetricasPage() {
 
         {/* En qué idioma usan la app las instalaciones activas. */}
         <IdiomaAppPanel recarga={recarga} />
+
+        {/* La prueba de demanda de Glynbox Premium en la app (12/2026). */}
+        <PremiumPanel recarga={recarga} />
 
         {/* Registros por mes — fecha de alta real (auth.users.created_at).
             Antes se graficaba profiles.updated_at, que es cuándo se tocó la fila
