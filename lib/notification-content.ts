@@ -284,7 +284,14 @@ export async function buildNotificationContent(
   admin: SupabaseClient,
   type: string,
   row: NotificationRow,
-  idioma: Idioma = 'es'
+  idioma: Idioma = 'es',
+  /**
+   * Sólo la push de `review_like`: cuántas personas más le dieron me gusta a
+   * esa reseña desde la última push (las que quedaron en la bandeja sin sonar,
+   * ver `supabase-resenas-2026-12.sql` de glynbox-mobile). La bandeja no lo
+   * pasa: ahí cada me gusta tiene su fila.
+   */
+  opciones: { otros?: number } = {}
 ): Promise<NotificationContent | null> {
   const en = idioma === 'en'
   const { name: actor, username } = await resolveActor(admin, row, en ? 'Someone' : 'Alguien')
@@ -299,11 +306,22 @@ export async function buildNotificationContent(
       return { title: en ? `${actor} started following you` : `${actor} te empezó a seguir`, accion: en ? 'started following you' : 'te empezó a seguir', body: '', url }
 
     case 'review_like': {
-      const title = await resolveReviewTitle(admin, row)
+      // "A @ana le gustó tu reseña de Dune", o "A @ana y 3 más les gustó…"
+      // cuando la push resume varios. Con @usuario si lo tiene; si no, el nombre.
+      const titulo = await resolveReviewTitle(admin, row)
+      const quien = username ? `@${username}` : actor
+      const otros = Math.max(0, opciones.otros ?? 0)
+      const deQue = titulo ? (en ? ` of ${titulo}` : ` de ${titulo}`) : ''
+      const title = otros > 0
+        ? (en
+          ? `${quien} and ${otros} ${otros === 1 ? 'other' : 'others'} liked your review${deQue}`
+          : `A ${quien} y ${otros} más les gustó tu reseña${deQue}`)
+        : (en ? `${quien} liked your review${deQue}` : `A ${quien} le gustó tu reseña${deQue}`)
       return {
-        title: en ? `${actor} liked your review` : `A ${actor} le gustó tu reseña`,
+        title,
         accion: en ? 'liked your review' : 'le gustó tu reseña',
-        body:  title ? (en ? `Your review of ${title}` : `Tu reseña de ${title}`) : '',
+        // Sin cuerpo: la película ya va en el título, como en `follow`.
+        body: '',
         url,
       }
     }

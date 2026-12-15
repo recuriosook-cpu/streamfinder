@@ -352,17 +352,12 @@ export default function ReviewPageClient({ review, initialLikeCount }: Props) {
               )}
             </div>
 
-            {/* Stars + recommended */}
-            <div className="flex flex-wrap items-center gap-3 mb-2">
-              {review.rating != null && (
+            {/* Stars */}
+            {review.rating != null && (
+              <div className="flex flex-wrap items-center gap-3 mb-2">
                 <StarDisplay rating={review.rating} size={16} color="text-[#FFFD02]" />
-              )}
-              <span className={`inline-flex items-center text-xs px-2 py-1 rounded-full font-medium ${
-                review.recommended ? 'bg-[#FFFD02]/10 text-[#FFFD02]' : 'bg-red-900/50 text-red-400'
-              }`}>
-                {review.recommended ? '👍 Recomendada' : '👎 No recomendada'}
-              </span>
-            </div>
+              </div>
+            )}
 
             {/* Date */}
             <p className="text-xs text-zinc-600">{formattedDate}</p>

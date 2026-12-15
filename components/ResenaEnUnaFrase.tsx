@@ -87,7 +87,7 @@ export default function ResenaEnUnaFrase({ userId, mediaId, mediaType, title, po
       poster_path: posterPath,
       rating,
       body:        frase,
-      recommended: rating >= 4,
+      recommended: rating >= 3,
       has_spoiler: false,
       created_at:  new Date().toISOString(),
     }, { onConflict: 'user_id,media_id,media_type' })

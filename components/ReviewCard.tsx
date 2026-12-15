@@ -71,7 +71,6 @@ export interface ReviewCardProps {
   showPoster?: boolean
   // Review content
   rating?: number | null
-  recommended: boolean
   hasSpoiler?: boolean
   body?: string | null
   date: string
@@ -88,7 +87,7 @@ export interface ReviewCardProps {
 function ReviewCard({
   id, authorId, authorUsername, authorDisplayName, authorAvatarUrl,
   mediaId, mediaType, mediaTitle, mediaPosterPath, showPoster = true,
-  rating, recommended, hasSpoiler, body, date,
+  rating, hasSpoiler, body, date,
   likeCount, likedByCurrentUser, isOwn, currentUserId,
   onLike, onEdit, onDelete,
 }: ReviewCardProps) {
@@ -315,14 +314,11 @@ function ReviewCard({
               {mediaTitle}
             </Link>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
-              {rating != null && <StarDisplay rating={rating} size={12} color="text-[#F5A623]" />}
-              <span className={`inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                recommended ? 'bg-[#FFFD02]/10 text-[#FFFD02]' : 'bg-red-900/50 text-red-400'
-              }`}>
-                {en ? (recommended ? '👍 Recommended' : '👎 Not recommended') : recommended ? '👍 Recomendada' : '👎 No recomendada'}
-              </span>
-            </div>
+            {rating != null && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
+                <StarDisplay rating={rating} size={12} color="text-[#F5A623]" />
+              </div>
+            )}
 
             <p className="text-[11px] text-zinc-600 mt-1">{formattedDate}</p>
           </div>

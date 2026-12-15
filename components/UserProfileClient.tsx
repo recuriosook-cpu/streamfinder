@@ -1493,7 +1493,6 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   mediaTitle={r.title}
                   mediaPosterPath={r.poster_path}
                   rating={r.rating}
-                  recommended={r.recommended}
                   hasSpoiler={r.has_spoiler ?? false}
                   body={r.body}
                   date={r.created_at}

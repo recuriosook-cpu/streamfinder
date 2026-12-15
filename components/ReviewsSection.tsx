@@ -1,7 +1,7 @@
 ﻿'use client'
 
 import { useState, useEffect } from 'react'
-import { ThumbsUp, ThumbsDown, MessageSquare } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import ReviewCard from '@/components/ReviewCard'
 import MentionTextarea from '@/components/MentionTextarea'
@@ -72,7 +72,6 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
   const [formRating, setFormRating]           = useState(0)
   const [hoverRating, setHoverRating]         = useState(0)
   const [formBody, setFormBody]               = useState('')
-  const [formRecommended, setFormRecommended] = useState(true)
   const [formHasSpoiler, setFormHasSpoiler]   = useState(false)
   const [submitting, setSubmitting]           = useState(false)
   const [ratingLocked, setRatingLocked]       = useState(false)
@@ -199,14 +198,12 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
       setEditingId(review.id)
       setFormRating(review.rating ?? 0)
       setFormBody(review.body ?? '')
-      setFormRecommended(review.recommended)
       setFormHasSpoiler(review.has_spoiler ?? false)
       setRatingLocked(false)
     } else {
       setEditingId(null)
       setFormRating(0)
       setFormBody('')
-      setFormRecommended(true)
       setFormHasSpoiler(false)
       setRatingLocked(false)
 
@@ -240,7 +237,9 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
       poster_path: posterPath,
       rating:      formRating,
       body:        formBody.trim() || null,
-      recommended: formRecommended,
+      // Ya no se pregunta "¿La recomendás?" (2026-12): la columna se completa con
+      // la nota para las versiones viejas de la app, que todavía muestran el pulgar.
+      recommended: formRating >= 3,
       has_spoiler: formHasSpoiler,
       created_at:  new Date().toISOString(),
     }
@@ -442,27 +441,6 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
             </div>
           )}
 
-          {/* Recommended */}
-          <div className="flex items-center gap-2 mb-4">
-            <span className="text-sm text-[#A0A0B0]">{en ? 'Would you recommend it?' : '¿La recomendás?'}</span>
-            <button
-              onClick={() => setFormRecommended(true)}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                formRecommended ? 'bg-[#FFFD02] text-black' : 'bg-zinc-700 text-[#A0A0B0] hover:bg-zinc-600'
-              }`}
-            >
-              <ThumbsUp size={12} />{en ? ' Yes' : ' Sí'}
-            </button>
-            <button
-              onClick={() => setFormRecommended(false)}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                !formRecommended ? 'bg-red-600 text-white' : 'bg-zinc-700 text-[#A0A0B0] hover:bg-zinc-600'
-              }`}
-            >
-              <ThumbsDown size={12} /> No
-            </button>
-          </div>
-
           {/* Body with @mention support */}
           <MentionTextarea
             value={formBody}
@@ -539,7 +517,6 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
               mediaPosterPath={review.poster_path}
               showPoster={false}
               rating={review.rating}
-              recommended={review.recommended}
               hasSpoiler={review.has_spoiler ?? false}
               body={textoDeResena(review, idioma)}
               date={review.created_at}

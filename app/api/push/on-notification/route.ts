@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { requireAdminClient } from '@/lib/service-role'
 import {
@@ -126,6 +127,65 @@ const SELF_ADDRESSED_TYPES = new Set([
   'level_up', 'actor_birthday', 'new_release', 'famoso_proyecto', 'famoso_disponible', 'watchlist_disponible',
 ])
 
+// ── Me gusta agrupados ─────────────────────────────────────────────────────
+
+/**
+ * Cuántas personas más le dieron me gusta a la misma reseña desde la push de
+ * me gusta anterior, sin contar al actor de ésta.
+ *
+ * El agrupado lo decide la base (`notificar_like_resena`, en
+ * `supabase-resenas-2026-12.sql` de glynbox-mobile): después de una push de me
+ * gusta, los de la próxima hora entran con `sin_push = true` y no suenan. La
+ * siguiente push los resume: "A @ana y 3 más les gustó tu reseña de Dune".
+ * Sólo cuenta los de esta reseña y sin leer. Si algo falla, 0: sale la push
+ * simple.
+ */
+async function likesSinSonar(
+  admin: SupabaseClient,
+  row: NotificationRow
+): Promise<number> {
+  if (!row.review_id || !row.user_id) return 0
+  try {
+    const hasta = row.created_at ?? new Date().toISOString()
+    const { data: previa } = await admin
+      .from('notifications')
+      .select('created_at')
+      .eq('user_id', row.user_id)
+      .eq('type', 'review_like')
+      .eq('sin_push', false)
+      .lt('created_at', hasta)
+      .neq('id', row.id ?? '')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    const desde =
+      (previa as { created_at: string } | null)?.created_at ??
+      new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+
+    const { data, error } = await admin
+      .from('notifications')
+      .select('actor_id')
+      .eq('user_id', row.user_id)
+      .eq('type', 'review_like')
+      .eq('review_id', row.review_id)
+      .eq('sin_push', true)
+      .eq('read', false)
+      .gt('created_at', desde)
+      .lte('created_at', hasta)
+      .limit(500)
+    if (error) throw new Error(error.message)
+    const actores = new Set(
+      ((data ?? []) as { actor_id: string | null }[])
+        .map(r => r.actor_id)
+        .filter((a): a is string => !!a && a !== row.actor_id)
+    )
+    return actores.size
+  } catch (err: unknown) {
+    console.warn('[on-notification] no se pudieron contar los me gusta:', (err as Error).message)
+    return 0
+  }
+}
+
 // ── Handler ────────────────────────────────────────────────────────────────
 
 /** Respuesta de "no hicimos nada, no reintentes". Siempre 200. */
@@ -216,7 +276,8 @@ export async function POST(req: Request) {
     // supabase-idioma-2026-10.sql, pedir la columna ahí haría fallar esa
     // consulta y se dejarían de respetar las preferencias.
     const idioma = await idiomaDe(admin, row.user_id)
-    const text = await buildNotificationContent(admin, type, row, idioma)
+    const otros = type === 'review_like' ? await likesSinSonar(admin, row) : 0
+    const text = await buildNotificationContent(admin, type, row, idioma, { otros })
     if (!text) {
       console.warn('[on-notification] tipo de notificación desconocido:', JSON.stringify(rawType))
       return ok('tipo desconocido', { type: rawType })
