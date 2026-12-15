@@ -1,29 +1,30 @@
 import { getAllGuides } from '@/lib/guides'
 import { ALL_PLATFORMS } from '@/lib/providers'
 import { GENRE_NAMES } from '@/app/generos/[id]/genre-constants'
+import { filtroIndexable, MIN_ITEMS_LISTA } from '@/lib/ficha-indexable'
 
 /**
  * Los sitemaps de glynbox.com. `/sitemap.xml` es un índice con tres:
  *
  *   · páginas    — las fijas, guías, géneros, plataformas, listas públicas,
  *                  reseñas con texto y perfiles con reseñas.
- *   · actividad  — las fichas con algo propio de Glynbox: reseñas,
- *                  recomendaciones de creadores o 3 notas o más. Es lo que
- *                  otros sitios no tienen.
- *   · populares  — lo más popular de TMDB que está en streaming en Argentina
- *                  (suscripción, gratis o con publicidad): lo que la gente
- *                  busca con "dónde ver".
+ *   · actividad  — las fichas en castellano con algo propio de Glynbox
+ *                  (`fichasIndexables`): reseñas, recomendaciones de
+ *                  creadores o 5 calificaciones reales o más.
+ *   · en         — las mismas, en inglés (con la regla de inglés).
  *
- * Antes era uno solo con 160 fichas (las "populares" mundiales de TMDB, que
- * cambian todos los días) y 1.000 perfiles y reseñas sin canonical propia.
+ * Sólo van páginas indexables: una ficha `noindex` en el sitemap es una
+ * señal contradictoria. Hasta diciembre de 2026 había también uno con lo más
+ * popular de TMDB en streaming (`sitemap-populares.xml`): fichas sin nada
+ * propio que Google rastreaba y no indexaba.
  *
  * Son rutas dinámicas con cache de 24 h en la CDN (`respuestaXml`), no ISR:
  * ver la nota de `app/movie/[id]/ficha.tsx` sobre lo que costaron las
  * escrituras de ISR. Los pedidos van sin Data Cache por lo mismo.
  *
  * `lastmod` sólo donde hay una fecha cierta (última reseña o nota, la guía, la
- * lista). En las populares de TMDB no hay: poner la de hoy en todas haría que
- * Google deje de creerle al `lastmod` del sitio entero.
+ * lista). Poner la de hoy en todas haría que Google deje de creerle al
+ * `lastmod` del sitio entero.
  */
 
 export const BASE = 'https://www.glynbox.com'
@@ -32,7 +33,6 @@ export interface Entrada { url: string; lastmod?: string | Date }
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 
 // ── XML ──────────────────────────────────────────────────────────────────────
 
@@ -87,20 +87,6 @@ async function supabaseTodo<T extends { id: string }>(tabla: string, query: stri
   }
 }
 
-/**
- * Una tabla grande con id UUID, en 16 tramos en paralelo (por el primer
- * dígito del id; un UUID se ordena igual que su texto). Seguidas, las ~60
- * páginas de `ratings` tardaban 27 s.
- */
-async function supabaseTodoEnParalelo<T extends { id: string }>(tabla: string, query: string): Promise<T[]> {
-  const hex = '0123456789abcdef'
-  const tope = (d: string) => `${d}0000000-0000-0000-0000-000000000000`
-  const tramos = [...hex].map((d, i) => `&id=gte.${tope(d)}${i < 15 ? `&id=lt.${tope(hex[i + 1])}` : ''}`)
-  // Los dos filtros de `id` del tramo se combinan con AND en PostgREST; el de
-  // la paginación (`id=gt.`) se suma a esos.
-  return (await Promise.all(tramos.map(t => supabaseTodo<T>(tabla, query, t)))).flat()
-}
-
 /** `fn` sobre cada elemento, de a `n` a la vez. */
 async function enTandas<T, R>(xs: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const salida: R[] = []
@@ -130,11 +116,13 @@ export async function paginas(): Promise<Entrada[]> {
   for (const p of ALL_PLATFORMS) entradas.push({ url: `${BASE}/platform/${p.slug}` })
 
   const [listas, resenas] = await Promise.all([
-    supabaseTodo<{ id: string; updated_at: string | null }>('lists', 'select=id,updated_at&is_public=eq.true').catch(() => []),
+    supabaseTodo<{ id: string; updated_at: string | null; list_items: { count: number }[] }>(
+      'lists', 'select=id,updated_at,list_items(count)&is_public=eq.true').catch(() => []),
     supabaseTodo<{ id: string; user_id: string; body: string | null; updated_at: string | null; created_at: string }>(
       'reviews', 'select=id,user_id,body,updated_at,created_at').catch(() => []),
   ])
-  for (const l of listas) entradas.push({ url: `${BASE}/listas/${l.id}`, lastmod: l.updated_at ?? undefined })
+  // Las de menos de MIN_ITEMS_LISTA títulos salen `noindex` (app/listas/[id]/layout.tsx).
+  for (const l of listas) if ((l.list_items?.[0]?.count ?? 0) >= MIN_ITEMS_LISTA) entradas.push({ url: `${BASE}/listas/${l.id}`, lastmod: l.updated_at ?? undefined })
   for (const r of resenas) {
     if ((r.body?.trim().length ?? 0) >= MIN_CARACTERES_RESENA) entradas.push({ url: `${BASE}/review/${r.id}`, lastmod: r.updated_at ?? r.created_at })
   }
@@ -159,99 +147,34 @@ export async function paginas(): Promise<Entrada[]> {
   return entradas
 }
 
-// ── Fichas con actividad ─────────────────────────────────────────────────────
-
-/** Con menos notas que esto, y sin reseñas ni recomendaciones, no entra. */
-const MIN_NOTAS = 3
-
-export async function fichasConActividad(): Promise<Entrada[]> {
-  const [resenas, recomendaciones, notas] = await Promise.all([
-    supabaseTodo<{ id: string; media_id: number; media_type: string; updated_at: string | null; created_at: string }>(
-      'reviews', 'select=id,media_id,media_type,updated_at,created_at'),
-    supabaseTodo<{ id: string; tmdb_id: number; media_type: string; created_at: string }>(
-      'creator_recommendations', 'select=id,tmdb_id,media_type,created_at'),
-    supabaseTodoEnParalelo<{ id: string; media_id: number; media_type: string; rated_at: string | null }>(
-      'ratings', 'select=id,media_id,media_type,rated_at'),
-  ])
-
-  const fichas = new Map<string, { entra: boolean; notas: number; lastmod: string | undefined }>()
-  const tocar = (tipo: string, id: number, fechaCambio: string | null | undefined, entra: boolean) => {
-    if (tipo !== 'movie' && tipo !== 'tv') return
-    const k = `${tipo}/${id}`
-    const f = fichas.get(k) ?? { entra: false, notas: 0, lastmod: undefined }
-    fichas.set(k, { entra: f.entra || entra, notas: f.notas + (entra ? 0 : 1), lastmod: masReciente(f.lastmod, fechaCambio) })
-  }
-  for (const r of resenas) tocar(r.media_type, r.media_id, r.updated_at ?? r.created_at, true)
-  for (const r of recomendaciones) tocar(r.media_type, r.tmdb_id, r.created_at, true)
-  for (const n of notas) tocar(n.media_type, n.media_id, n.rated_at, false)
-
-  return [...fichas]
-    .filter(([, f]) => f.entra || f.notas >= MIN_NOTAS)
-    .map(([k, f]) => ({ url: `${BASE}/${k}`, lastmod: f.lastmod }))
-}
-
-// ── Populares en streaming en Argentina ─────────────────────────────────────
-
-/** Páginas de 20 de `/discover`: 5.000 películas y 2.000 series. TMDB corta en la 500. */
-const PAGINAS = { movie: 250, tv: 100 } as const
-
-export async function fichasPopulares(): Promise<Entrada[]> {
-  if (!TMDB_KEY) return []
-  const vistos = new Set<string>()
-  const entradas: Entrada[] = []
-  for (const tipo of ['movie', 'tv'] as const) {
-    const paginas = Array.from({ length: PAGINAS[tipo] }, (_, i) => i + 1)
-    const resultados = await enTandas(paginas, 10, async pagina => {
-      const url = `https://api.themoviedb.org/3/discover/${tipo}?api_key=${TMDB_KEY}&language=es-AR`
-        + `&watch_region=AR&with_watch_monetization_types=flatrate|free|ads&sort_by=popularity.desc&page=${pagina}`
-      try {
-        const res = await fetch(url, { cache: 'no-store' })
-        return res.ok ? ((await res.json()).results as { id: number; overview?: string }[]) : []
-      } catch { return [] }
-    })
-    for (const t of resultados.flat()) {
-      const k = `${tipo}/${t.id}`
-      // Sin sinopsis en castellano: probablemente quede como ficha "delgada"; no se ofrece.
-      if (vistos.has(k) || !t.overview?.trim()) continue
-      vistos.add(k)
-      entradas.push({ url: `${BASE}/${k}` })
-    }
-  }
-  return entradas
-}
-
-// ── Fichas en inglés ─────────────────────────────────────────────────────────
+// ── Fichas indexables ────────────────────────────────────────────────────────
 
 /**
- * `/sitemap-en.xml`: sólo las fichas en inglés (`/en/movie/…`, `/en/tv/…`) de
- * los títulos más populares, con el mismo criterio que `fichasPopulares` pero
- * para el público de las fichas en inglés: lo más popular de TMDB que está en
- * streaming en Estados Unidos (suscripción, gratis o con publicidad) y que
- * tiene sinopsis en inglés. Así no entran fichas que saldrían `noindex` por
- * casi vacías (`fichaDelgada`). Las demás fichas en inglés existen y están
- * enlazadas (hreflang desde la de castellano), pero no se ofrecen acá: Google ya
- * tiene miles de páginas sin indexar.
+ * Las fichas con contenido propio de Glynbox, la misma regla que decide su
+ * `noindex` (`esIndexable` en lib/ficha-indexable.ts), con los números de
+ * `ficha_glynbox` (se recalcula cada 6 horas). `lastmod`: la última
+ * calificación real, reseña, recomendación o lista que la incluye.
+ *
+ * Antes este sitemap recorría `ratings` entera (60 páginas) y había otros dos
+ * con lo más popular de TMDB en streaming (7.000 fichas en castellano y otras
+ * tantas en inglés) sin nada propio: casi todas terminaban "rastreadas sin
+ * indexar" y Google le bajaba la confianza al sitio entero.
  */
-export async function fichasPopularesEn(): Promise<Entrada[]> {
-  if (!TMDB_KEY) return []
-  const vistos = new Set<string>()
-  const entradas: Entrada[] = []
-  for (const tipo of ['movie', 'tv'] as const) {
-    const paginas = Array.from({ length: PAGINAS[tipo] }, (_, i) => i + 1)
-    const resultados = await enTandas(paginas, 10, async pagina => {
-      const url = `https://api.themoviedb.org/3/discover/${tipo}?api_key=${TMDB_KEY}&language=en-US`
-        + `&watch_region=US&with_watch_monetization_types=flatrate|free|ads&sort_by=popularity.desc&page=${pagina}`
-      try {
-        const res = await fetch(url, { cache: 'no-store' })
-        return res.ok ? ((await res.json()).results as { id: number; overview?: string }[]) : []
-      } catch { return [] }
-    })
-    for (const t of resultados.flat()) {
-      const k = `${tipo}/${t.id}`
-      if (vistos.has(k) || !t.overview?.trim()) continue
-      vistos.add(k)
-      entradas.push({ url: `${BASE}/en/${k}` })
-    }
+export async function fichasIndexables(idioma: 'es' | 'en'): Promise<Entrada[]> {
+  if (!SUPABASE_URL || !SUPABASE_KEY) throw new Error('Faltan las variables de Supabase')
+  const filas: { media_type: string; media_id: number; ultima_actividad: string | null }[] = []
+  // ~4.000 filas: de a 1000 (el máximo de PostgREST), con un orden fijo.
+  for (let desde = 0; ; desde += 1000) {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/ficha_glynbox?select=media_type,media_id,ultima_actividad`
+      + `&or=${filtroIndexable(idioma)}&order=media_type,media_id&offset=${desde}&limit=1000`,
+      { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }, cache: 'no-store' },
+    )
+    if (!res.ok) throw new Error(`Supabase ficha_glynbox: ${res.status}`)
+    const lote = await res.json()
+    filas.push(...lote)
+    if (lote.length < 1000) break
   }
-  return entradas
+  const pre = idioma === 'en' ? '/en' : ''
+  return filas.map(f => ({ url: `${BASE}${pre}/${f.media_type}/${f.media_id}`, lastmod: f.ultima_actividad ?? undefined }))
 }

@@ -3,14 +3,18 @@
  *
  * La nota que va en `aggregateRating` es sólo la de Glynbox: Google no admite
  * publicar como propias notas tomadas de otro sitio (la de TMDB se sacó por
- * eso). Y sólo con `MIN_VOTOS` o más, para no mostrar un 5/5 de un voto.
+ * eso). Y sólo con `MIN_NOTAS_INDEXABLE` o más, para no mostrar un 5/5 de un
+ * voto. Son las calificaciones reales (sin los toques del onboarding ni del
+ * modo deslizar, ver `ficha_glynbox`), las mismas que muestra la página.
  */
+
+import { FERLAGE_ID } from '@/lib/ferlage'
+import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
 
 const BASE = 'https://www.glynbox.com'
 
 /** El prefijo de las fichas en inglés (`/en/movie/…`); en castellano, nada. */
 const pre = (idioma: 'es' | 'en' | undefined) => (idioma === 'en' ? '/en' : '')
-const MIN_VOTOS = 5
 
 type JsonLd = Record<string, unknown>
 interface Persona { id: number; name: string }
@@ -23,7 +27,7 @@ function limpio(o: JsonLd): JsonLd {
 }
 
 function notaLD(nota: Nota | null | undefined): JsonLd | undefined {
-  if (!nota || nota.count < MIN_VOTOS) return undefined
+  if (!nota || nota.count < MIN_NOTAS_INDEXABLE) return undefined
   return {
     '@type': 'AggregateRating',
     ratingValue: Math.round(nota.avg * 10) / 10,
@@ -31,6 +35,45 @@ function notaLD(nota: Nota | null | undefined): JsonLd | undefined {
     bestRating: 5,
     worstRating: 0.5,
   }
+}
+
+/** Una reseña de Glynbox tal como la muestra la ficha (`ReviewsSection`). */
+interface ResenaLD {
+  id: string
+  user_id: string
+  rating: number | null
+  body: string | null
+  body_en?: string | null
+  has_spoiler?: boolean | null
+  created_at: string
+  profile: { username: string | null; display_name: string | null }
+}
+
+/**
+ * Las reseñas para `review`. Reglas de Google para fragmentos de reseñas:
+ * tienen que estar visibles en la página y tener autor. Por eso van sólo las
+ * que la ficha manda escritas en el HTML, con texto y con puntaje, y no las
+ * marcadas con spoiler (la página tapa el texto hasta que se toca).
+ */
+function resenasLD(resenas: ResenaLD[] | null | undefined, idioma: 'es' | 'en' | undefined): JsonLd[] | undefined {
+  const salida = (resenas ?? [])
+    .filter(r => r.rating != null && r.rating > 0 && !r.has_spoiler && r.profile.username)
+    .map(r => {
+      // La de @Ferlageok, traducida en la ficha en inglés (lo mismo que `textoDeResena`).
+      const enIngles = idioma === 'en' && r.user_id === FERLAGE_ID && !!r.body_en?.trim()
+      const texto = (enIngles ? r.body_en : r.body)?.trim()
+      if (!texto) return null
+      return limpio({
+        '@type': 'Review',
+        author: { '@type': 'Person', name: r.profile.display_name || r.profile.username, url: `${BASE}/usuario/${encodeURIComponent(r.profile.username!)}` },
+        datePublished: r.created_at.slice(0, 10),
+        reviewBody: texto,
+        reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 0.5 },
+        url: `${BASE}/review/${r.id}`,
+      })
+    })
+    .filter((r): r is JsonLd => r !== null)
+  return salida.length ? salida : undefined
 }
 
 const persona = (ruta: 'actor' | 'director') => (p: Persona): JsonLd =>
@@ -59,6 +102,7 @@ export function peliculaLD(o: {
   actores: Persona[]
   imdbId?: string | null
   nota?: Nota | null
+  resenas?: ResenaLD[] | null
 }): JsonLd {
   return limpio({
     '@context': 'https://schema.org',
@@ -76,6 +120,7 @@ export function peliculaLD(o: {
     actor: o.actores.slice(0, 5).map(persona('actor')),
     sameAs: o.imdbId ? [`https://www.imdb.com/title/${o.imdbId}/`] : undefined,
     aggregateRating: notaLD(o.nota),
+    review: resenasLD(o.resenas, o.idioma),
   })
 }
 
@@ -94,6 +139,7 @@ export function serieLD(o: {
   episodios?: number | null
   imdbId?: string | null
   nota?: Nota | null
+  resenas?: ResenaLD[] | null
 }): JsonLd {
   return limpio({
     '@context': 'https://schema.org',
@@ -113,6 +159,7 @@ export function serieLD(o: {
     numberOfEpisodes: o.episodios || undefined,
     sameAs: o.imdbId ? [`https://www.imdb.com/title/${o.imdbId}/`] : undefined,
     aggregateRating: notaLD(o.nota),
+    review: resenasLD(o.resenas, o.idioma),
   })
 }
 

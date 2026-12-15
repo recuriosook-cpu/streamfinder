@@ -7,7 +7,6 @@ export function GET() {
   return respuestaXml(indice([
     `${BASE}/sitemap-paginas.xml`,
     `${BASE}/sitemap-actividad.xml`,
-    `${BASE}/sitemap-populares.xml`,
     `${BASE}/sitemap-en.xml`,
   ]))
 }

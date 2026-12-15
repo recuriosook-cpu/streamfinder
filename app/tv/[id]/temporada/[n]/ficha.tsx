@@ -23,6 +23,22 @@ import CambiarIdioma from '@/components/CambiarIdioma'
 import { rutaFicha, rutaTemporada, type Idioma } from '@/lib/idioma'
 import { alternativasTemporada } from '@/lib/ficha-idioma'
 import { EpisodiosVistosProvider, MarcarTemporada, ProgresoSerie, TildeVisto } from '@/components/EpisodiosVistos'
+import { createServerClient } from '@/lib/supabase-server'
+
+/**
+ * Si la temporada va al índice de Google: sólo con alguna reseña de temporada
+ * con texto (48 de miles el 2026-12-14). Sin eso la página es la lista de
+ * episodios de TMDB, igual que en cualquier otro sitio (ver
+ * `lib/ficha-indexable.ts`). Si Supabase falla, ante la duda, indexable.
+ */
+async function temporadaIndexable(serieId: number, n: number): Promise<boolean> {
+  const { count, error } = await createServerClient()
+    .from('season_reviews').select('id', { count: 'exact', head: true })
+    .eq('series_id', serieId).eq('season_number', n)
+    .not('body', 'is', null).neq('body', '')
+  if (error) return true
+  return (count ?? 0) > 0
+}
 
 /**
  * Página de una temporada: /tv/{id}/temporada/{n}, y en inglés
@@ -119,14 +135,18 @@ export async function metadataTemporada(params: { id: string; n: string }, idiom
       ? `${nombre} of ${datos.show.name}: episodes, reviews and ratings on Glynbox.`
       : `${nombre} de ${datos.show.name}: episodios, reseñas y calificaciones en Glynbox.`)
   const poster = getPosterUrl(datos.temporada.poster_path ?? datos.show.poster_path, 'w500')
+  const indexable = await temporadaIndexable(datos.show.id, datos.temporada.season_number)
   return {
+    // Sin reseñas de temporada: fuera del índice, pero Google sigue los links.
+    ...(!indexable && { robots: { index: false, follow: true } }),
     title,
     description,
     openGraph: { title, description, images: poster ? [{ url: poster, width: 500, height: 750 }] : [] },
-    // Cada versión con su canonical, y las dos enlazadas con hreflang.
+    // Cada versión con su canonical; hreflang sólo si son indexables (la regla
+    // es la misma en los dos idiomas).
     alternates: {
       canonical: `https://www.glynbox.com${rutaTemporada(idioma, datos.show.id, datos.temporada.season_number)}`,
-      languages: alternativasTemporada(datos.show.id, datos.temporada.season_number),
+      ...(indexable && { languages: alternativasTemporada(datos.show.id, datos.temporada.season_number) }),
     },
     itunes: itunesPara(`/tv/${datos.show.id}/temporada/${datos.temporada.season_number}`),
   }

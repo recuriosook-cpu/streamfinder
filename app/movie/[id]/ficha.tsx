@@ -53,8 +53,10 @@ import Breadcrumb from '@/components/Breadcrumb'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { idDeFicha, oNoExiste } from '@/lib/ficha-id'
-import { fichaDelgada, notaGlynbox, resenasIniciales, sinopsis, vistas } from '@/lib/ficha-datos'
-import { descripcionDondeVer, descripcionDondeVerEn, disponibilidad, enAlgunPaisAnglo, enAlgunPaisLatam, tituloDondeVer, tituloDondeVerEn } from '@/lib/donde-ver'
+import { datosGlynbox, notaGlynbox, resenasIniciales, seoFicha, sinopsis } from '@/lib/ficha-datos'
+import { descripcionDondeVer, descripcionDondeVerEn, disponibilidad, tituloDondeVer, tituloDondeVerEn, tituloPropio } from '@/lib/donde-ver'
+import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
+import LoDeGlynbox from '@/components/LoDeGlynbox'
 import { idiomaTmdb, rutaFicha, type Idioma } from '@/lib/idioma'
 import { alternativas, nombreIdioma, sinopsisEn, textosFicha } from '@/lib/ficha-idioma'
 import CambiarIdioma from '@/components/CambiarIdioma'
@@ -134,36 +136,34 @@ export async function metadataPelicula(rawId: string, idioma: Idioma): Promise<M
       ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
       : 'https://www.glynbox.com/logo.png'
     // Los mismos pedidos que la página (Data Cache de TMDB y `cache()`): no se piden dos veces.
-    const [providers, credits, nota, texto] = await Promise.all([
+    const [providers, credits, nota, texto, seo] = await Promise.all([
       getMovieProviders(Number(id)).catch(() => null),
       getMovieCredits(Number(id)).catch(() => null),
       notaGlynbox('movie', Number(id)).catch(() => null),
       // En inglés, sólo la sinopsis en inglés: sin ella la ficha cuenta como casi vacía.
       en ? Promise.resolve(sinopsisEn(movie.overview)) : sinopsis('movie', Number(id), movie.overview),
+      seoFicha('movie', Number(id), idioma),
     ])
     const ar = disponibilidad(providers?.results?.AR)
     const us = disponibilidad(providers?.results?.US)
     const director = (credits?.crew ?? []).find((p: { job: string }) => p.job === 'Director')?.name as string | undefined
     const description = en
       ? descripcionDondeVerEn({
-        titulo: movie.title, anio: year, us, nota, sinopsis: texto?.texto,
+        titulo: movie.title, anio: year, us, nota, resenas: seo.resenas, sinopsis: texto?.texto,
         autor: director ? { rol: 'by', nombre: director } : null,
       })
       : descripcionDondeVer({
-        titulo: movie.title, anio: year, ar, nota, sinopsis: texto?.texto,
+        titulo: movie.title, anio: year, ar, nota, resenas: seo.resenas, sinopsis: texto?.texto,
         autor: director ? { rol: 'de', nombre: director } : null,
       })
-    const fullTitle = en ? tituloDondeVerEn(movie.title, year, us) : tituloDondeVer(movie.title, year, ar)
-    // La misma regla en los dos idiomas; en inglés, con la sinopsis en inglés y
-    // los países de habla inglesa en lugar de Latinoamérica.
-    const delgada = await fichaDelgada({
-      tipo: 'movie', id: Number(id), sinopsis: texto?.texto,
-      enLatam: en ? enAlgunPaisAnglo(providers?.results) : enAlgunPaisLatam(providers?.results),
-    })
+    // Las indexables, con la nota y las reseñas de Glynbox en el título; las
+    // demás, con las plataformas como siempre (ver `lib/ficha-indexable.ts`).
+    const fullTitle = (seo.indexable && tituloPropio({ titulo: movie.title, anio: year, nota, resenas: seo.resenas, idioma, minNotas: MIN_NOTAS_INDEXABLE }))
+      || (en ? tituloDondeVerEn(movie.title, year, us) : tituloDondeVer(movie.title, year, ar))
     const url = `https://www.glynbox.com${rutaFicha(idioma, 'movie', id)}`
     return {
-      // Casi vacía: fuera del índice, pero Google sigue los links (ver `fichaDelgada`).
-      ...(delgada && { robots: { index: false, follow: true } }),
+      // Sin nada propio de Glynbox: fuera del índice, pero Google sigue los links.
+      ...(!seo.indexable && { robots: { index: false, follow: true } }),
       title:       fullTitle,
       description,
       openGraph: {
@@ -186,8 +186,9 @@ export async function metadataPelicula(rawId: string, idioma: Idioma): Promise<M
         description,
         images:      [mediaImageUrl('movie', id, 'link')],
       },
-      // Cada versión con su canonical, y las dos enlazadas con hreflang.
-      alternates: { canonical: url, languages: alternativas('movie', id) },
+      // Cada versión con su canonical. El hreflang une las dos sólo si las dos
+      // son indexables: no se ofrece como alternativa una página `noindex`.
+      alternates: { canonical: url, ...(seo.indexable && seo.otraIndexable && { languages: alternativas('movie', id) }) },
       itunes: itunesPara(`/movie/${id}`),
     }
   }
@@ -211,10 +212,10 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
   if (!movie || movie.success === false || !movie.title) notFound()
 
   const supabase = createServerClient()
-  const [omdbResult, collectionData, watchedCount, creatorRecs, nota, resenas, texto, fechasEstreno, tituloGuardado] = await Promise.all([
+  const [omdbResult, collectionData, propio, creatorRecs, nota, resenas, texto, fechasEstreno, tituloGuardado] = await Promise.all([
     getOMDBRatings(movie.imdb_id),
     movie.belongs_to_collection?.id ? getCollection(movie.belongs_to_collection.id, idioma) : Promise.resolve(null),
-    vistas('movie', numId).catch(() => null),
+    datosGlynbox('movie', numId).catch(() => null),
     getCreatorRecommendations(supabase, 'movie', numId),
     // Si Supabase falla, la ficha sale igual y el navegador lo pide como antes.
     notaGlynbox('movie', numId).catch(() => null),
@@ -230,6 +231,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
     en ? getMovieDetails(numId).then(m => (m?.title as string) || movie.title).catch(() => movie.title as string) : Promise.resolve(movie.title as string),
   ])
   const omdb = omdbResult
+  const watchedCount = propio?.vistas ?? null
 
   // Cast: top 10 billed actors
   const cast = (credits.cast ?? [])
@@ -290,6 +292,8 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
       actores: cast,
       imdbId: movie.imdb_id,
       nota,
+      // Las mismas que salen escritas en la página (`ReviewsSection`).
+      resenas: resenas?.reviews,
     }),
     migasLD([{ nombre: t.queVer, ruta: '/que-ver' }, { nombre: movie.title, ruta: rutaFicha(idioma, 'movie', movie.id) }]),
   ]
@@ -519,6 +523,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
           idioma={idioma}
         />
         {/* Lo propio de Glynbox, arriba: reseñas de la comunidad y guías (antes iban al final). */}
+        <LoDeGlynbox datos={propio} idioma={idioma} />
         <ReviewsSection
           mediaId={movie.id}
           mediaType="movie"

@@ -5,8 +5,10 @@ import { createServerClient } from '@/lib/supabase-server'
 import { mediaImageUrl } from '@/lib/share-urls'
 import { notFound } from 'next/navigation'
 import { idDeFicha, oNoExiste } from '@/lib/ficha-id'
-import { fichaDelgada, notaGlynbox, resenasIniciales, sinopsis, vistas } from '@/lib/ficha-datos'
-import { descripcionDondeVer, descripcionDondeVerEn, disponibilidad, enAlgunPaisAnglo, enAlgunPaisLatam, tituloDondeVer, tituloDondeVerEn } from '@/lib/donde-ver'
+import { datosGlynbox, notaGlynbox, resenasIniciales, seoFicha, sinopsis } from '@/lib/ficha-datos'
+import { descripcionDondeVer, descripcionDondeVerEn, disponibilidad, tituloDondeVer, tituloDondeVerEn, tituloPropio } from '@/lib/donde-ver'
+import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
+import LoDeGlynbox from '@/components/LoDeGlynbox'
 import { idiomaTmdb, rutaFicha, type Idioma } from '@/lib/idioma'
 import { alternativas, nombreIdioma, sinopsisEn, textosFicha } from '@/lib/ficha-idioma'
 import CambiarIdioma from '@/components/CambiarIdioma'
@@ -122,33 +124,31 @@ export async function metadataSerie(rawId: string, idioma: Idioma): Promise<Meta
     const title       = show.name ?? show.title ?? (en ? 'Series' : 'Serie')
     const year        = (show.first_air_date ?? '').slice(0, 4)
     // Los mismos pedidos que la página (Data Cache de TMDB y `cache()`): no se piden dos veces.
-    const [providers, nota, texto] = await Promise.all([
+    const [providers, nota, texto, seo] = await Promise.all([
       getTVProviders(Number(id)).catch(() => null),
       notaGlynbox('tv', Number(id)).catch(() => null),
       en ? Promise.resolve(sinopsisEn(show.overview)) : sinopsis('tv', Number(id), show.overview),
+      seoFicha('tv', Number(id), idioma),
     ])
     const ar          = disponibilidad(providers?.results?.AR)
     const us          = disponibilidad(providers?.results?.US)
     const creador     = (show.created_by ?? [])[0]?.name as string | undefined
     const description = en
       ? descripcionDondeVerEn({
-        titulo: title, anio: year || undefined, us, nota, sinopsis: texto?.texto,
+        titulo: title, anio: year || undefined, us, nota, resenas: seo.resenas, sinopsis: texto?.texto,
         autor: creador ? { rol: 'created by', nombre: creador } : null,
       })
       : descripcionDondeVer({
-        titulo: title, anio: year || undefined, ar, nota, sinopsis: texto?.texto,
+        titulo: title, anio: year || undefined, ar, nota, resenas: seo.resenas, sinopsis: texto?.texto,
         autor: creador ? { rol: 'creada por', nombre: creador } : null,
       })
-    const fullTitle   = en ? tituloDondeVerEn(title, year || undefined, us) : tituloDondeVer(title, year || undefined, ar)
-    // La misma regla en los dos idiomas (ver `app/movie/[id]/ficha.tsx`).
-    const delgada     = await fichaDelgada({
-      tipo: 'tv', id: Number(id), sinopsis: texto?.texto,
-      enLatam: en ? enAlgunPaisAnglo(providers?.results) : enAlgunPaisLatam(providers?.results),
-    })
+    // Lo mismo que en las películas (ver `app/movie/[id]/ficha.tsx`).
+    const fullTitle   = (seo.indexable && tituloPropio({ titulo: title, anio: year || undefined, nota, resenas: seo.resenas, idioma, minNotas: MIN_NOTAS_INDEXABLE }))
+      || (en ? tituloDondeVerEn(title, year || undefined, us) : tituloDondeVer(title, year || undefined, ar))
     const url         = `https://www.glynbox.com${rutaFicha(idioma, 'tv', id)}`
     return {
-      // Casi vacía: fuera del índice, pero Google sigue los links (ver `fichaDelgada`).
-      ...(delgada && { robots: { index: false, follow: true } }),
+      // Sin nada propio de Glynbox: fuera del índice, pero Google sigue los links.
+      ...(!seo.indexable && { robots: { index: false, follow: true } }),
       title:       fullTitle,
       description,
       openGraph: {
@@ -171,8 +171,8 @@ export async function metadataSerie(rawId: string, idioma: Idioma): Promise<Meta
         description,
         images:      [mediaImageUrl('tv', id, 'link')],
       },
-      // Cada versión con su canonical, y las dos enlazadas con hreflang.
-      alternates: { canonical: url, languages: alternativas('tv', id) },
+      // Cada versión con su canonical; hreflang sólo si las dos son indexables.
+      alternates: { canonical: url, ...(seo.indexable && seo.otraIndexable && { languages: alternativas('tv', id) }) },
       itunes: itunesPara(`/tv/${id}`),
     }
   }
@@ -197,9 +197,9 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
   if (!show || show.success === false || (!show.name && !show.title)) notFound()
 
   const supabase = createServerClient()
-  const [omdb, watchedCount, creatorRecs, nota, resenas, texto, tituloGuardado] = await Promise.all([
+  const [omdb, propio, creatorRecs, nota, resenas, texto, tituloGuardado] = await Promise.all([
     getOMDBRatings(externalIds?.imdb_id),
-    vistas('tv', numId).catch(() => null),
+    datosGlynbox('tv', numId).catch(() => null),
     getCreatorRecommendations(supabase, 'tv', numId),
     // Si Supabase falla, la ficha sale igual y el navegador lo pide como antes.
     notaGlynbox('tv', numId).catch(() => null),
@@ -209,6 +209,8 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
     // castellano, como en el resto del sitio. En inglés, un pedido más (cacheado).
     en ? getTVDetails(numId).then(s => (s?.name as string) || show.name).catch(() => show.name as string) : Promise.resolve(show.name as string),
   ])
+
+  const watchedCount = propio?.vistas ?? null
 
   // Cast: top 10
   const cast = (credits.cast ?? [])
@@ -261,6 +263,8 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
       episodios: show.number_of_episodes,
       imdbId: externalIds?.imdb_id,
       nota,
+      // Las mismas que salen escritas en la página (`ReviewsSection`).
+      resenas: resenas?.reviews,
     }),
     migasLD([{ nombre: t.queVer, ruta: '/que-ver' }, { nombre: show.name, ruta: rutaFicha(idioma, 'tv', show.id) }]),
   ]
@@ -487,6 +491,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
           idioma={idioma}
         />
         {/* Lo propio de Glynbox, arriba: reseñas de la comunidad y guías (antes iban al final). */}
+        <LoDeGlynbox datos={propio} idioma={idioma} />
         <SeriesReviewsBlock seriesId={show.id} hasSeasons={(show.seasons?.length ?? 0) > 0}>
           <ReviewsSection
             mediaId={show.id}

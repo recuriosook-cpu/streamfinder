@@ -83,18 +83,16 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setCurrentUserId(data.user?.id ?? null))
     loadReviews({ mostrarCarga: !inicial })
-    // Fetch Glynbox rating distribution
-    supabase.from('ratings').select('rating').eq('media_id', mediaId).eq('media_type', mediaType)
+    // La nota de Glynbox, la misma que manda el servidor (`ficha_glynbox`): sólo
+    // calificaciones reales, sin los toques del onboarding ni del modo
+    // deslizar. Antes se calculaba acá con todas las filas de `ratings` y daba
+    // otro número que el de la página (y que el de los datos estructurados).
+    supabase.from('ficha_glynbox').select('notas, promedio, dist').eq('media_type', mediaType).eq('media_id', mediaId).maybeSingle()
       .then(({ data }) => {
-        if (!data?.length) return
+        if (!data || data.notas <= 0 || data.promedio == null) return
         const dist: Record<number, number> = {}
-        let sum = 0
-        for (const r of data) {
-          const star = Math.round(r.rating)
-          dist[star] = (dist[star] ?? 0) + 1
-          sum += r.rating
-        }
-        setGlynboxStats({ avg: sum / data.length, count: data.length, dist })
+        for (const [k, v] of Object.entries((data.dist ?? {}) as Record<string, number>)) dist[Number(k)] = v
+        setGlynboxStats({ avg: Number(data.promedio), count: data.notas, dist })
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mediaId, mediaType])

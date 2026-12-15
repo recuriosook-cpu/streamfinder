@@ -1,3 +1,4 @@
+import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
 import { ALL_PLATFORMS, FAMILIAS_DE_PLATAFORMA, PLATAFORMAS_GRANDES, idCanonico, nombreBase } from '@/lib/providers'
 import { COUNTRIES } from '@/lib/countries'
 
@@ -101,11 +102,6 @@ export function enumerar(xs: string[]): string {
 /** Los países de Latinoamérica de `COUNTRIES` (sin el Caribe angloparlante), en ese orden. */
 export const LATAM = COUNTRIES.slice(0, COUNTRIES.findIndex(c => c.code === 'AG'))
 
-/** Si está en alguna plataforma (incluso para alquilar) en algún país de Latinoamérica. */
-export function enAlgunPaisLatam(results: Record<string, RegionTMDB> | undefined): boolean {
-  return LATAM.some(c => hayAlgo(disponibilidad(results?.[c.code])))
-}
-
 /**
  * El <title> de la ficha: "Dónde ver Origen (2010): HBO Max, Netflix | Glynbox".
  * Hasta tres plataformas de suscripción o gratis; si no hay, si se alquila.
@@ -118,6 +114,45 @@ export function tituloDondeVer(titulo: string, anio: string | undefined, ar: Dis
   else if (plataformas.length > 0) detalle = plataformas.join(', ')
   else if (ar.alquiler.length || ar.compra.length) detalle = ar.alquiler.length ? 'alquiler y compra' : 'compra digital'
   return `${base}${detalle ? `: ${detalle}` : ''} | Glynbox`
+}
+
+/**
+ * El título de una ficha indexable, con lo propio de Glynbox adelante: la nota
+ * con las calificaciones reales y las reseñas. Las fichas `noindex` siguen con
+ * `tituloDondeVer` (no compiten en Google). `null` si no hay nota ni reseñas
+ * (una ficha que entra sólo por una recomendación de creador): va la de siempre.
+ *
+ *   "Interstellar (2014): reseñas y dónde ver — 4,4★ en Glynbox (409 calificaciones)"
+ *   "Interstellar (2014): reviews & where to watch — 4.4★ on Glynbox (409 ratings)"
+ */
+export function tituloPropio(o: {
+  titulo: string
+  anio?: string
+  nota?: { avg: number; count: number } | null
+  /** Reseñas que la ficha muestra en ese idioma. */
+  resenas: number
+  idioma: 'es' | 'en'
+  minNotas: number
+}): string | null {
+  const en = o.idioma === 'en'
+  const cabeza = `${o.titulo}${o.anio ? ` (${o.anio})` : ''}`
+  const conNota = o.nota && o.nota.count >= o.minNotas
+  if (conNota) {
+    const n = o.nota!
+    const que = o.resenas > 0
+      ? (en ? 'reviews & where to watch' : 'reseñas y dónde ver')
+      : (en ? 'where to watch & rating' : 'dónde ver y calificación')
+    const cuenta = n.count.toLocaleString(en ? 'en-US' : 'es-AR')
+    return en
+      ? `${cabeza}: ${que} — ${n.avg.toFixed(1)}★ on Glynbox (${cuenta} rating${n.count === 1 ? '' : 's'})`
+      : `${cabeza}: ${que} — ${n.avg.toFixed(1).replace('.', ',')}★ en Glynbox (${cuenta} calificaci${n.count === 1 ? 'ón' : 'ones'})`
+  }
+  if (o.resenas > 0) {
+    return en
+      ? `${cabeza}: ${o.resenas} review${o.resenas === 1 ? '' : 's'} & where to watch | Glynbox`
+      : `${cabeza}: ${o.resenas} reseña${o.resenas === 1 ? '' : 's'} y dónde ver | Glynbox`
+  }
+  return null
 }
 
 /** Corta en el último espacio antes de `max` y agrega "…". */
@@ -176,15 +211,18 @@ export function descripcionDondeVerEn(o: {
   autor?: { rol: 'by' | 'created by'; nombre: string } | null
   us: DisponibilidadPais
   nota?: { avg: number; count: number } | null
+  /** Reseñas que muestra la ficha en inglés. */
+  resenas?: number
   sinopsis?: string | null
 }): string {
   const MAX = 160
   const cabeza = `${o.titulo}${o.anio ? ` (${o.anio})` : ''}${o.autor ? `, ${o.autor.rol} ${o.autor.nombre}` : ''}.`
-  let texto = recortar(`${cabeza} ${dondeVerCortoEn(o.us)}`, MAX)
-  if (o.nota && o.nota.count >= 3) {
-    const nota = ` Glynbox rating: ${o.nota.avg.toFixed(1)}/5 (${o.nota.count} ratings).`
-    if (texto.length + nota.length <= MAX) texto += nota
-  }
+  // Lo propio de Glynbox va antes que las plataformas (ver `descripcionDondeVer`).
+  const r = o.resenas ? `${o.resenas} review${o.resenas === 1 ? '' : 's'}` : ''
+  const propio = o.nota && o.nota.count >= MIN_NOTAS_INDEXABLE
+    ? ` Glynbox rating: ${o.nota.avg.toFixed(1)}/5 (${o.nota.count.toLocaleString('en-US')} ratings${r ? `, ${r}` : ''}).`
+    : r ? ` ${r} on Glynbox.` : ''
+  let texto = recortar(`${cabeza}${propio} ${dondeVerCortoEn(o.us)}`, MAX)
   const resto = MAX - texto.length - 1
   if (o.sinopsis && resto > 40) texto += ` ${recortar(o.sinopsis, resto)}`
   return texto
@@ -211,14 +249,6 @@ export function fraseEstadosUnidos(titulo: string, us: DisponibilidadPais, tipo:
   return frases
 }
 
-/** Los países de habla inglesa de las fichas en inglés (el sitemap y `fichaDelgada`). */
-export const ANGLO = ['US', 'GB', 'CA', 'AU', 'IE', 'NZ', 'IN']
-
-/** Si está en alguna plataforma (incluso para alquilar) en algún país de habla inglesa. */
-export function enAlgunPaisAnglo(results: Record<string, RegionTMDB> | undefined): boolean {
-  return ANGLO.some(c => hayAlgo(disponibilidad(results?.[c])))
-}
-
 /**
  * La meta description: quién la hizo, dónde verla en Argentina, la nota de
  * Glynbox si hay y el comienzo de la sinopsis, hasta 160 caracteres.
@@ -229,18 +259,20 @@ export function descripcionDondeVer(o: {
   autor?: { rol: 'de' | 'creada por'; nombre: string } | null
   ar: DisponibilidadPais
   nota?: { avg: number; count: number } | null
+  /** Reseñas con texto en Glynbox. */
+  resenas?: number
   sinopsis?: string | null
 }): string {
   const MAX = 160
   const cabeza = `${o.titulo}${o.anio ? ` (${o.anio})` : ''}${o.autor ? `, ${o.autor.rol} ${o.autor.nombre}` : ''}.`
-  // Se agregan partes enteras mientras entren, en orden de importancia; sólo la
-  // sinopsis, la última, se corta. Antes se cortaba todo junto y quedaba
-  // "Nota en Glynbox: 4,0/5 (370…".
-  let texto = recortar(`${cabeza} ${dondeVerCorto(o.ar)}`, MAX)
-  if (o.nota && o.nota.count >= 3) {
-    const nota = ` Nota en Glynbox: ${o.nota.avg.toFixed(1).replace('.', ',')}/5 (${o.nota.count} calificaciones).`
-    if (texto.length + nota.length <= MAX) texto += nota
-  }
+  // Lo propio de Glynbox (la nota con calificaciones reales y las reseñas) va
+  // antes que las plataformas: es lo que distingue la ficha de las de otros
+  // sitios. Antes iba después y casi nunca entraba en los 160 caracteres.
+  const r = o.resenas ? `${o.resenas} reseña${o.resenas === 1 ? '' : 's'}` : ''
+  const propio = o.nota && o.nota.count >= MIN_NOTAS_INDEXABLE
+    ? ` Nota en Glynbox: ${o.nota.avg.toFixed(1).replace('.', ',')}/5 (${o.nota.count.toLocaleString('es-AR')} calificaciones${r ? `, ${r}` : ''}).`
+    : r ? ` ${r} en Glynbox.` : ''
+  let texto = recortar(`${cabeza}${propio} ${dondeVerCorto(o.ar)}`, MAX)
   const resto = MAX - texto.length - 1
   if (o.sinopsis && resto > 40) texto += ` ${recortar(o.sinopsis, resto)}`
   return texto

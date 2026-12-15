@@ -74,6 +74,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       : 'https://www.glynbox.com/logo.png'
     const description = person.biography?.slice(0, 160) ?? `Filmografía del director ${person.name} en Glynbox`
     return {
+      // Por ahora sólo datos de TMDB: fuera del índice (Google sigue los links a
+      // las fichas). No está en ningún sitemap. Ver lib/ficha-indexable.ts.
+      robots: { index: false, follow: true },
       title:       `${person.name} — Director — Glynbox`,
       description,
       openGraph:   { title: person.name, description, images: [{ url: photoUrl, width: 500, height: 750, alt: person.name }], siteName: 'Glynbox' },

@@ -3,6 +3,7 @@ import { createServerClient } from '@/lib/supabase-server'
 import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
 import type { NotaGlynbox, ResenaFicha, ResenasIniciales } from '@/components/ReviewsSection'
 import { FERLAGE_ID } from '@/lib/ferlage'
+import { esIndexable } from '@/lib/ficha-indexable'
 
 /**
  * Lo propio de Glynbox que la ficha manda ya escrito en el HTML: la nota de la
@@ -13,6 +14,9 @@ import { FERLAGE_ID } from '@/lib/ferlage'
  * la página lo piden una sola vez por render. La ficha queda 24 h en la CDN,
  * así que esto corre una vez por ficha y por día, no por visita; el cliente
  * igual vuelve a pedirlo al cargar, como antes.
+ *
+ * La nota, las vistas, "Ver después" y las listas salen de `ficha_glynbox`,
+ * precalculada (supabase-ficha-glynbox-2026-12.sql); las reseñas, en vivo.
  */
 
 type Tipo = 'movie' | 'tv'
@@ -20,21 +24,60 @@ type Tipo = 'movie' | 'tv'
 /** Cuántas reseñas van en el HTML. El cliente después completa hasta 10. */
 export const RESENAS_EN_HTML = 5
 
-export const notaGlynbox = cache(async (tipo: Tipo, id: number): Promise<NotaGlynbox | null> => {
+/** Una lista pública donde aparece el título (`ficha_glynbox.listas`). */
+export interface ListaConTitulo { id: string; titulo: string; usuario: string; items: number }
+
+/**
+ * La fila de `ficha_glynbox`: lo propio de Glynbox del título, precalculado
+ * cada 6 horas (supabase-ficha-glynbox-2026-12.sql). `null` si no tiene
+ * ninguna actividad. Un error se tira: `null` quiere decir "nada propio" y
+ * con eso la ficha sale `noindex`.
+ */
+export interface DatosGlynbox {
+  /** Calificaciones reales: sin los toques del onboarding ni del modo deslizar. */
+  notas: number
+  promedio: number | null
+  dist: Record<string, number>
+  /** Reseñas con texto. */
+  resenas: number
+  /** Reseñas con traducción al inglés (las de @Ferlageok). */
+  resenas_en: number
+  recomendaciones: number
+  ver_despues: number
+  vistas: number
+  listas_total: number
+  listas: ListaConTitulo[]
+  ultima_actividad: string | null
+}
+
+export const datosGlynbox = cache(async (tipo: Tipo, id: number): Promise<DatosGlynbox | null> => {
   const { data, error } = await createServerClient()
-    .from('ratings').select('rating').eq('media_id', id).eq('media_type', tipo)
-  // Un error se tira (y no `null`): `null` es "sin notas" y `fichaDelgada` lo usa.
+    .from('ficha_glynbox')
+    .select('notas, promedio, dist, resenas, resenas_en, recomendaciones, ver_despues, vistas, listas_total, listas, ultima_actividad')
+    .eq('media_type', tipo).eq('media_id', id)
+    .maybeSingle()
   if (error) throw error
-  if (!data?.length) return null
-  const dist: Record<number, number> = {}
-  let sum = 0
-  for (const r of data) {
-    const star = Math.round(r.rating)
-    dist[star] = (dist[star] ?? 0) + 1
-    sum += r.rating
-  }
-  return { avg: sum / data.length, count: data.length, dist }
+  if (!data) return null
+  return { ...data, promedio: data.promedio == null ? null : Number(data.promedio) } as DatosGlynbox
 })
+
+/**
+ * La nota de Glynbox con las calificaciones reales (ver `DatosGlynbox.notas`).
+ * Antes se calculaba bajando las filas de `ratings`: contaba los toques del
+ * onboarding y del modo deslizar (casi todas de 4 estrellas: Interstellar daba
+ * 4,0 con 9.265 en lugar de 4,4 con 409) y PostgREST cortaba en 1.000 filas.
+ */
+export const notaGlynbox = cache(async (tipo: Tipo, id: number): Promise<NotaGlynbox | null> => {
+  const d = await datosGlynbox(tipo, id)
+  return notaDe(d)
+})
+
+export function notaDe(d: DatosGlynbox | null): NotaGlynbox | null {
+  if (!d || d.notas <= 0 || d.promedio == null) return null
+  const dist: Record<number, number> = {}
+  for (const [k, v] of Object.entries(d.dist ?? {})) dist[Number(k)] = v
+  return { avg: d.promedio, count: d.notas, dist }
+}
 
 /**
  * Las más recientes, con el mismo pedido que hace `ReviewsSection`: al completar
@@ -78,35 +121,27 @@ export const resenasIniciales = cache(async (tipo: Tipo, id: number): Promise<Om
   }
 })
 
-/** Cuántos la marcaron como vista ("X la vieron"). */
-export const vistas = cache(async (tipo: Tipo, id: number): Promise<number> => {
-  const { count, error } = await createServerClient()
-    .from('watched').select('*', { count: 'exact', head: true }).eq('media_id', id).eq('media_type', tipo)
-  if (error) throw error
-  return count ?? 0
-})
-
 /**
- * Si la ficha es tan pobre que conviene `noindex`: nada de Glynbox (ni notas,
- * ni reseñas, ni vistas) y, además, o no hay sinopsis (ni en inglés) o no está
- * en ninguna plataforma de Latinoamérica. Son la mayoría de las ~250.000 que
- * Google rastreaba sin indexar: títulos oscuros a los que se llega por
- * "similares" o filmografías. Siguen existiendo y enlazadas (`follow`).
- *
- * Si algo de Supabase falla, la ficha no se marca: ante la duda, indexable.
+ * Lo que la metadata de la ficha necesita para el índice: si esta versión va a
+ * Google, si la del otro idioma también (el hreflang sólo une versiones
+ * indexables) y cuántas reseñas cuentan para el título en este idioma.
  */
-export async function fichaDelgada(o: {
-  tipo: Tipo
-  id: number
-  sinopsis: string | null | undefined
-  enLatam: boolean
-}): Promise<boolean> {
-  if (o.sinopsis && o.enLatam) return false
+export async function seoFicha(tipo: Tipo, id: number, idioma: 'es' | 'en'): Promise<{
+  indexable: boolean
+  otraIndexable: boolean
+  resenas: number
+}> {
   try {
-    const [nota, resenas, vistos] = await Promise.all([notaGlynbox(o.tipo, o.id), resenasIniciales(o.tipo, o.id), vistas(o.tipo, o.id)])
-    return !nota && !resenas?.total && vistos === 0
+    const d = await datosGlynbox(tipo, id)
+    return {
+      indexable: esIndexable(d, idioma),
+      otraIndexable: esIndexable(d, idioma === 'en' ? 'es' : 'en'),
+      resenas: (idioma === 'en' ? d?.resenas_en : d?.resenas) ?? 0,
+    }
   } catch {
-    return false
+    // Si Supabase falla, ante la duda, indexable (si no, una ficha buena
+    // quedaría `noindex` las 24 h que dura en la CDN) y sin hreflang.
+    return { indexable: true, otraIndexable: false, resenas: 0 }
   }
 }
 
