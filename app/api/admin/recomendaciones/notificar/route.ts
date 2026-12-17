@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAdminClient } from '@/lib/service-role'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage } from '@/lib/expo-push'
 import { idiomaTmdb, idiomasDe, type Idioma } from '@/lib/idioma'
+import { FERLAGE_ID } from '@/lib/ferlage'
 import {
   COLUMNAS_FILA,
   aperturas,
@@ -21,6 +22,20 @@ import {
  *                                        esta semana y el historial
  *   POST { recomendacionId, prueba,      manda una recomendación
  *          forzar }
+ *   POST { tipo: 'resena', resenaId,     manda una reseña de Ferlageok con
+ *          titulo, texto, tituloEn?,     título y texto escritos en el panel
+ *          textoEn?, prueba, forzar }
+ *
+ * ── "Reseña de Ferlage" ────────────────────────────────────────────────────
+ *
+ * El segundo tipo de envío: una reseña de @Ferlageok con título y texto
+ * propios, en castellano y (opcional) en inglés; quien tiene la app en inglés
+ * recibe ésos, o los de castellano si no se escribieron. Al tocarla abre la
+ * ficha. En `push_envios` va con `tipo = 'recomendacion'` y
+ * `recomendacion_id` NULL (el CHECK de la tabla no admite otro tipo, y así la
+ * app, que no se toca, la abre y la cuenta en `push_abierta` igual): comparte
+ * el límite semanal, el historial y las aperturas. El historial la distingue
+ * porque su título no es "Ferlage te recomienda ver".
  *
  * Cada aparato la recibe en el idioma de su dueño (`profiles.idioma`, ver
  * `lib/idioma.ts`): el título y el nombre de la película o serie. El historial
@@ -96,6 +111,9 @@ async function requireAdmin() {
 export interface EnvioPush {
   id: number
   prueba: boolean
+  /** 'resena' = "Reseña de Ferlage"; 'recomendacion' = "Ferlage te recomienda ver". */
+  clase: 'recomendacion' | 'resena'
+  titulo: string
   cuerpo: string
   mediaType: 'movie' | 'tv'
   tmdbId: number
@@ -123,6 +141,42 @@ export interface NotificarEstado {
   /** Cuándo se libera el próximo envío, si ya se usaron los tres. */
   proximoLibre: string | null
   historial: EnvioPush[]
+  /** Las reseñas de Ferlageok, de la más nueva a la más vieja, para elegir una. */
+  resenas: ResenaFerlage[]
+}
+
+export interface ResenaFerlage {
+  id: string
+  mediaType: 'movie' | 'tv'
+  tmdbId: number
+  title: string | null
+  rating: number | null
+  body: string
+  creadaEn: string
+}
+
+const RESENAS = 60
+
+async function resenasDeFerlage(admin: SupabaseClient): Promise<ResenaFerlage[]> {
+  const { data, error } = await admin
+    .from('reviews')
+    .select('id, media_type, media_id, title, rating, body, created_at')
+    .eq('user_id', FERLAGE_ID)
+    .order('created_at', { ascending: false })
+    .limit(RESENAS)
+  if (error) {
+    console.error('[notificar] reseñas:', error.message)
+    return []
+  }
+  return (data ?? []).map(r => ({
+    id: r.id as string,
+    mediaType: r.media_type as 'movie' | 'tv',
+    tmdbId: r.media_id as number,
+    title: (r.title as string | null) ?? null,
+    rating: (r.rating as number | null) ?? null,
+    body: ((r.body as string | null) ?? '').slice(0, 280),
+    creadaEn: r.created_at as string,
+  }))
 }
 
 // ── Ayudas ─────────────────────────────────────────────────────────────────
@@ -201,22 +255,23 @@ export async function GET() {
   const { admin, failure } = requireAdminClient('admin/recomendaciones/notificar')
   if (failure) return failure
 
-  const [historialRes, semanaRes, aparatos, aparatosPrueba] = await Promise.all([
+  const [historialRes, semanaRes, aparatos, aparatosPrueba, resenas] = await Promise.all([
     admin
       .from('push_envios')
-      .select(COLUMNAS_FILA)
+      .select(`${COLUMNAS_FILA}, titulo, recomendacion_id`)
       .eq('tipo', 'recomendacion')
       .order('creado_en', { ascending: false })
       .limit(HISTORIAL),
     enviosDeLaSemana(admin),
     contarAparatos(admin),
     contarAparatos(admin, user.id),
+    resenasDeFerlage(admin),
   ])
 
   if (faltaLaTabla(historialRes.error)) {
     const vacio: NotificarEstado = {
       disponible: false, aparatos, aparatosPrueba, limite: LIMITE_SEMANAL,
-      usadosSemana: 0, proximoLibre: null, historial: [],
+      usadosSemana: 0, proximoLibre: null, historial: [], resenas,
     }
     return NextResponse.json(vacio)
   }
@@ -224,7 +279,7 @@ export async function GET() {
     return NextResponse.json({ message: historialRes.error.message }, { status: 500 })
   }
 
-  const filas = (historialRes.data ?? []) as unknown as FilaEnvio[]
+  const filas = (historialRes.data ?? []) as unknown as (FilaEnvio & { titulo: string; recomendacion_id: number | null })[]
   await revisarRecibos(admin, filas)
   const abiertas = await aperturas(admin, 'recomendacion', filas)
   const semana = (semanaRes.data ?? []) as { creado_en: string }[]
@@ -236,9 +291,12 @@ export async function GET() {
     limite: LIMITE_SEMANAL,
     usadosSemana: semana.length,
     proximoLibre: proximoLibre(semana),
+    resenas,
     historial: filas.map(f => ({
       id: f.id,
       prueba: f.prueba,
+      clase: f.recomendacion_id == null && f.titulo !== TITULO ? 'resena' as const : 'recomendacion' as const,
+      titulo: f.titulo,
       cuerpo: f.cuerpo,
       mediaType: f.media_type ?? 'movie',
       tmdbId: f.tmdb_id ?? 0,
@@ -263,28 +321,61 @@ export async function POST(req: NextRequest) {
   const { admin, failure } = requireAdminClient('admin/recomendaciones/notificar')
   if (failure) return failure
 
-  const body = (await req.json().catch(() => ({}))) as { recomendacionId?: unknown; prueba?: unknown; forzar?: unknown }
-  const recomendacionId = Number(body.recomendacionId)
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
   const prueba = body.prueba === true
   // Confirmado en el panel aunque ya se haya pasado el límite.
   const forzar = body.forzar === true
-  if (!Number.isInteger(recomendacionId)) {
-    return NextResponse.json({ message: 'Falta la recomendación.' }, { status: 400 })
-  }
+  const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
-  const { data: rec, error: recError } = await admin
-    .from('creator_recommendations')
-    .select('id, media_type, tmdb_id')
-    .eq('id', recomendacionId)
-    .maybeSingle()
-  if (recError) return NextResponse.json({ message: recError.message }, { status: 500 })
-  if (!rec) return NextResponse.json({ message: 'Esa recomendación ya no existe.' }, { status: 404 })
+  let mediaType: 'movie' | 'tv'
+  let tmdbId: number
+  let recomendacionId: number | null = null
+  let titulo: string
+  let cuerpo: string
+  /** Lo que recibe quien tiene la app en inglés; null = buscarlo en TMDB (recomendación). */
+  let tituloEn: string | null = null
+  let cuerpoEnFijo: string | null = null
 
-  const mediaType = rec.media_type as 'movie' | 'tv'
-  const tmdbId = rec.tmdb_id as number
-  const cuerpo = await nombreDe(mediaType, tmdbId)
-  if (!cuerpo) {
-    return NextResponse.json({ message: 'No se pudo leer el nombre del título en TMDB. Probá de nuevo.' }, { status: 502 })
+  if (body.tipo === 'resena') {
+    const resenaId = texto(body.resenaId, 64)
+    titulo = texto(body.titulo, 120)
+    cuerpo = texto(body.texto, 300)
+    if (!resenaId) return NextResponse.json({ message: 'Falta la reseña.' }, { status: 400 })
+    if (!titulo || !cuerpo) return NextResponse.json({ message: 'Faltan el título o el texto.' }, { status: 400 })
+    const { data: resena, error } = await admin
+      .from('reviews')
+      .select('id, media_type, media_id')
+      .eq('id', resenaId)
+      .eq('user_id', FERLAGE_ID)
+      .maybeSingle()
+    if (error) return NextResponse.json({ message: error.message }, { status: 500 })
+    if (!resena) return NextResponse.json({ message: 'Esa reseña ya no existe o no es de @Ferlageok.' }, { status: 404 })
+    mediaType = resena.media_type as 'movie' | 'tv'
+    tmdbId = resena.media_id as number
+    // Sin inglés escrito, va el de castellano.
+    tituloEn = texto(body.tituloEn, 120) || titulo
+    cuerpoEnFijo = texto(body.textoEn, 300) || cuerpo
+  } else {
+    const id = Number(body.recomendacionId)
+    if (!Number.isInteger(id)) {
+      return NextResponse.json({ message: 'Falta la recomendación.' }, { status: 400 })
+    }
+    const { data: rec, error: recError } = await admin
+      .from('creator_recommendations')
+      .select('id, media_type, tmdb_id')
+      .eq('id', id)
+      .maybeSingle()
+    if (recError) return NextResponse.json({ message: recError.message }, { status: 500 })
+    if (!rec) return NextResponse.json({ message: 'Esa recomendación ya no existe.' }, { status: 404 })
+    recomendacionId = rec.id as number
+    mediaType = rec.media_type as 'movie' | 'tv'
+    tmdbId = rec.tmdb_id as number
+    titulo = TITULO
+    const nombre = await nombreDe(mediaType, tmdbId)
+    if (!nombre) {
+      return NextResponse.json({ message: 'No se pudo leer el nombre del título en TMDB. Probá de nuevo.' }, { status: 502 })
+    }
+    cuerpo = nombre
   }
 
   if (!prueba && !forzar) {
@@ -323,10 +414,10 @@ export async function POST(req: NextRequest) {
     .insert({
       tipo: 'recomendacion',
       prueba,
-      recomendacion_id: rec.id,
+      recomendacion_id: recomendacionId,
       media_type: mediaType,
       tmdb_id: tmdbId,
-      titulo: TITULO,
+      titulo,
       cuerpo,
       url,
       destinatarios: tokens.length,
@@ -360,13 +451,14 @@ export async function POST(req: NextRequest) {
   // inglés, va el de castellano: mejor eso que no mandar.
   const idiomas = await idiomasDe(admin, [...new Set(tokens.map(t => t.userId))])
   const hayIngles = tokens.some(t => idiomas.get(t.userId) === 'en')
-  const cuerpoEn = hayIngles ? ((await nombreDe(mediaType, tmdbId, 'en')) ?? cuerpo) : cuerpo
+  const cuerpoEn = cuerpoEnFijo ?? (hayIngles ? ((await nombreDe(mediaType, tmdbId, 'en')) ?? cuerpo) : cuerpo)
 
   // `entityId` es el envío: la app lo devuelve en `push_abierta`.
   const data = { url, type: 'recomendacion', entityId: String(fila.id) }
   const mensajes: ExpoMessage[] = tokens.map(({ token, userId }) => {
     const idioma = idiomas.get(userId) ?? 'es'
-    return { token, title: TITULO_POR_IDIOMA[idioma], body: idioma === 'en' ? cuerpoEn : cuerpo, data }
+    const title = idioma === 'en' ? (tituloEn ?? TITULO_POR_IDIOMA.en) : titulo
+    return { token, title, body: idioma === 'en' ? cuerpoEn : cuerpo, data }
   })
   const resultado = await sendExpoPushMessages(mensajes)
   const borrados = await deleteDeadTokens(admin, resultado.muertos)
@@ -383,11 +475,12 @@ export async function POST(req: NextRequest) {
     .eq('id', fila.id)
   if (updateError) console.error('[notificar] no se pudo guardar el resultado:', updateError.message)
 
-  console.log(`[notificar] envío ${fila.id}${prueba ? ' (prueba)' : ''}${forzar ? ' (pasado el límite)' : ''}: ${resultado.aceptados.length} aceptados, ${resultado.fallidos} fallidos, ${borrados} tokens borrados`)
+  console.log(`[notificar] envío ${fila.id}${recomendacionId == null ? ' (reseña)' : ''}${prueba ? ' (prueba)' : ''}${forzar ? ' (pasado el límite)' : ''}: ${resultado.aceptados.length} aceptados, ${resultado.fallidos} fallidos, ${borrados} tokens borrados`)
 
   return NextResponse.json({
     id: fila.id,
     prueba,
+    titulo,
     cuerpo,
     destinatarios: tokens.length,
     enviados: resultado.aceptados.length,

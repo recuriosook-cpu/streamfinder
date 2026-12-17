@@ -13,6 +13,7 @@ import { EnviarNotificacion, HistorialEnvios } from './Notificaciones'
 import { ResumenSemanal } from './ResumenSemanal'
 import { Dia1 } from './Dia1'
 import { AvisoWrapped } from './AvisoWrapped'
+import { EnviarResena } from './ResenaFerlage'
 
 /**
  * Carga de recomendaciones de creadores, de a una: el link del post de
@@ -242,6 +243,8 @@ export default function AdminRecomendacionesPage() {
             />
           )}
         </form>
+
+        <EnviarResena estado={notificar} onEnviado={() => void cargarNotificar()} />
 
         <HistorialEnvios estado={notificar} />
 

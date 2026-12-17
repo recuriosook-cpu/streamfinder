@@ -245,7 +245,12 @@ export function HistorialEnvios({ estado }: { estado: NotificarEstado | null }) 
               {estado.historial.map((e: EnvioPush) => (
                 <tr key={e.id} className="border-b border-[#2A2A3A]/60 last:border-0">
                   <td className="py-2 pr-3 text-white">
-                    <a href={`/${e.mediaType}/${e.tmdbId}`} target="_blank" className="hover:underline">{e.cuerpo}</a>
+                    {e.clase === 'resena' && (
+                      <span className="mr-2 text-[10px] font-semibold text-[#FFFD02] bg-[#FFFD02]/10 rounded px-1.5 py-0.5">RESEÑA</span>
+                    )}
+                    <a href={`/${e.mediaType}/${e.tmdbId}`} target="_blank" className="hover:underline">
+                      {e.clase === 'resena' ? e.titulo : e.cuerpo}
+                    </a>
                     {e.prueba && (
                       <span className="ml-2 text-[10px] font-semibold text-sky-300 bg-sky-900/40 rounded px-1.5 py-0.5">PRUEBA</span>
                     )}
