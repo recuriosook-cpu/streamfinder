@@ -4,7 +4,7 @@ import { cookies } from 'next/headers'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAdminClient } from '@/lib/service-role'
 import { leerMedicionDesde } from '@/lib/analytics-medicion'
-import { precalculado, FRESCO_LENTO } from '@/lib/admin-precalculado'
+import { precalculado, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/retencion
@@ -184,7 +184,8 @@ export interface EmbudoPlataforma {
 
 export interface RetencionResumen {
   disponible: boolean
-  motivo: 'sin_migracion' | 'sin_datos' | null
+  /** `error`: no hay nada calculado y el cálculo en vivo falló. */
+  motivo: 'sin_migracion' | 'sin_datos' | 'error' | null
   semanas: number
   dias: number
   /** Desde cuándo hay eventos. Define qué cohortes son legibles. */
@@ -214,7 +215,22 @@ export interface RetencionResumen {
   separado: { app: boolean; embudo: boolean }
   sesiones: SesionesPrimeraSemana | null
   comportamiento: GrupoComportamiento[]
+  /**
+   * Cuándo calculó el cron cada bloque (`admin_panel_precalculado`); `null`
+   * si salió en vivo. Si una corrida falla queda la anterior, así que esto es
+   * la hora del último cálculo bueno.
+   */
+  calculadoEn: CalculadoEn
   generadoEn: string
+}
+
+export interface CalculadoEn {
+  cohortes: string | null
+  porDia: string | null
+  app: string | null
+  embudo: string | null
+  sesiones: string | null
+  comportamiento: string | null
 }
 
 // ── Formas del SQL ─────────────────────────────────────────────────────────
@@ -255,11 +271,13 @@ function porcentaje(parte: number, total: number): number | null {
 const num = (v: number | null | undefined): number | null =>
   v === null || v === undefined ? null : Number(v)
 
-function vacio(motivo: 'sin_migracion' | 'sin_datos'): RetencionResumen {
+const SIN_HORA: CalculadoEn = { cohortes: null, porDia: null, app: null, embudo: null, sesiones: null, comportamiento: null }
+
+function vacio(motivo: 'sin_migracion' | 'sin_datos' | 'error'): RetencionResumen {
   return {
     disponible: false, motivo, semanas: SEMANAS, dias: DIAS, medicionDesde: null,
     cohortes: [], porDia: [], app: [], registro: [], embudos: null, separado: { app: false, embudo: false },
-    sesiones: null, comportamiento: [],
+    sesiones: null, comportamiento: [], calculadoEn: SIN_HORA,
     generadoEn: new Date().toISOString(),
   }
 }
@@ -352,11 +370,16 @@ function embudosDe(filas: FilaPasoV2[]): EmbudoPlataforma[] {
 
 /**
  * Una RPC, leída de lo que dejó calculado el cron de la base
- * (`lib/admin-precalculado.ts`); si no está, en vivo. La clave es el nombre
- * con sus argumentos, igual que en `supabase-rendimiento-2026-10.sql`.
+ * (`lib/admin-precalculado.ts`). La clave es el nombre con sus argumentos,
+ * igual que en `supabase-metricas-cache-2026-12.sql`.
+ *
+ * Siempre la última fila, por vieja que sea: en vivo estas consultas tardan
+ * de 30 a 50 s y la service role corta a los 8, así que ir en vivo con la
+ * fila vencida sólo cambiaba datos de hace unas horas por un cartel vacío.
+ * En vivo únicamente si no hay fila (el SQL todavía no corrió).
  */
 function rpcPrecalculada(admin: SupabaseClient, fn: string, args: Record<string, number>) {
-  return precalculado(admin, `${fn}:${Object.values(args).join(',')}`, FRESCO_LENTO, () => admin.rpc(fn, args))
+  return precalculado(admin, `${fn}:${Object.values(args).join(',')}`, SIEMPRE_CACHE, () => admin.rpc(fn, args))
 }
 
 /** Una RPC nueva, y si todavía no existe, la vieja con los mismos argumentos. */
@@ -368,7 +391,7 @@ async function conCaida(
 ) {
   const res = await rpcPrecalculada(admin, nueva, args)
   if (!res.error || !faltaLaMigracion(res.error)) return { res, nueva: true }
-  return { res: await admin.rpc(vieja, args), nueva: false }
+  return { res: { ...(await admin.rpc(vieja, args)), calculadoEn: null }, nueva: false }
 }
 
 // ── Handler ────────────────────────────────────────────────────────────────
@@ -411,7 +434,7 @@ export async function GET() {
   const primerError = errores.find(e => e)
   if (primerError) {
     console.error('[admin/retencion] consulta falló:', primerError.message)
-    return NextResponse.json(vacio('sin_datos'))
+    return NextResponse.json(vacio('error'))
   }
 
   // ── Cohortes ─────────────────────────────────────────────────────────
@@ -537,6 +560,14 @@ export async function GET() {
     separado: { app: appV.nueva, embudo: registroV.nueva },
     sesiones,
     comportamiento,
+    calculadoEn: {
+      cohortes: cohortesRes.calculadoEn,
+      porDia: porDiaRes.calculadoEn,
+      app: appRes.calculadoEn,
+      embudo: registroRes.calculadoEn,
+      sesiones: sesionesRes.calculadoEn,
+      comportamiento: comportamientoRes.calculadoEn,
+    },
     generadoEn: new Date().toISOString(),
   }
 

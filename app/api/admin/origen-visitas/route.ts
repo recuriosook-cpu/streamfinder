@@ -4,7 +4,7 @@ import { createServerClient } from '@supabase/ssr'
 import { requireAdminClient } from '@/lib/service-role'
 import { VENTANA_POR_DEFECTO, esVentana, type Ventana } from '@/lib/metricas-ventanas'
 import { ORIGENES, ORIGEN_DESDE, type Origen } from '@/lib/origen-visitas'
-import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
+import { precalculado, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/origen-visitas?dias=7|30 — bloque "De dónde vienen las
@@ -19,7 +19,10 @@ import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
  *
  * Desde el 29/11/2026 la deja calculada pg_cron cada hora, con 7 y 30 días
  * (supabase-panel-rapido-2026-11.sql): con 30 días pasaba los 8 s de la
- * service role y el bloque salía con error. Sin fila fresca, en vivo.
+ * service role y el bloque salía con error. Desde el 22/12 en su propia
+ * corrida (:13, supabase-metricas-cache-2026-12.sql) y se lee siempre la
+ * última fila buena, con su hora en `calculadoEn`; en vivo sólo si no hay
+ * ninguna.
  */
 
 export const runtime = 'nodejs'
@@ -69,6 +72,8 @@ export interface OrigenVisitasResumen {
   desde: string
   /** En el orden de `ORIGENES`, siempre todas (en cero si no hubo). */
   filas: FilaOrigen[]
+  /** Cuándo lo calculó el cron (el último cálculo bueno); `null` si fue en vivo. */
+  calculadoEn: string | null
 }
 
 interface FilaSql {
@@ -102,10 +107,11 @@ export async function GET(req: NextRequest) {
   const filas: FilaOrigen[] = ORIGENES.map(origen => ({
     origen, visitas: 0, celular: 0, aDescargar: 0, tiendaDescargar: 0, tiendaAviso: 0,
   }))
-  const salida: OrigenVisitasResumen = { dias, estado: 'ok', desde: ORIGEN_DESDE, filas }
+  const salida: OrigenVisitasResumen = { dias, estado: 'ok', desde: ORIGEN_DESDE, filas, calculadoEn: null }
 
-  const { data, error } = await precalculado(admin, `analytics_origen_visitas:${dias}`, FRESCO_RAPIDO,
+  const { data, error, calculadoEn } = await precalculado(admin, `analytics_origen_visitas:${dias}`, SIEMPRE_CACHE,
     () => admin.rpc('analytics_origen_visitas', { p_dias: dias }))
+  salida.calculadoEn = calculadoEn
   if (faltaLaMigracion(error)) {
     console.warn('[admin/origen-visitas] falta correr supabase-origen-visitas-2026-11.sql')
     return NextResponse.json({ ...salida, estado: 'sin_migracion' })

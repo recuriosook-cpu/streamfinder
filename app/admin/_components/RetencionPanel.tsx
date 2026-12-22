@@ -6,6 +6,7 @@ import type {
   RetencionResumen, CohorteRetencion, DiaRetencion, CohorteApp, PasoRegistro, GrupoComportamiento,
   GrupoApp, EmbudoPlataforma, FlujoOnboarding,
 } from '@/app/api/admin/retencion/route'
+import { HoraCalculo, masVieja } from '@/app/admin/_components/HoraCalculo'
 
 /**
  * La sección de retención.
@@ -358,15 +359,31 @@ const TITULO_SISTEMA: Record<GrupoApp['sistema'], string> = {
 export function RetencionPanel({ recarga = 0 }: { recarga?: number }) {
   const [datos, setDatos] = useState<RetencionResumen | null>(null)
   const [cargando, setCargando] = useState(true)
+  /** El último refresco falló y se sigue mostrando lo que ya estaba. */
+  const [fallo, setFallo] = useState(false)
+  const [recibidoEn, setRecibidoEn] = useState(0)
 
   useEffect(() => {
     let vivo = true
     fetch('/api/admin/retencion', { cache: 'no-store' })
       .then(async r => (r.ok ? ((await r.json()) as RetencionResumen) : null))
       .catch(() => null)
-      .then(d => { if (vivo) { setDatos(d); setCargando(false) } })
+      .then(d => {
+        if (!vivo) return
+        // Un refresco que vuelve sin datos (error, corte por tiempo) no borra
+        // lo que ya se estaba mostrando: mejor lo de hace un rato que el vacío.
+        const fallido = !d || d.motivo === 'error'
+        setDatos(prev => (fallido && prev?.disponible ? prev : d))
+        setFallo(fallido)
+        setRecibidoEn(Date.now())
+        setCargando(false)
+      })
     return () => { vivo = false }
   }, [recarga])
+
+  const calculado = datos?.disponible && datos.calculadoEn
+    ? masVieja(Object.values(datos.calculadoEn))
+    : undefined
 
   return (
     <section className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-5">
@@ -377,6 +394,16 @@ export function RetencionPanel({ recarga = 0 }: { recarga?: number }) {
           <> · medimos desde el {new Date(datos.medicionDesde).toLocaleDateString('es-AR')}</>
         )}
       </p>
+      {!cargando && calculado !== undefined && (
+        <div className="mb-4 space-y-0.5">
+          <HoraCalculo calculadoEn={calculado} recibidoEn={recibidoEn} />
+          {fallo && (
+            <p className="text-[10px] text-amber-300/90">
+              No se pudo actualizar recién; queda lo que ya estaba cargado.
+            </p>
+          )}
+        </div>
+      )}
 
       {/*
         El aviso de alcance. Cambia de texto según si la app ya está mandando
@@ -588,8 +615,16 @@ function Dato({
 // ── Vacío ──────────────────────────────────────────────────────────────────
 
 function VacioRetencion({ datos }: { datos: RetencionResumen | null }) {
-  if (!datos) {
-    return <p className="text-[#A0A0B0] text-sm py-8 text-center">No se pudo cargar la sección.</p>
+  if (!datos || datos.motivo === 'error') {
+    return (
+      <div className="py-8 text-center">
+        <p className="text-[#A0A0B0] text-sm">No se pudieron traer los datos.</p>
+        <p className="text-xs text-zinc-500 mt-1.5">
+          Todavía no hay un cálculo guardado y en vivo no llegó a tiempo. El cron lo
+          deja listo en la próxima hora.
+        </p>
+      </div>
+    )
   }
 
   if (datos.motivo === 'sin_migracion') {

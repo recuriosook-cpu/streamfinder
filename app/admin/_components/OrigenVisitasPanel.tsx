@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { OrigenVisitasResumen } from '@/app/api/admin/origen-visitas/route'
 import { VENTANAS, VENTANA_POR_DEFECTO, type Ventana } from '@/lib/metricas-ventanas'
 import { NOMBRE_DE_ORIGEN } from '@/lib/origen-visitas'
+import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
 
 /**
  * De dónde vienen las visitas web: por origen, cuántas entraron a
@@ -23,17 +24,29 @@ export function OrigenVisitasPanel({ recarga = 0 }: { recarga?: number }) {
   const [dias, setDias] = useState<Ventana>(VENTANA_POR_DEFECTO)
   const [datos, setDatos] = useState<OrigenVisitasResumen | null>(null)
   const [cargando, setCargando] = useState(true)
+  /** El último pedido falló y se muestra lo que ya se tenía de esa ventana. */
+  const [fallo, setFallo] = useState(false)
+  const [recibidoEn, setRecibidoEn] = useState(0)
+  /**
+   * El último resultado bueno de cada ventana. Un refresco que vuelve con
+   * error no lo pisa: se sigue mostrando, con su hora, en vez del cartel.
+   */
+  const buenos = useRef<Partial<Record<Ventana, OrigenVisitasResumen>>>({})
 
   const cargar = useCallback(async (ventana: Ventana) => {
-    setCargando(true)
+    setCargando(!buenos.current[ventana])
+    let d: OrigenVisitasResumen | null = null
     try {
       const r = await fetch(`/api/admin/origen-visitas?dias=${ventana}`, { cache: 'no-store' })
-      setDatos(r.ok ? ((await r.json()) as OrigenVisitasResumen) : null)
+      d = r.ok ? ((await r.json()) as OrigenVisitasResumen) : null
     } catch {
-      setDatos(null)
-    } finally {
-      setCargando(false)
+      d = null
     }
+    if (d && d.estado !== 'error') buenos.current[ventana] = d
+    setFallo(!d || d.estado === 'error')
+    setRecibidoEn(Date.now())
+    setDatos(buenos.current[ventana] ?? d)
+    setCargando(false)
   }, [])
 
   useEffect(() => { void cargar(dias) }, [dias, cargar, recarga])
@@ -76,6 +89,16 @@ export function OrigenVisitasPanel({ recarga = 0 }: { recarga?: number }) {
         Visitas (sesiones) sin bots, por la página de entrada · TikTok, Instagram y Facebook también cuentan su navegador interno y el clic de anuncio
         {datos && <> · con origen desde el {new Date(`${datos.desde}T12:00:00`).toLocaleDateString('es-AR')}</>}
       </p>
+      {!cargando && datos && datos.estado === 'ok' && (
+        <div className="-mt-3 mb-5 space-y-0.5">
+          <HoraCalculo calculadoEn={datos.calculadoEn} recibidoEn={recibidoEn} />
+          {fallo && (
+            <p className="text-[10px] text-amber-300/90">
+              No se pudo actualizar recién; queda lo que ya estaba cargado.
+            </p>
+          )}
+        </div>
+      )}
 
       {cargando ? (
         <div className="flex justify-center py-10"><Loader2 size={20} className="animate-spin text-[#FFFD02]" /></div>
