@@ -6,7 +6,7 @@ import Link from 'next/link'
 import {
   UserPlus, UserCheck, Plus, X,
   Search as SearchIcon, CheckCircle,
-  Pencil, Check, Share2, Ban,
+  Pencil, Check, Share2, Ban, Trophy,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { useBlockedUsers } from '@/lib/use-blocked-users'
@@ -20,6 +20,7 @@ import VerifiedBadge from '@/components/VerifiedBadge'
 import { toast } from 'sonner'
 import { avisoDeLinks, esRechazoPorLinks, MENSAJE_SIN_LINKS } from '@/lib/sin-links'
 import CompartirHistoria from '@/components/CompartirHistoria'
+import { acomodarTop } from '@/lib/top3'
 import { useCountry } from '@/context/CountryContext'
 import CompletarPerfil, { perfilCompleto } from '@/components/CompletarPerfil'
 
@@ -66,15 +67,6 @@ export interface PublicProfile {
   points?: number | null
   level?: number | null
 }
-
-/**
- * Slots de favoritas fijadas del perfil.
- *
- * Cuatro y no cinco: es lo que entra en un renglón en la app mobile, y tener
- * cinco acá dejaba dos favoritas que sólo se veían desde la web. El CHECK de
- * `pinned_favorites.slot` está acotado al mismo número.
- */
-const PINNED_SLOTS = 4
 
 interface PinnedSlot {
   slot: number; media_id: number; media_type: 'movie' | 'tv'
@@ -240,7 +232,10 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
   const [seriesWatched,  setSeriesWatched]  = useState(0)
 
   // ── Pinned favorites ───────────────────────────────────────────
-  const [pinned,        setPinned]        = useState<(PinnedSlot | null)[]>(Array<PinnedSlot | null>(PINNED_SLOTS).fill(null))
+  // Todas, por orden de slot: también la cuarta de antes, que no se muestra
+  // (ver `lib/top3.ts`). `null` hasta saberlo, y si falla la carga: así no se
+  // ofrece "Armá tu Top 3" a quien ya lo tiene.
+  const [fijadas,       setFijadas]       = useState<PinnedSlot[] | null>(null)
   const [searchingSlot, setSearchingSlot] = useState<number | null>(null)
   const [searchQuery,   setSearchQuery]   = useState('')
   const [searchResults, setSearchResults] = useState<TmdbResult[]>([])
@@ -352,11 +347,8 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
       ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 8)
       setRecentActivity(acts)
 
-      const slots: (PinnedSlot | null)[] = Array<PinnedSlot | null>(PINNED_SLOTS).fill(null)
-      for (const p of pinnedRes.data ?? []) {
-        if (p.slot >= 1 && p.slot <= PINNED_SLOTS) slots[p.slot - 1] = p as PinnedSlot
-      }
-      setPinned(slots)
+      if (pinnedRes.error) console.error('[profile] top 3:', pinnedRes.error)
+      else setFijadas((pinnedRes.data ?? []) as PinnedSlot[])
 
       if (uid && uid !== profile.id) {
         const [fwdRes, bwdRes] = await Promise.all([
@@ -729,14 +721,14 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
       title: item.title ?? item.name ?? '', poster_path: item.poster_path ?? null,
     }
     await supabase.from('pinned_favorites').upsert({ user_id: profile.id, ...row }, { onConflict: 'user_id,slot' })
-    setPinned(prev => { const n = [...prev]; n[slot - 1] = row; return n })
+    setFijadas(prev => [...(prev ?? []).filter(p => p.slot !== slot), row].sort((a, b) => a.slot - b.slot))
     setSearchingSlot(null); setSearchQuery(''); setSearchResults([])
   }
 
   async function removePin(slot: number) {
     if (!currentUserId || currentUserId !== profile.id) return
     await supabase.from('pinned_favorites').delete().eq('user_id', profile.id).eq('slot', slot)
-    setPinned(prev => { const n = [...prev]; n[slot - 1] = null; return n })
+    setFijadas(prev => (prev ?? []).filter(p => p.slot !== slot))
   }
 
   // ── Stats load ────────────────────────────────────────────────
@@ -911,7 +903,8 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
   const isOwner   = currentUserId === profile.id
   const isBlocked = !isOwner && currentUserId != null && blockedIds.has(profile.id)
   const displayName = localProfile.display_name ?? localProfile.username ?? 'Usuario'
-  const hasPinned   = pinned.some(Boolean)
+  const top3        = acomodarTop(fijadas ?? [])
+  const hasPinned   = top3.some(Boolean)
 
   const TABS: { id: Tab; label: string; count?: number }[] = [
     { id: 'perfil',    label: 'Perfil'                                                         },
@@ -931,7 +924,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
       <div className="relative bg-[#13131A] border-b border-[#2A2A3A]/60 overflow-hidden">
         {/* Backdrop blur from first pinned poster */}
         {(() => {
-          const bannerPoster = pinned.find(Boolean)?.poster_path
+          const bannerPoster = top3.find(Boolean)?.poster_path
             ?? (recentActivity[0]?.data as { poster_path?: string | null } | undefined)?.poster_path
           return bannerPoster ? (
             <div className="absolute inset-0 z-0">
@@ -1199,25 +1192,36 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 />
               )}
 
-              {/* Películas favoritas */}
-              {(hasPinned || isOwner) && (
+              {/* El propio sin ninguna elegida: la invitación a armarlo, como en la app. */}
+              {isOwner && fijadas !== null && !hasPinned && (
+                <button
+                  type="button"
+                  onClick={() => setSearchingSlot(1)}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-[#FFFD02]/55 bg-gradient-to-br from-[#3D3800] via-[#1A1806] to-[#13131A] px-4 py-3.5 text-left transition-colors hover:border-[#FFFD02]"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFFD02] text-black">
+                    <Trophy size={22} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-white">Armá tu Top 3 de Glynbox</span>
+                    <span className="mt-0.5 block text-xs text-zinc-300">Elegí tus tres películas o series preferidas y compartilas.</span>
+                  </span>
+                  <span className="shrink-0 text-sm font-bold text-[#FFFD02]">Elegir →</span>
+                </button>
+              )}
+
+              {/* Mi Top 3 de Glynbox */}
+              {hasPinned && (
                 <section>
-                  <div className="flex items-center justify-between gap-3">
-                    <SectionLabel>Películas favoritas</SectionLabel>
-                    {/* Sólo con favoritas fijadas: la imagen lleva ésas y nada más. */}
-                    {isOwner && hasPinned && (
-                      <CompartirHistoria
-                        que="top5"
-                        desde="perfil"
-                        imagen="/api/share/top5?jpg=1"
-                        mensaje="Mi top en Glynbox"
-                        etiqueta="Compartir mi top"
-                      />
-                    )}
-                  </div>
-                  <div className="grid grid-cols-4 gap-2 sm:gap-3">
-                    {pinned.map((item, idx) => {
-                      const slot = idx + 1
+                  {/* Sin `SectionLabel`: pasa todo a mayúsculas, y el @usuario va como es. */}
+                  <h2 className="mb-3 break-words text-base font-bold text-white">
+                    {isOwner
+                      ? 'Mi Top 3 de Glynbox'
+                      : `Top 3 de ${localProfile.username ? `@${localProfile.username}` : displayName}`}
+                  </h2>
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                    {top3.map((item, idx) => {
+                      const slot = item?.slot ?? idx + 1
                       return item ? (
                         <div key={slot} className="relative group/pin">
                           <Link prefetch={false} href={`/${item.media_type}/${item.media_id}`}>
@@ -1228,7 +1232,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                                   alt={item.title}
                                   fill
                                   className="object-cover transition-transform duration-300 group-hover/pin:scale-105"
-                                  sizes="(max-width: 640px) 20vw, 180px"
+                                  sizes="(max-width: 640px) 33vw, 250px"
                                 />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center text-zinc-600 text-[10px] text-center px-1">{item.title}</div>
@@ -1270,6 +1274,16 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                       )
                     })}
                   </div>
+                  {isOwner && (
+                    <CompartirHistoria
+                      que="top5"
+                      desde="perfil"
+                      imagen="/api/share/top5?jpg=1"
+                      mensaje="Mi Top 3 de Glynbox"
+                      etiqueta="Compartir mi Top 3"
+                      className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FFFD02] px-4 text-[15px] font-bold text-black transition-colors hover:bg-[#E5EB00] disabled:opacity-60"
+                    />
+                  )}
                 </section>
               )}
 
@@ -2298,7 +2312,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
           <div className="bg-[#13131A] border border-[#2A2A3A]/60 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#2A2A3A]">
               <p className="text-sm font-semibold text-white">
-                Elegir favorita · Slot {searchingSlot}
+                Elegí para tu Top 3
               </p>
               <button
                 onClick={() => { setSearchingSlot(null); setSearchQuery(''); setSearchResults([]) }}
