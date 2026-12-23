@@ -208,8 +208,9 @@ function anioDe(d: DetalleTmdb | null): number | null {
 }
 
 /**
- * "Compartir mi top" de quien pide: las favoritas que fijó en el perfil (hay 4
- * lugares), en su orden, y nada más. Antes se completaba hasta cinco con lo
+ * "Mi Top 3 de Glynbox" de quien pide: las tres primeras favoritas que fijó en
+ * el perfil, en su orden, y nada más. Hasta diciembre de 2026 eran 4: la
+ * cuarta sigue en la base pero no sale, igual que en el perfil de la app. Antes se completaba hasta cinco con lo
  * que calificó más alto, y salían títulos que la persona no había elegido.
  * Con su sesión, sin caché. `null` si no fijó ninguna.
  */
@@ -223,9 +224,10 @@ export async function loadShareTop5(viewerId: string): Promise<ShareTop5 | null>
   ])
   if (!autor?.username) return null
   const posters = ((fijadas ?? []) as { poster_path: string | null }[])
+    // Antes de mirar si tiene póster: si no, la cuarta tomaría el lugar de una
+    // que no tiene. Ésa sale con el recuadro vacío.
+    .slice(0, 3)
     .map(f => f.poster_path)
-    .filter((p): p is string => Boolean(p))
-    .slice(0, 4)
   if (posters.length === 0) return null
   return { username: autor.username, avatarUrl: await avatarParaImagen(autor.avatar_url), verified: autor.verified === true, posters }
 }

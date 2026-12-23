@@ -6,7 +6,7 @@ import sharp from 'sharp'
 
 /**
  * Imágenes para compartir: reseñas (historia y publicación), fichas de
- * películas y series (historia), calificaciones, listas y "Mi top 5"
+ * películas y series (historia), calificaciones, listas y "Mi Top 3"
  * (historia), y la vista previa de los links (la que muestran WhatsApp, X y
  * Facebook al pegar un link de glynbox.com).
  *
@@ -668,7 +668,7 @@ export function LinkPreview({
 // Instagram, que no deja poner un link: tiene que decir qué es y dónde.
 
 /** El pie de las historias de compartir. */
-function PieMarca({ logo }: { logo: string }) {
+function PieMarca({ logo, texto = 'Descubrí qué ver en Glynbox' }: { logo: string; texto?: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 26 }}>
       <Logo src={logo} height={60} />
@@ -684,13 +684,13 @@ function PieMarca({ logo }: { logo: string }) {
           fontWeight: 800,
         }}
       >
-        Descubrí qué ver en Glynbox
+        {texto}
       </div>
     </div>
   )
 }
 
-/** Un póster de la grilla, con su puesto si lo tiene (top 5). */
+/** Un póster de la grilla, con su puesto si lo tiene (Mi Top 3). */
 function PosterGrilla({ path, width, puesto }: { path: string | null; width: number; puesto?: number }) {
   const height = Math.round(width * 1.5)
   return (
@@ -729,27 +729,6 @@ function PosterGrilla({ path, width, puesto }: { path: string | null; width: num
           {puesto}
         </div>
       )}
-    </div>
-  )
-}
-
-/**
- * Hasta 6 pósters en filas de 3; la última fila, centrada. Con 4, dos filas de
- * 2: 3 + 1 dejaba uno solo abajo.
- */
-function Grilla({ posters, width, numerados }: { posters: (string | null)[]; width: number; numerados?: boolean }) {
-  const porFila = posters.length === 4 ? 2 : 3
-  const filas: (string | null)[][] = []
-  for (let i = 0; i < posters.length; i += porFila) filas.push(posters.slice(i, i + porFila))
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 34, alignItems: 'center' }}>
-      {filas.map((fila, f) => (
-        <div key={f} style={{ display: 'flex', gap: 30 }}>
-          {fila.map((p, i) => (
-            <PosterGrilla key={i} path={p} width={width} puesto={numerados ? f * porFila + i + 1 : undefined} />
-          ))}
-        </div>
-      ))}
     </div>
   )
 }
@@ -1375,12 +1354,20 @@ export type ShareTop5 = {
   posters: (string | null)[]
 }
 
+/** El título de la imagen, en dos renglones: entero en uno no entra grande. */
+const TITULO_TOP3 = {
+  es: ['Mi Top 3', 'de Glynbox'],
+  en: ['My Glynbox', 'Top 3'],
+} as const
+
 /**
- * "Compartir mi top", 1080 × 1920: las favoritas que fijó en el perfil (hasta
- * 4), numeradas. Con 4, más grandes en 2 × 2.
+ * "Mi Top 3 de Glynbox", 1080 × 1920: las favoritas que fijó en el perfil
+ * (hasta 3), numeradas. Con 3, la primera grande arriba y las otras dos
+ * abajo; con menos, en una fila.
  */
-export function Top5Story({ t, logo }: { t: ShareTop5; logo: string }) {
+export function Top5Story({ t, logo, idioma }: { t: ShareTop5; logo: string; idioma: 'es' | 'en' }) {
   const { width, height } = SIZES.historia
+  const [primera, ...resto] = t.posters
   return (
     <div style={{ display: 'flex', width, height, position: 'relative', background: C.bg }}>
       <FondoMarca width={width} height={height} />
@@ -1391,20 +1378,40 @@ export function Top5Story({ t, logo }: { t: ShareTop5; logo: string }) {
           alignItems: 'center',
           width,
           height,
-          padding: '120px 80px 100px',
+          padding: '110px 80px 100px',
           position: 'relative',
         }}
       >
-        <div style={{ display: 'flex', fontSize: 96, color: C.white, fontFamily: 'Inter Tight', fontWeight: 800 }}>
-          Mi top {t.posters.length}
-        </div>
-        <div style={{ display: 'flex', marginTop: 30 }}>
-          <Author username={t.username} avatarUrl={t.avatarUrl} verified={t.verified} size={64} />
+        {TITULO_TOP3[idioma].map(renglon => (
+          <div
+            key={renglon}
+            style={{ display: 'flex', fontSize: 96, lineHeight: 1.08, color: C.white, fontFamily: 'Inter Tight', fontWeight: 800 }}
+          >
+            {renglon}
+          </div>
+        ))}
+        <div style={{ display: 'flex', marginTop: 26 }}>
+          <Author username={t.username} avatarUrl={t.avatarUrl} verified={t.verified} size={72} />
         </div>
         <div style={{ display: 'flex', flexGrow: 1 }} />
-        <Grilla posters={t.posters} width={t.posters.length === 4 ? 380 : 286} numerados />
+        {resto.length === 2 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 36 }}>
+            <PosterGrilla path={primera} width={400} puesto={1} />
+            <div style={{ display: 'flex', gap: 48 }}>
+              {resto.map((p, i) => (
+                <PosterGrilla key={i} path={p} width={310} puesto={i + 2} />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', gap: 48 }}>
+            {t.posters.map((p, i) => (
+              <PosterGrilla key={i} path={p} width={resto.length === 0 ? 560 : 420} puesto={i + 1} />
+            ))}
+          </div>
+        )}
         <div style={{ display: 'flex', flexGrow: 1 }} />
-        <PieMarca logo={logo} />
+        <PieMarca logo={logo} texto="glynbox.com" />
       </div>
     </div>
   )
