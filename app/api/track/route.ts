@@ -40,6 +40,12 @@ import {
 
 export const runtime = 'nodejs'
 
+/** Una lectura de una reseña, como la pide `registrar_lecturas`. */
+interface Lectura { r: string; u: string | null; a: string }
+
+/** Reseñas por evento `resena_leida`. El cliente manda 12 como mucho. */
+const MAX_LECTURAS_POR_EVENTO = 15
+
 /** Tope de eventos por request. Un lote normal trae 10. */
 const MAX_EVENTS_PER_BATCH = 50
 
@@ -131,6 +137,7 @@ export async function POST(req: NextRequest) {
     if (rawEvents.length === 0) return NextResponse.json({ ok: true, accepted: 0 })
 
     const rows: EventRow[] = []
+    const lecturas: Lectura[] = []
     let discarded = 0
 
     for (const raw of rawEvents.slice(0, MAX_EVENTS_PER_BATCH)) {
@@ -145,6 +152,19 @@ export async function POST(req: NextRequest) {
       const anonId = cleanId(ev.anon_id)
       const sessionId = cleanId(ev.session_id)
       if (!anonId || !sessionId) { discarded++; continue }
+
+      // Las lecturas de reseñas no son un evento del panel: van a su tabla, y
+      // las de un bot no cuentan. Quién puede contar (una vez por día, nunca
+      // el autor) lo decide la base.
+      if (ev.name === 'resena_leida') {
+        const crudas = (ev.props ?? {}) as { ids?: unknown; automatizado?: unknown }
+        if (verdict.isBot || crudas.automatizado === true || typeof crudas.ids !== 'string') { discarded++; continue }
+        for (const id of crudas.ids.split(',').slice(0, MAX_LECTURAS_POR_EVENTO)) {
+          const r = cleanUuid(id)
+          if (r) lecturas.push({ r, u: cleanUuid(ev.user_id), a: anonId })
+        }
+        continue
+      }
 
       const props = sanitizeProps(ev.props)
       if (props === null) { discarded++; continue }  // se pasó de 2KB
@@ -185,7 +205,7 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    if (rows.length === 0) {
+    if (rows.length === 0 && lecturas.length === 0) {
       return NextResponse.json({ ok: true, accepted: 0, discarded })
     }
 
@@ -195,6 +215,12 @@ export async function POST(req: NextRequest) {
       // evento no puede verse como un error del lado del navegador.
       console.error('[track] sin service role — se descartaron', rows.length, 'eventos')
       return NextResponse.json({ ok: true, accepted: 0, reason: 'not_configured' })
+    }
+
+    if (lecturas.length > 0) {
+      const { error: errLecturas } = await admin.rpc('registrar_lecturas', { p_lote: lecturas })
+      if (errLecturas) console.error('[track] lecturas:', errLecturas.message)
+      if (rows.length === 0) return NextResponse.json({ ok: true, accepted: 0, discarded })
     }
 
     let { error } = await admin.from('analytics_events').insert(rows)

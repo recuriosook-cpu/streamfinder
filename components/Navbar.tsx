@@ -35,6 +35,7 @@ interface NotifItem {
   type: 'follow' | 'review_like' | 'review_comment' | 'comment_reply' | 'mention' | 'level_up'
       | 'list_like' | 'list_comment' | 'actor_birthday' | 'new_release'
       | 'famoso_proyecto' | 'famoso_disponible' | 'watchlist_disponible'
+      | 'resena_leida' | 'resena_destacada'
   read: boolean
   created_at: string
   actor_id: string | null
@@ -43,6 +44,7 @@ interface NotifItem {
   entity_id: string | null
   entity_type: string | null
   entity_title: string | null
+  datos?: { lecturas?: number } | null
   // Populated from the reviews table for review_like / review_comment / comment_reply
   media_id?: number
   media_type?: string
@@ -146,7 +148,7 @@ export default function Navbar() {
     setNotifs([])
     const { data: rows, error } = await supabase
       .from('notifications')
-      .select('id, type, read, created_at, actor_id, review_id, review_title, entity_id, entity_type, entity_title')
+      .select('id, type, read, created_at, actor_id, review_id, review_title, entity_id, entity_type, entity_title, datos')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(15)
@@ -723,6 +725,8 @@ export default function Navbar() {
                               <div className="w-8 h-8 rounded-full overflow-hidden bg-zinc-700 shrink-0 mt-0.5">
                                 {n.type === 'actor_birthday' ? (
                                   <div className="w-full h-full flex items-center justify-center text-base bg-[#2A2A3A]">🎂</div>
+                                ) : n.type === 'resena_leida' || n.type === 'resena_destacada' ? (
+                                  <div className="w-full h-full flex items-center justify-center text-base bg-[#2A2A3A]">{n.type === 'resena_leida' ? '👁' : '⭐'}</div>
                                 ) : n.type === 'new_release' || n.type === 'famoso_proyecto' || n.type === 'famoso_disponible' || n.type === 'watchlist_disponible' ? (
                                   <div className="w-full h-full flex items-center justify-center text-base bg-[#2A2A3A]">🎬</div>
                                 ) : n.actor?.avatar_url ? (
@@ -750,6 +754,12 @@ export default function Navbar() {
                                   )}
                                   {n.type === 'mention' && (
                                     <>{actorEl} te mencionó en su reseña de <span className="text-[#FFFD02]">{n.review_title}</span></>
+                                  )}
+                                  {n.type === 'resena_leida' && (
+                                    <>Tu reseña de <span className="text-[#FFFD02]">{n.review_title}</span> la leyeron {n.datos?.lecturas ?? 0} personas esta semana</>
+                                  )}
+                                  {n.type === 'resena_destacada' && (
+                                    <>Tu reseña de <span className="text-[#FFFD02]">{n.review_title}</span> fue elegida como reseña destacada de Glynbox</>
                                   )}
                                   {n.type === 'level_up' && (
                                     <>🎉 ¡Subiste de nivel! Ahora sos <span className="text-[#FFFD02]">{n.review_title}</span></>

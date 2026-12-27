@@ -14,6 +14,7 @@ import { ResumenSemanal } from './ResumenSemanal'
 import { Dia1 } from './Dia1'
 import { AvisoWrapped } from './AvisoWrapped'
 import { EnviarResena } from './ResenaFerlage'
+import { ResenaDestacada } from './ResenaDestacada'
 
 /**
  * Carga de recomendaciones de creadores, de a una: el link del post de
@@ -245,6 +246,8 @@ export default function AdminRecomendacionesPage() {
         </form>
 
         <EnviarResena estado={notificar} onEnviado={() => void cargarNotificar()} />
+
+        <ResenaDestacada recargar={actualizadoEn?.getTime() ?? 0} />
 
         <HistorialEnvios estado={notificar} />
 

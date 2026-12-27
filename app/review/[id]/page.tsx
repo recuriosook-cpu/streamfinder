@@ -83,7 +83,7 @@ export default async function ReviewPage({ params }: Props) {
   if (!review) notFound()
 
   // Fetch author profile + like count in parallel
-  const [profileRes, likeRes] = await Promise.all([
+  const [profileRes, likeRes, lecturasRes, destacadaRes] = await Promise.all([
     supabase
       .from('profiles')
       .select('username, display_name, avatar_url')
@@ -93,6 +93,8 @@ export default async function ReviewPage({ params }: Props) {
       .from('review_likes')
       .select('*', { count: 'exact', head: true })
       .eq('review_id', id),
+    supabase.from('resena_lecturas_total').select('lecturas').eq('review_id', id).maybeSingle(),
+    supabase.from('resenas_destacadas').select('review_id').eq('review_id', id).maybeSingle(),
   ])
 
   // Fetch release year from TMDB (best-effort, cached 1h)
@@ -126,6 +128,8 @@ export default async function ReviewPage({ params }: Props) {
         updatedAt:         review.updated_at ?? null,
       }}
       initialLikeCount={likeRes.count ?? 0}
+      lecturas={lecturasRes.data?.lecturas ?? 0}
+      destacada={!!destacadaRes.data}
     />
   )
 }

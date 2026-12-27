@@ -20,6 +20,8 @@ import { toast } from 'sonner'
 import { avisoDeLinksEn, esRechazoPorLinks, mensajeSinLinks } from '@/lib/sin-links'
 import { useIdioma } from '@/components/useIdioma'
 import { rutaFicha } from '@/lib/idioma'
+import { EtiquetaDestacada, Lecturas } from '@/components/ExtrasResena'
+import { useLectura } from '@/lib/lecturas-cliente'
 
 // Render text with @mentions as yellow links
 function BodyWithMentions({ text }: { text: string }) {
@@ -77,6 +79,10 @@ export interface ReviewCardProps {
   // Interaction
   likeCount: number
   likedByCurrentUser: boolean
+  /** Personas que la vieron, una por día. Ver `lib/lecturas-cliente.ts`. */
+  lecturas?: number
+  /** La elegida en /admin/recomendaciones para este título. */
+  destacada?: boolean
   isOwn: boolean
   currentUserId: string | null
   onLike: () => void
@@ -88,7 +94,7 @@ function ReviewCard({
   id, authorId, authorUsername, authorDisplayName, authorAvatarUrl,
   mediaId, mediaType, mediaTitle, mediaPosterPath, showPoster = true,
   rating, hasSpoiler, body, date,
-  likeCount, likedByCurrentUser, isOwn, currentUserId,
+  likeCount, likedByCurrentUser, lecturas = 0, destacada = false, isOwn, currentUserId,
   onLike, onEdit, onDelete,
 }: ReviewCardProps) {
   const supabase      = useRef(createClient()).current
@@ -96,6 +102,7 @@ function ReviewCard({
   const en            = idioma === 'en'
   const inputRef      = useRef<HTMLTextAreaElement>(null)
   const menuRef       = useRef<HTMLDivElement>(null)
+  const refLectura    = useLectura(isOwn || !body?.trim() ? null : id)
   const displayName   = authorDisplayName ?? authorUsername
   const initials      = displayName[0]?.toUpperCase() ?? '?'
   // Con zona horaria fija: las reseñas de la ficha vienen armadas del servidor
@@ -277,10 +284,11 @@ function ReviewCard({
   const meGusta = useMeGustaComentarios('review', comments.map(c => c.id), currentUserId)
 
   return (
-    <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl overflow-hidden">
+    <div ref={refLectura} className={`bg-[#13131A] border rounded-xl overflow-hidden ${destacada ? 'border-[#FFFD02]/60' : 'border-[#2A2A3A]'}`}>
 
       {/* ── Header ──────────────────────────────────────────────── */}
       <div className="p-4 pb-3">
+        {destacada && <EtiquetaDestacada idioma={idioma} className="mb-3" />}
         <div className="flex items-start gap-3">
 
           {/* Avatar */}
@@ -428,7 +436,7 @@ function ReviewCard({
 
       {/* ── Footer ──────────────────────────────────────────────── */}
       <div className="px-4 py-2.5 border-t border-[#2A2A3A]/80 flex items-center justify-between">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button
             onClick={onLike}
             className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${
@@ -438,6 +446,8 @@ function ReviewCard({
             <Heart size={13} fill={likedByCurrentUser ? 'currentColor' : 'none'} />
             <span>{en ? (likeCount > 0 ? `${likeCount} like${likeCount !== 1 ? 's' : ''}` : 'Like') : likeCount > 0 ? `${likeCount} me gusta` : 'Me gusta'}</span>
           </button>
+
+          <Lecturas cantidad={lecturas} idioma={idioma} />
 
           <button
             onClick={toggleComments}

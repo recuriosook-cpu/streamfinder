@@ -481,6 +481,15 @@ export const EVENT_NAMES = [
   'premium_notify_me',
   /** Se fue sin pedir el aviso. props: { desde, via: 'ahora_no' | 'atras' } */
   'premium_dismiss',
+
+  // ── Lecturas de reseñas (web y app, 2026-12) ─────────────────────────────
+
+  /**
+   * Una o más reseñas estuvieron en pantalla. props: { ids: 'uuid,uuid' }. No
+   * se guarda en `analytics_events`: `/api/track` se lo pasa a
+   * `registrar_lecturas`. Ver `lib/lecturas-cliente.ts`.
+   */
+  'resena_leida',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]

@@ -114,6 +114,8 @@ const PREF_KEY_BY_TYPE: Record<string, string> = {
   famoso_proyecto:      'famosos_proyectos',
   famoso_disponible:    'disponibilidad',
   watchlist_disponible: 'disponibilidad',
+  resena_leida:         'lecturas',
+  resena_destacada:     'lecturas',
 }
 
 /**

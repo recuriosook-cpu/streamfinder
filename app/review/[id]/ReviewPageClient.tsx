@@ -13,6 +13,7 @@ import ShareDropdown from '@/components/ShareDropdown'
 import { reviewImagePath } from '@/lib/share-urls'
 import { sendNotification } from '@/lib/notify'
 import VerifiedBadge from '@/components/VerifiedBadge'
+import { EtiquetaDestacada, Lecturas } from '@/components/ExtrasResena'
 import ReportModal from '@/components/ReportModal'
 import MeGustaComentario from '@/components/comentarios/MeGustaComentario'
 import { useMeGustaComentarios } from '@/lib/comentarios'
@@ -70,11 +71,13 @@ interface CommentData {
 interface Props {
   review: ReviewData
   initialLikeCount: number
+  lecturas: number
+  destacada: boolean
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
 
-export default function ReviewPageClient({ review, initialLikeCount }: Props) {
+export default function ReviewPageClient({ review, initialLikeCount, lecturas, destacada }: Props) {
   const supabase    = useRef(createClient()).current
   const inputRef    = useRef<HTMLTextAreaElement>(null)
   const router      = useRouter()
@@ -294,6 +297,7 @@ export default function ReviewPageClient({ review, initialLikeCount }: Props) {
 
           {/* Header */}
           <div className="p-6">
+            {destacada && <EtiquetaDestacada className="mb-4" />}
             <div className="flex items-start justify-between gap-4">
 
               {/* Author info */}
@@ -374,7 +378,7 @@ export default function ReviewPageClient({ review, initialLikeCount }: Props) {
           <div className="border-t border-[#2A2A3A]" />
 
           {/* Footer: likes + comments */}
-          <div className="px-6 py-4 flex items-center gap-6">
+          <div className="px-6 py-4 flex flex-wrap items-center gap-x-6 gap-y-3">
             <button
               onClick={toggleLike}
               disabled={!currentUserId || likeBusy}
@@ -385,6 +389,8 @@ export default function ReviewPageClient({ review, initialLikeCount }: Props) {
               <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
               <span>{likeCount > 0 ? `${likeCount} me gusta` : 'Me gusta'}</span>
             </button>
+
+            <Lecturas cantidad={lecturas} size={16} className="text-sm" />
 
             <button
               onClick={toggleComments}

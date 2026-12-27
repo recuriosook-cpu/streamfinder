@@ -10,7 +10,7 @@
  */
 export const SHARE_ORIGIN = 'https://www.glynbox.com'
 
-export type ReviewFormato = 'historia' | 'publicacion' | 'link'
+export type ReviewFormato = 'historia' | 'publicacion' | 'destacada' | 'link'
 export type MediaFormato = 'historia' | 'link'
 
 /**

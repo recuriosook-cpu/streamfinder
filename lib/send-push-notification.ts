@@ -48,6 +48,8 @@ const PREF_KEY: Partial<Record<NotifType, string>> = {
   famoso_proyecto:      'famosos_proyectos',
   famoso_disponible:    'disponibilidad',
   watchlist_disponible: 'disponibilidad',
+  resena_leida:         'lecturas',
+  resena_destacada:     'lecturas',
 }
 
 export interface PushPayload {

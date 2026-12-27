@@ -15,6 +15,7 @@ import { getLevelInfo } from '@/lib/points'
 import { sendNotification } from '@/lib/notify'
 import { usePushPrompt } from '@/lib/use-push-prompt'
 import ReviewCard from '@/components/ReviewCard'
+import { RESENA_COMPLETA, esDestacada, lecturasDe, type ExtrasResena } from '@/lib/lecturas'
 import StarDisplay from '@/components/StarDisplay'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { toast } from 'sonner'
@@ -73,7 +74,7 @@ interface PinnedSlot {
   title: string; poster_path: string | null
 }
 
-interface ReviewItem {
+interface ReviewItem extends ExtrasResena {
   id: string; user_id: string; media_id: number; media_type: 'movie' | 'tv'
   title: string; poster_path: string | null
   rating: number | null; body: string | null; recommended: boolean; has_spoiler: boolean
@@ -385,7 +386,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
         })
     }
     if (activeTab === 'resenas') {
-      supabase.from('reviews').select('*, review_likes(user_id)')
+      supabase.from('reviews').select(RESENA_COMPLETA)
         .eq('user_id', profile.id).order('created_at', { ascending: false })
         .range(0, 9999)
         .then(({ data }) => setAllReviews((data ?? []) as ReviewItem[]))
@@ -1511,6 +1512,8 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   body={r.body}
                   date={r.created_at}
                   likeCount={r.review_likes?.length ?? 0}
+                  lecturas={lecturasDe(r)}
+                  destacada={esDestacada(r)}
                   likedByCurrentUser={r.review_likes?.some(l => l.user_id === currentUserId) ?? false}
                   isOwn={isOwner}
                   currentUserId={currentUserId ?? null}

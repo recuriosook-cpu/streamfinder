@@ -3,6 +3,7 @@ import { createServerClient } from '@/lib/supabase-server'
 import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
 import type { NotaGlynbox, ResenaFicha, ResenasIniciales } from '@/components/ReviewsSection'
 import { FERLAGE_ID } from '@/lib/ferlage'
+import { RESENA_COMPLETA, RESENA_DESTACADA, ordenarResenas } from '@/lib/lecturas'
 import { esIndexable } from '@/lib/ficha-indexable'
 
 /**
@@ -81,34 +82,38 @@ export function notaDe(d: DatosGlynbox | null): NotaGlynbox | null {
 
 /**
  * Las más recientes, con el mismo pedido que hace `ReviewsSection`: al completar
- * la lista no cambia el orden. La de @Ferlageok va primero aunque sea más vieja.
+ * la lista no cambia el orden. Primero la destacada y la de @Ferlageok, aunque
+ * sean más viejas.
  */
 export const resenasIniciales = cache(async (tipo: Tipo, id: number): Promise<Omit<ResenasIniciales, 'stats'> | null> => {
   const supabase = createServerClient()
-  const [lista, suya] = await Promise.all([
+  const [lista, suya, destacada] = await Promise.all([
     supabase
       .from('reviews')
-      .select('*, review_likes(user_id)', { count: 'exact' })
+      .select(RESENA_COMPLETA, { count: 'exact' })
       .eq('media_id', id)
       .eq('media_type', tipo)
       .order('created_at', { ascending: false })
       .limit(RESENAS_EN_HTML),
     supabase
       .from('reviews')
-      .select('*, review_likes(user_id)')
+      .select(RESENA_COMPLETA)
       .eq('media_id', id)
       .eq('media_type', tipo)
       .eq('user_id', FERLAGE_ID)
+      .maybeSingle(),
+    supabase
+      .from('reviews')
+      .select(RESENA_DESTACADA)
+      .eq('media_id', id)
+      .eq('media_type', tipo)
       .maybeSingle(),
   ])
   const { data: raw, error, count } = lista
   if (error) throw error
   if (!raw) return null
   type Fila = Omit<ResenaFicha, 'profile'>
-  const deFerlage = suya.data as Fila | null
-  const filas: Fila[] = deFerlage
-    ? [deFerlage, ...(raw as Fila[]).filter(r => r.id !== deFerlage.id)]
-    : (raw as Fila[])
+  const filas = ordenarResenas(destacada.data as Fila | null, suya.data as Fila | null, raw as Fila[])
   const userIds = [...new Set(filas.map(r => r.user_id))]
   const perfiles = new Map<string, ResenaFicha['profile']>()
   if (userIds.length) {

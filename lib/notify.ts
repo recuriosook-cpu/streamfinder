@@ -26,6 +26,8 @@ export type NotifType =
   | 'famoso_proyecto'
   | 'famoso_disponible'
   | 'watchlist_disponible'
+  | 'resena_leida'
+  | 'resena_destacada'
 
 export interface NotifPayload {
   user_id:       string

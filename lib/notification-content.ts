@@ -48,6 +48,8 @@ export interface DatosAviso {
   titulo_en?: string | null
   /** El nombre de la plataforma, para la disponibilidad. */
   plataforma?: string
+  /** Cuántas personas leyeron la reseña en la semana (`resena_leida`). */
+  lecturas?: number
 }
 
 function datosDe(row: NotificationRow): DatosAviso {
@@ -59,6 +61,7 @@ export const KNOWN_TYPES = new Set([
   'follow', 'review_like', 'review_comment', 'comment_reply', 'mention',
   'level_up', 'list_like', 'list_comment', 'actor_birthday', 'new_release',
   'famoso_proyecto', 'famoso_disponible', 'watchlist_disponible',
+  'resena_leida', 'resena_destacada',
 ])
 
 export interface NotificationContent {
@@ -452,6 +455,29 @@ export async function buildNotificationContent(
         body:  type === 'watchlist_disponible'
           ? (en ? 'From your watchlist' : 'Lo tenías en "Ver después"')
           : conQuien(d, en),
+        url,
+      }
+    }
+
+    case 'resena_leida': {
+      const n = datosDe(row).lecturas ?? 0
+      const titulo = await resolveReviewTitle(admin, row)
+      return {
+        title: en
+          ? `${n} people read your review${titulo ? ` of ${titulo}` : ''} this week`
+          : `Tu reseña${titulo ? ` de ${titulo}` : ''} la leyeron ${n} personas esta semana`,
+        body: '',
+        url,
+      }
+    }
+
+    case 'resena_destacada': {
+      const titulo = await resolveReviewTitle(admin, row)
+      return {
+        title: en
+          ? `Your review${titulo ? ` of ${titulo}` : ''} was picked as a Glynbox featured review`
+          : `Tu reseña${titulo ? ` de ${titulo}` : ''} fue elegida como reseña destacada de Glynbox`,
+        body: '',
         url,
       }
     }

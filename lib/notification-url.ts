@@ -64,6 +64,8 @@ export function notificationUrl(
     case 'review_like':
     case 'review_comment':
     case 'mention':
+    case 'resena_leida':
+    case 'resena_destacada':
       return reviewUrl
     case 'level_up':
       return '/profile'

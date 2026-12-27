@@ -21,12 +21,13 @@ interface NotifPrefs {
   new_release:    boolean
   famosos_proyectos: boolean
   disponibilidad:    boolean
+  lecturas:          boolean
 }
 
 const DEFAULT_PREFS: NotifPrefs = {
   likes: true, follows: true, comments: true, replies: true,
   mentions: true, level_up: true, actor_birthday: true, new_release: true,
-  famosos_proyectos: true, disponibilidad: true,
+  famosos_proyectos: true, disponibilidad: true, lecturas: true,
 }
 
 const TOGGLES: { key: keyof NotifPrefs; label: string; description: string }[] = [
@@ -40,6 +41,7 @@ const TOGGLES: { key: keyof NotifPrefs; label: string; description: string }[] =
   { key: 'new_release',    label: 'Estrenos de famosos que sigo',    description: 'Cuando se estrena una película o serie de alguien que seguís' },
   { key: 'famosos_proyectos', label: 'Proyectos nuevos de famosos que sigo', description: 'Cuando se anuncia una película o serie de alguien que seguís' },
   { key: 'disponibilidad',    label: 'Llega a tus plataformas',          description: 'Cuando algo de tu "Ver después" o de alguien que seguís llega a una de tus plataformas' },
+  { key: 'lecturas',          label: 'Lecturas y reseña destacada',      description: 'Cuánta gente leyó tu reseña en la semana y cuando elegimos una tuya como destacada' },
 ]
 
 function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {

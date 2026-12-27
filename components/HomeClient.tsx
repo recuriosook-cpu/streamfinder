@@ -15,6 +15,8 @@ import { createClient } from '@/lib/supabase'
 import type { User } from '@supabase/supabase-js'
 import HeroCarousel, { type HeroSlide } from '@/components/HeroCarousel'
 import VerifiedBadge from '@/components/VerifiedBadge'
+import { EtiquetaDestacada, Lecturas } from '@/components/ExtrasResena'
+import { useLectura } from '@/lib/lecturas-cliente'
 import CartelWrapped from '@/components/CartelWrapped'
 
 const BirthdayCarousel = dynamic(() => import('@/components/BirthdayCarousel'), {
@@ -93,6 +95,7 @@ interface FeaturedReview {
   mediaTitle: string; mediaPosterPath: string | null
   authorId: string; authorUsername: string; authorDisplayName: string | null; authorAvatarUrl: string | null
   rating: number | null; body: string | null
+  lecturas: number; destacada: boolean
 }
 
 // ── Skeletons ─────────────────────────────────────────────────────────────────
@@ -429,6 +432,19 @@ function TrendingSection({ items }: { items: TrendingItem[] }) {
 
 // ── Featured Reviews Section ──────────────────────────────────────────────────
 
+/** La caja de cada reseña: aparte para que cada una mida su propia lectura. */
+function TarjetaResena({ id, destacada, children }: { id: string; destacada: boolean; children: React.ReactNode }) {
+  const ref = useLectura(id)
+  return (
+    <div
+      ref={ref}
+      className={`bg-[#13131A] border rounded-xl p-4 hover:border-[#FFFD02]/40 transition-colors flex flex-col ${destacada ? 'border-[#FFFD02]/60' : 'border-[#2A2A3A]'}`}
+    >
+      {children}
+    </div>
+  )
+}
+
 function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; user: User | null | undefined }) {
   if (!reviews.length) return null
 
@@ -439,9 +455,9 @@ function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; 
       <div className="mb-4">
         <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
           <Star size={17} style={{ color: '#F5A623' }} />
-          Reseñas destacadas
+          Últimas reseñas
         </h2>
-        <p className="text-xs text-[#A0A0B0] mt-0.5">Las más recientes de la comunidad</p>
+        <p className="text-xs text-[#A0A0B0] mt-0.5">Lo que opina la comunidad</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -449,10 +465,8 @@ function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; 
           const name = review.authorDisplayName ?? review.authorUsername
           const initials = name[0]?.toUpperCase() ?? '?'
           return (
-            <div
-              key={review.id}
-              className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 hover:border-[#FFFD02]/40 transition-colors flex flex-col"
-            >
+            <TarjetaResena key={review.id} id={review.id} destacada={review.destacada}>
+              {review.destacada && <EtiquetaDestacada className="mb-3 self-start" />}
               {/* Author row */}
               <div className="flex items-center gap-2.5 mb-3">
                 <div className="w-9 h-9 rounded-full overflow-hidden bg-[#1C1C27] shrink-0">
@@ -505,7 +519,7 @@ function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; 
               )}
 
               {/* Leer más */}
-              <div className="mt-3 pt-3 border-t border-[#2A2A3A]">
+              <div className="mt-3 pt-3 border-t border-[#2A2A3A] flex items-center justify-between gap-3">
                 <Link
                   href={`/review/${review.id}`}
                   className="text-xs font-medium transition-colors"
@@ -513,8 +527,9 @@ function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; 
                 >
                   Leer más →
                 </Link>
+                <Lecturas cantidad={review.lecturas} />
               </div>
-            </div>
+            </TarjetaResena>
           )
         })}
       </div>
@@ -1215,21 +1230,16 @@ export default function HomeClient() {
   useEffect(() => {
     if (!secondaryReady) return
     async function loadReviews() {
-      const { data: reviewsData } = await supabase
-        .from('reviews')
-        .select('id, user_id, media_id, media_type, title, poster_path, rating, body, created_at')
-        .not('body', 'is', null)
-        .order('created_at', { ascending: false })
-        .limit(3)
-
-      if (!reviewsData?.length) { setReviewsLoading(false); return }
-
-      const userIds = [...new Set(reviewsData.map(r => r.user_id))]
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, username, display_name, avatar_url')
-        .in('id', userIds)
-      const pMap = Object.fromEntries((profiles ?? []).map(p => [p.id, p]))
+      // La misma función que el carrusel de la app: la destacada primero, y sin
+      // spoilers, reportadas ni bloqueos.
+      const { data } = await supabase.rpc('ultimas_resenas', { p_limite: 3 })
+      const reviewsData = (data ?? []) as {
+        id: string; user_id: string; media_id: number; media_type: string; title: string
+        poster_path: string | null; rating: number | null; body: string | null
+        username: string | null; display_name: string | null; avatar_url: string | null
+        lecturas: number; destacada: boolean
+      }[]
+      if (!reviewsData.length) { setReviewsLoading(false); return }
 
       setFeaturedReviews(reviewsData.map(r => ({
         id: r.id,
@@ -1238,11 +1248,13 @@ export default function HomeClient() {
         mediaTitle: r.title,
         mediaPosterPath: r.poster_path,
         authorId: r.user_id,
-        authorUsername: pMap[r.user_id]?.username ?? 'Usuario',
-        authorDisplayName: pMap[r.user_id]?.display_name ?? null,
-        authorAvatarUrl: pMap[r.user_id]?.avatar_url ?? null,
+        authorUsername: r.username ?? 'Usuario',
+        authorDisplayName: r.display_name,
+        authorAvatarUrl: r.avatar_url,
         rating: r.rating,
         body: r.body,
+        lecturas: r.lecturas,
+        destacada: r.destacada,
       })))
       setReviewsLoading(false)
     }
@@ -1472,7 +1484,7 @@ export default function HomeClient() {
 
       <div className="max-w-7xl mx-auto px-4 py-10">
 
-        {/* SECCIÓN 6 — RESEÑAS DESTACADAS */}
+        {/* SECCIÓN 6 — ÚLTIMAS RESEÑAS (con la destacada primero) */}
         {reviewsLoading
           ? <ReviewsSkeleton />
           : <FeaturedReviewsSection reviews={featuredReviews} user={user} />

@@ -519,6 +519,71 @@ export function ReviewPost({ review, logo }: { review: ShareReview; logo: string
   )
 }
 
+/**
+ * Reseña destacada, 1080 × 1350: la que se sube al Instagram de Glynbox. El
+ * texto manda, así que el póster es más chico que en `ReviewPost` y la letra se
+ * achica según el largo para que entre casi entera.
+ */
+export function DestacadaPost({ review, logo }: { review: ShareReview; logo: string }) {
+  const { width, height } = SIZES.publicacion
+  const m = review.media
+  const largo = Math.min(review.body?.trim().length ?? 0, 420)
+  const letra = largo <= 120 ? 52 : largo <= 220 ? 44 : largo <= 320 ? 38 : 34
+  return (
+    <div style={{ display: 'flex', width, height, position: 'relative', background: C.bg }}>
+      <Backdrop url={backdropUrl(m)} width={width} height={height} />
+      <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: 76, position: 'relative' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div
+            style={{
+              display: 'flex', alignItems: 'center', gap: 14, padding: '14px 28px', borderRadius: 50,
+              background: C.yellow, color: C.bg, fontSize: 32, fontFamily: 'Inter Tight', fontWeight: 800,
+            }}
+          >
+            <svg width={32} height={32} viewBox="0 0 24 24">
+              <path d="M12 1.8l3.09 6.26 6.91 1-5 4.87 1.18 6.88L12 17.56l-6.18 3.25L7 13.93l-5-4.87 6.91-1z" fill={C.bg} />
+            </svg>
+            Reseña destacada
+          </div>
+          <Logo src={logo} height={50} />
+        </div>
+        <div style={{ display: 'flex', marginTop: 60, gap: 50 }}>
+          <Poster path={m.posterPath} width={330} />
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'center' }}>
+            <div
+              style={{
+                display: 'flex', fontSize: m.title.length > 40 ? 48 : m.title.length > 22 ? 58 : 72, lineHeight: 1.05,
+                color: C.white, fontFamily: 'Inter Tight', fontWeight: 800,
+              }}
+            >
+              {excerpt(m.title, 80)}
+            </div>
+            {m.year && (
+              <div style={{ display: 'flex', marginTop: 14, fontSize: 34, color: C.muted, fontFamily: 'Manrope', fontWeight: 600 }}>
+                {m.year}
+              </div>
+            )}
+            {review.rating !== null && (
+              <div style={{ display: 'flex', marginTop: 34 }}>
+                <Stars rating={review.rating} size={68} gap={10} />
+              </div>
+            )}
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexGrow: 1, alignItems: 'center' }}>
+          <Quote review={review} max={420} fontSize={letra} />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Author username={review.username} avatarUrl={review.avatarUrl} verified={review.verified} size={76} />
+          <div style={{ display: 'flex', fontSize: 30, color: C.muted, fontFamily: 'Manrope', fontWeight: 600 }}>
+            glynbox.com
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Score({ score, size }: { score: number; size: number }) {
   return (
     <div
