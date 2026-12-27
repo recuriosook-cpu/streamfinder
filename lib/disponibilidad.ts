@@ -2,33 +2,39 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Novedad } from './avisos-push'
-import { diaArgentina, enParalelo, tmdbJson } from './cron-tmdb'
+import { enParalelo, tmdbConEstado, tmdbJson } from './cron-tmdb'
 import { plataformasDe } from './resumen-semanal'
 
 /**
  * "Ya está en Netflix": cuando algo del "Ver después" de alguien, o de un
  * famoso que sigue, aparece en una de sus plataformas (`favorite_platforms`)
- * en su país (`country`, y Argentina si no tiene). Arma las novedades;
- * insertarlas y mandar la push con el tope es de `lib/avisos-push.ts`.
+ * en su país (`country`, y Argentina si no tiene).
  *
  * ── Cómo se sabe que "llegó" ───────────────────────────────────────────────
  *
  * TMDB sólo dice dónde está un título hoy, no desde cuándo. Así que se guarda
- * una foto por título y país (`disponibilidad`) y se compara con la de ayer:
- * una plataforma que hoy está y ayer no, llegó. La primera vez que se mira un
+ * una foto por título y país (`disponibilidad`) y se compara con la anterior:
+ * una plataforma que hoy está y antes no, llegó. La primera vez que se mira un
  * título en un país no hay con qué comparar: se guarda sin avisar.
  *
  * Cuenta suscripción, gratis y con anuncios; alquiler y compra no, igual que
  * el resumen semanal.
  *
- * ── Cuántos pedidos ────────────────────────────────────────────────────────
+ * ── En dos pasos ───────────────────────────────────────────────────────────
  *
- * Uno por título y por día (`/watch/providers` trae todos los países juntos).
- * Se miran los títulos de "Ver después" y los de los famosos estrenados en
- * los últimos 18 meses, salvo los que ya no le importan a nadie: ya se le
- * avisó, ya lo vio, o no eligió plataformas. En octubre de 2026 eran unos 400
- * pedidos por día. Si crece, `MAX_TITULOS` mira primero los que hace más que
- * no se revisan.
+ *   1. `revisarDisponibilidad`, una tanda por hora (`/api/cron/disponibilidad`):
+ *      mira `TITULOS_POR_TANDA`, los que hace más que no se miran, y deja lo
+ *      que llegó en `disponibilidad_pendientes`.
+ *   2. `novedadesPendientes`, a las 9 (`/api/cron/daily-notifications`): lo
+ *      junta con las novedades de famosos para mandar una sola push con el
+ *      tope de `lib/avisos-push.ts`.
+ *
+ * Hasta el 27/12/2026 era todo junto a las 9, con tope de 1.500 títulos: con
+ * 13.000 en la lista, cada uno se miraba cada 14 días. Qué títulos importan, a
+ * quién y en qué país lo resuelve la base (`disponibilidad_intereses`, en
+ * supabase-estrenos-2026-12.sql), sin bajar "Ver después" entero.
+ *
+ * Un pedido por título (`/watch/providers` trae todos los países juntos).
  *
  * ── Una vez por persona y título ───────────────────────────────────────────
  *
@@ -36,263 +42,199 @@ import { plataformasDe } from './resumen-semanal'
  * aparezca en otra plataforma. El resumen semanal tampoco repite esos títulos.
  */
 
-const MAX_TITULOS = 1500
-/** Los títulos de famosos estrenados hace más que esto ya no se miran. */
-const FAMOSOS_DIAS = 540
+/** 24 tandas por día: alcanza para 16.800 títulos diarios. */
+const TITULOS_POR_TANDA = 700
 
 type MediaType = 'movie' | 'tv'
 
-interface Interesado {
-  userId: string
-  motivo: 'watchlist' | 'famoso'
-  persona?: string
-  rol?: 'cast' | 'crew'
-}
-
-interface Titulo {
-  mediaType: MediaType
-  id: number
-  tituloEs: string | null
-  tituloEn: string | null
-  interesados: Interesado[]
-}
-
-interface Perfil {
-  id: string
-  country: string | null
-  favorite_platforms: string[] | null
-  notification_preferences: unknown
-}
-
 export interface ResumenDisponibilidad {
   titulos: number
-  pedidos: number
   sinRespuesta: number
   sembrados: number
   llegadas: number
 }
 
-const clave = (t: string, id: number) => `${t}:${id}`
-
-async function todos<T>(consulta: (desde: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
-  const filas: T[] = []
-  for (let desde = 0; ; desde += 1000) {
-    const { data, error } = await consulta(desde)
-    if (error) throw new Error(error.message)
-    const tanda = (data ?? []) as T[]
-    filas.push(...tanda)
-    if (tanda.length < 1000) break
-  }
-  return filas
-}
-
-/** De a tandas de `n` ids, para no pasarse con un `.in()` enorme. */
-async function porTandas<T>(ids: (string | number)[], n: number, fn: (tanda: (string | number)[]) => Promise<T[]>): Promise<T[]> {
-  const salida: T[] = []
-  for (let i = 0; i < ids.length; i += n) salida.push(...(await fn(ids.slice(i, i + n))))
-  return salida
-}
-
 type Proveedor = { provider_id: number; provider_name?: string }
 type PorPais = Record<string, { flatrate?: Proveedor[]; free?: Proveedor[]; ads?: Proveedor[] }>
 
-function proveedoresDe(pais: PorPais[string] | undefined): number[] {
-  const ids = new Set<number>()
-  for (const p of [...(pais?.flatrate ?? []), ...(pais?.free ?? []), ...(pais?.ads ?? [])]) ids.add(p.provider_id)
-  return [...ids].sort((a, b) => a - b)
+/** id → nombre, de lo que está incluido en ese país. */
+function proveedoresDe(pais: PorPais[string] | undefined): Map<number, string> {
+  const mapa = new Map<number, string>()
+  for (const p of [...(pais?.flatrate ?? []), ...(pais?.free ?? []), ...(pais?.ads ?? [])]) {
+    if (!mapa.has(p.provider_id)) mapa.set(p.provider_id, p.provider_name ?? '')
+  }
+  return mapa
 }
 
-export async function novedadesDeDisponibilidad(
-  admin: SupabaseClient,
-  resumen: ResumenDisponibilidad
-): Promise<Novedad[]> {
-  // ── Qué títulos le importan a quién.
-  const [watchlist, seguimientos] = await Promise.all([
-    todos<{ user_id: string; media_type: string; media_id: number; title: string | null }>(desde =>
-      admin.from('watchlist').select('user_id, media_type, media_id, title').range(desde, desde + 999)
-    ),
-    todos<{ user_id: string; actor_id: number }>(desde =>
-      admin.from('followed_actors').select('user_id, actor_id').range(desde, desde + 999)
-    ),
-  ])
+interface PorMirar { tipo: MediaType; id: number; fotos: Record<string, number[] | null> }
 
-  const titulos = new Map<string, Titulo>()
-  const titulo = (t: MediaType, id: number) => {
-    const k = clave(t, id)
-    let x = titulos.get(k)
-    if (!x) { x = { mediaType: t, id, tituloEs: null, tituloEn: null, interesados: [] }; titulos.set(k, x) }
-    return x
-  }
+interface Interesado {
+  media_type: MediaType; media_id: number; user_id: string; pais: string
+  favorite_platforms: string[] | null; motivo: 'watchlist' | 'famoso'
+  persona: string | null; rol: 'cast' | 'crew' | null
+  titulo_es: string | null; titulo_en: string | null
+}
 
-  for (const w of watchlist) {
-    if (w.media_type !== 'movie' && w.media_type !== 'tv') continue
-    const x = titulo(w.media_type, w.media_id)
-    x.tituloEs ??= w.title?.trim() || null
-    x.interesados.push({ userId: w.user_id, motivo: 'watchlist' })
-  }
+const clave = (t: string, id: number) => `${t}:${id}`
 
-  const seguidores = new Map<number, string[]>()
-  for (const s of seguimientos) seguidores.set(s.actor_id, [...(seguidores.get(s.actor_id) ?? []), s.user_id])
-  if (seguidores.size > 0) {
-    const [creditos, famosos] = await Promise.all([
-      porTandas([...seguidores.keys()], 200, tanda => todos<{
-        person_id: number; media_type: MediaType; media_id: number; rol: 'cast' | 'crew'
-        titulo_es: string; titulo_en: string | null; fecha: string | null
-      }>(desde => admin.from('famosos_creditos')
-        .select('person_id, media_type, media_id, rol, titulo_es, titulo_en, fecha')
-        .in('person_id', tanda)
-        .gte('fecha', diaArgentina(FAMOSOS_DIAS))
-        .lte('fecha', diaArgentina())
-        .range(desde, desde + 999))),
-      porTandas([...seguidores.keys()], 200, async tanda => {
-        const { data, error } = await admin.from('famosos').select('person_id, nombre').in('person_id', tanda)
-        if (error) throw new Error(`famosos: ${error.message}`)
-        return (data ?? []) as { person_id: number; nombre: string }[]
-      }),
-    ])
-    const nombre = new Map(famosos.map(f => [f.person_id, f.nombre]))
-    for (const c of creditos) {
-      const x = titulo(c.media_type, c.media_id)
-      x.tituloEs = c.titulo_es
-      x.tituloEn ??= c.titulo_en
-      for (const userId of seguidores.get(c.person_id) ?? []) {
-        x.interesados.push({ userId, motivo: 'famoso', persona: nombre.get(c.person_id), rol: c.rol })
-      }
-    }
-  }
+export async function revisarDisponibilidad(admin: SupabaseClient, limite = TITULOS_POR_TANDA): Promise<ResumenDisponibilidad> {
+  const resumen: ResumenDisponibilidad = { titulos: 0, sinRespuesta: 0, sembrados: 0, llegadas: 0 }
 
-  // ── Quiénes pueden recibir: con plataformas y sin el aviso apagado.
-  const usuarios = [...new Set([...titulos.values()].flatMap(t => t.interesados.map(i => i.userId)))]
-  const perfiles = await porTandas(usuarios, 200, async tanda => {
-    const { data, error } = await admin.from('profiles')
-      .select('id, country, favorite_platforms, notification_preferences')
-      .in('id', tanda as string[])
-    if (error) throw new Error(`profiles: ${error.message}`)
-    return (data ?? []) as Perfil[]
-  })
-  const plataformas = new Map<string, Map<number, string>>()
-  const pais = new Map<string, string>()
-  for (const p of perfiles) {
-    const prefs = (p.notification_preferences ?? {}) as Record<string, unknown>
-    if (prefs.disponibilidad === false) continue
-    const mapa = plataformasDe(p.favorite_platforms)
-    if (mapa.size === 0) continue
-    plataformas.set(p.id, mapa)
-    pais.set(p.id, /^[A-Z]{2}$/.test(p.country ?? '') ? p.country! : 'AR')
-  }
-  const conPlataformas = [...plataformas.keys()]
-
-  // Lo que ya vio y lo que ya se le avisó no se vuelve a avisar.
-  const [vistos, avisados] = await Promise.all([
-    porTandas(conPlataformas, 100, tanda => todos<{ user_id: string; media_type: string; media_id: number }>(desde =>
-      admin.from('watched').select('user_id, media_type, media_id').in('user_id', tanda as string[]).range(desde, desde + 999))),
-    porTandas(conPlataformas, 100, tanda => todos<{ user_id: string; media_type: string; media_id: number }>(desde =>
-      admin.from('avisos_disponibilidad').select('user_id, media_type, media_id').in('user_id', tanda as string[]).range(desde, desde + 999))),
-  ])
-  const descartado = new Set([...vistos, ...avisados].map(r => `${r.user_id}|${clave(r.media_type, r.media_id)}`))
-
-  for (const t of titulos.values()) {
-    // Una persona por título: si lo tiene guardado y además es de un famoso
-    // que sigue, cuenta como "Ver después", que es más suyo.
-    const porUsuario = new Map<string, Interesado>()
-    for (const i of t.interesados) {
-      if (!plataformas.has(i.userId) || descartado.has(`${i.userId}|${clave(t.mediaType, t.id)}`)) continue
-      const previo = porUsuario.get(i.userId)
-      if (!previo || (previo.motivo === 'famoso' && i.motivo === 'watchlist')) porUsuario.set(i.userId, i)
-    }
-    t.interesados = [...porUsuario.values()]
-  }
-  let aMirar = [...titulos.values()].filter(t => t.interesados.length > 0)
-
-  // ── La foto anterior.
-  const anteriores = await porTandas([...new Set(aMirar.map(t => t.id))], 200, tanda =>
-    todos<{ media_type: string; media_id: number; pais: string; proveedores: number[]; revisado_en: string }>(desde =>
-      admin.from('disponibilidad').select('media_type, media_id, pais, proveedores, revisado_en')
-        .in('media_id', tanda as number[]).range(desde, desde + 999)))
-  const foto = new Map<string, { proveedores: number[]; revisado_en: string }>()
-  for (const a of anteriores) foto.set(`${clave(a.media_type, a.media_id)}|${a.pais}`, a)
-
-  if (aMirar.length > MAX_TITULOS) {
-    // Primero los que hace más que no se miran (los nunca mirados, antes que nadie).
-    const ultima = (t: Titulo) => {
-      let min = ''
-      for (const [k, v] of foto) if (k.startsWith(`${clave(t.mediaType, t.id)}|`) && (!min || v.revisado_en < min)) min = v.revisado_en
-      return min
-    }
-    aMirar = aMirar.map(t => ({ t, u: ultima(t) })).sort((a, b) => a.u.localeCompare(b.u)).slice(0, MAX_TITULOS).map(x => x.t)
-  }
+  const { data, error } = await admin.rpc('disponibilidad_por_mirar', { p_limite: limite })
+  if (error) throw new Error(`disponibilidad_por_mirar: ${error.message}`)
+  const aMirar = (data ?? []) as PorMirar[]
   resumen.titulos = aMirar.length
+  if (aMirar.length === 0) return resumen
 
-  // ── Hoy.
-  const novedades: Novedad[] = []
-  const nuevasFotos: { media_type: MediaType; media_id: number; pais: string; proveedores: number[]; revisado_en: string }[] = []
   const ahora = new Date().toISOString()
-  const llegadas: { t: Titulo; i: Interesado; proveedor: number; nombre: string }[] = []
+  const fotos: { media_type: MediaType; media_id: number; pais: string; proveedores: number[]; revisado_en: string }[] = []
+  /** Por título y país, lo que llegó: id de proveedor → nombre de TMDB. */
+  const llegaron = new Map<string, { tipo: MediaType; id: number; porPais: Map<string, Map<number, string>> }>()
 
-  await enParalelo(aMirar, 8, async t => {
-    resumen.pedidos++
-    const json = await tmdbJson<{ results?: PorPais }>(`/${t.mediaType}/${t.id}/watch/providers`)
-    if (!json) { resumen.sinRespuesta++; return }
-    const paises = new Set(t.interesados.map(i => pais.get(i.userId)!))
-    for (const p of paises) {
-      const hoy = proveedoresDe(json.results?.[p])
-      const antes = foto.get(`${clave(t.mediaType, t.id)}|${p}`)
-      nuevasFotos.push({ media_type: t.mediaType, media_id: t.id, pais: p, proveedores: hoy, revisado_en: ahora })
+  await enParalelo(aMirar, 6, async t => {
+    const { json, estado } = await tmdbConEstado<{ results?: PorPais }>(`/${t.tipo}/${t.id}/watch/providers`)
+    // Un título que TMDB borró (404) se anota sin plataformas: si no, quedaría
+    // siempre primero en la cola, ocupando lugar en todas las tandas.
+    if (!json && estado !== 404) { resumen.sinRespuesta++; return }
+    for (const [pais, antes] of Object.entries(t.fotos)) {
+      const hoy = proveedoresDe(json?.results?.[pais])
+      fotos.push({ media_type: t.tipo, media_id: t.id, pais, proveedores: [...hoy.keys()].sort((a, b) => a - b), revisado_en: ahora })
       if (!antes) { resumen.sembrados++; continue }
-      const llegaron = hoy.filter(id => !antes.proveedores.includes(id))
-      if (llegaron.length === 0) continue
-      for (const i of t.interesados) {
-        if (pais.get(i.userId) !== p) continue
-        const suyas = plataformas.get(i.userId)!
-        const proveedor = llegaron.find(id => suyas.has(id))
-        if (proveedor === undefined) continue
-        // Una plataforma de fuera de la lista conocida: el nombre lo da TMDB.
-        const r = json.results?.[p]
-        const nombre = suyas.get(proveedor)
-          || [...(r?.flatrate ?? []), ...(r?.free ?? []), ...(r?.ads ?? [])].find(x => x.provider_id === proveedor)?.provider_name
-          || 'tu plataforma'
-        llegadas.push({ t, i, proveedor, nombre })
-      }
+      const nuevos = new Map([...hoy].filter(([id]) => !antes.includes(id)))
+      if (nuevos.size === 0) continue
+      const k = clave(t.tipo, t.id)
+      const x = llegaron.get(k) ?? { tipo: t.tipo, id: t.id, porPais: new Map() }
+      x.porPais.set(pais, nuevos)
+      llegaron.set(k, x)
     }
   })
 
-  // La foto se guarda aunque no haya llegadas: es la de comparación de mañana.
-  for (let i = 0; i < nuevasFotos.length; i += 500) {
-    const { error } = await admin.from('disponibilidad').upsert(nuevasFotos.slice(i, i + 500), { onConflict: 'media_type,media_id,pais' })
-    if (error) throw new Error(`disponibilidad: ${error.message}`)
-  }
-  if (llegadas.length === 0) return novedades
+  if (llegaron.size > 0) resumen.llegadas = await dejarPendientes(admin, llegaron)
 
-  // Los nombres que faltan: el de castellano si el título vino de "Ver
-  // después" sin nombre, y el de inglés. Pocos: sólo los que llegaron.
-  const sinNombre = [...new Set(llegadas.map(l => l.t))].filter(t => !t.tituloEs || !t.tituloEn)
-  await enParalelo(sinNombre, 8, async t => {
+  // La foto, al final: si algo de arriba falla, la próxima tanda vuelve a
+  // encontrar las mismas llegadas.
+  for (let i = 0; i < fotos.length; i += 500) {
+    const { error: e } = await admin.from('disponibilidad').upsert(fotos.slice(i, i + 500), { onConflict: 'media_type,media_id,pais' })
+    if (e) throw new Error(`disponibilidad: ${e.message}`)
+  }
+  return resumen
+}
+
+async function dejarPendientes(
+  admin: SupabaseClient,
+  llegaron: Map<string, { tipo: MediaType; id: number; porPais: Map<string, Map<number, string>> }>,
+): Promise<number> {
+  const { data, error } = await admin.rpc('disponibilidad_interesados', {
+    p_titulos: [...llegaron.values()].map(l => ({ tipo: l.tipo, id: l.id })),
+  })
+  if (error) throw new Error(`disponibilidad_interesados: ${error.message}`)
+  const filas = (data ?? []) as Interesado[]
+
+  const nombres = new Map<string, { es: string | null; en: string | null }>()
+  const elegidos = new Map<string, { i: Interesado; proveedor: number; plataforma: string }>()
+  for (const i of filas) {
+    const k = clave(i.media_type, i.media_id)
+    const n = nombres.get(k) ?? { es: null, en: null }
+    // El nombre de los créditos del famoso gana: viene en los dos idiomas.
+    n.es = i.motivo === 'famoso' ? i.titulo_es ?? n.es : n.es ?? i.titulo_es
+    n.en ??= i.titulo_en
+    nombres.set(k, n)
+
+    // Una vez por persona y título: si lo tiene guardado y además es de un
+    // famoso que sigue, cuenta como "Ver después", que es más suyo.
+    const previo = elegidos.get(`${i.user_id}|${k}`)
+    if (previo && !(previo.i.motivo === 'famoso' && i.motivo === 'watchlist')) continue
+    const nuevos = llegaron.get(k)?.porPais.get(i.pais)
+    if (!nuevos) continue
+    const suyas = plataformasDe(i.favorite_platforms)
+    const proveedor = [...nuevos.keys()].find(id => suyas.has(id))
+    if (proveedor === undefined) continue
+    // Una plataforma de fuera de la lista conocida: el nombre lo da TMDB.
+    const plataforma = suyas.get(proveedor) || nuevos.get(proveedor) || 'tu plataforma'
+    elegidos.set(`${i.user_id}|${k}`, { i, proveedor, plataforma })
+  }
+  if (elegidos.size === 0) return 0
+
+  // Los nombres que faltan. Pocos: sólo los de lo que se va a avisar.
+  const titulos = [...new Map([...elegidos.values()].map(e => [clave(e.i.media_type, e.i.media_id), e.i])).entries()]
+  await enParalelo(titulos, 6, async ([k, i]) => {
+    const n = nombres.get(k)!
+    const ruta = `/${i.media_type}/${i.media_id}`
     const [es, en] = await Promise.all([
-      t.tituloEs ? null : tmdbJson<{ title?: string; name?: string }>(`/${t.mediaType}/${t.id}`, { language: 'es-AR' }),
-      tmdbJson<{ title?: string; name?: string }>(`/${t.mediaType}/${t.id}`, { language: 'en-US' }),
+      n.es ? null : tmdbJson<{ title?: string; name?: string }>(ruta, { language: 'es-AR' }),
+      n.en ? null : tmdbJson<{ title?: string; name?: string }>(ruta, { language: 'en-US' }),
     ])
-    t.tituloEs ??= (es?.title ?? es?.name)?.trim() || null
-    t.tituloEn ??= (en?.title ?? en?.name)?.trim() || null
+    n.es ??= (es?.title ?? es?.name)?.trim() || null
+    n.en ??= (en?.title ?? en?.name)?.trim() || null
   })
 
-  for (const { t, i, proveedor, nombre } of llegadas) {
-    const tituloEs = t.tituloEs ?? t.tituloEn ?? ''
+  const pendientes = []
+  const avisos = []
+  for (const { i, proveedor, plataforma } of elegidos.values()) {
+    const n = nombres.get(clave(i.media_type, i.media_id))!
+    const tituloEs = n.es ?? n.en
     if (!tituloEs) continue
-    novedades.push({
-      userId: i.userId,
+    const novedad: Novedad = {
+      userId: i.user_id,
       type: i.motivo === 'watchlist' ? 'watchlist_disponible' : 'famoso_disponible',
-      entityId: String(t.id),
-      entityType: t.mediaType,
-      entityTitle: `Ya está en ${nombre}: ${tituloEs}`,
-      datos: { persona: i.persona, rol: i.rol, titulo_es: tituloEs, titulo_en: t.tituloEn, plataforma: nombre },
-    })
-    // Se anota acá y no después de la push: aunque el tope la deje sin push,
-    // la novedad ya está en la bandeja y no se repite.
-    const { error } = await admin.from('avisos_disponibilidad').upsert({
-      user_id: i.userId, media_type: t.mediaType, media_id: t.id, proveedor, motivo: i.motivo,
-    }, { onConflict: 'user_id,media_type,media_id', ignoreDuplicates: true })
-    if (error) throw new Error(`avisos_disponibilidad: ${error.message}`)
+      entityId: String(i.media_id),
+      entityType: i.media_type,
+      entityTitle: `Ya está en ${plataforma}: ${tituloEs}`,
+      datos: { persona: i.persona ?? undefined, rol: i.rol ?? undefined, titulo_es: tituloEs, titulo_en: n.en, plataforma },
+    }
+    pendientes.push({ user_id: i.user_id, media_type: i.media_type, media_id: i.media_id, novedad })
+    avisos.push({ user_id: i.user_id, media_type: i.media_type, media_id: i.media_id, proveedor, motivo: i.motivo })
   }
-  resumen.llegadas = novedades.length
-  return novedades
+
+  // Primero el pendiente y después la marca de avisado, que lo saca de la cola:
+  // al revés, un corte en el medio perdería el aviso.
+  for (const [tabla, filasTabla] of [['disponibilidad_pendientes', pendientes], ['avisos_disponibilidad', avisos]] as const) {
+    for (let i = 0; i < filasTabla.length; i += 500) {
+      const { error: e } = await admin.from(tabla).upsert(filasTabla.slice(i, i + 500), {
+        onConflict: 'user_id,media_type,media_id', ignoreDuplicates: true,
+      })
+      if (e) throw new Error(`${tabla}: ${e.message}`)
+    }
+  }
+  return pendientes.length
+}
+
+/**
+ * Lo que llegó desde el último aviso. `listo()` lo borra: se llama recién
+ * cuando las novedades ya están en la bandeja. Si no se llega a borrar, al día
+ * siguiente `insertarYAvisar` las descarta por repetidas.
+ */
+export async function novedadesPendientes(admin: SupabaseClient): Promise<{ novedades: Novedad[]; listo: () => Promise<void> }> {
+  type Fila = { user_id: string; media_type: MediaType; media_id: number; novedad: Novedad; creada_en: string }
+  const filas: Fila[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await admin.from('disponibilidad_pendientes')
+      .select('user_id, media_type, media_id, novedad, creada_en')
+      .order('user_id').order('media_type').order('media_id')
+      .range(desde, desde + 999)
+    if (error) throw new Error(`disponibilidad_pendientes: ${error.message}`)
+    filas.push(...((data ?? []) as Fila[]))
+    if (!data || data.length < 1000) break
+  }
+  if (filas.length === 0) return { novedades: [], listo: async () => {} }
+
+  // Lo que marcó como visto mientras esperaba no se avisa.
+  const vistos = new Set<string>()
+  for (let i = 0; i < filas.length; i += 100) {
+    const tanda = filas.slice(i, i + 100)
+    const { data, error } = await admin.from('watched').select('user_id, media_type, media_id')
+      .in('user_id', [...new Set(tanda.map(f => f.user_id))])
+      .in('media_id', [...new Set(tanda.map(f => f.media_id))])
+    if (error) throw new Error(`watched: ${error.message}`)
+    for (const v of data ?? []) vistos.add(`${v.user_id}|${clave(v.media_type, v.media_id)}`)
+  }
+
+  const hasta = filas.reduce((max, f) => (f.creada_en > max ? f.creada_en : max), '')
+  return {
+    novedades: filas.filter(f => !vistos.has(`${f.user_id}|${clave(f.media_type, f.media_id)}`)).map(f => f.novedad),
+    listo: async () => {
+      const { error } = await admin.from('disponibilidad_pendientes').delete().lte('creada_en', hasta)
+      if (error) console.error('[disponibilidad] no se borraron los pendientes:', error.message)
+    },
+  }
 }

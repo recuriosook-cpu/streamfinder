@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import withPWA from "@ducanh2912/next-pwa";
 import createMDX from "@next/mdx";
+import { PAGINAS_ESTRENOS } from "./lib/estrenos-paginas";
 
 const nextConfig: NextConfig = {
   pageExtensions: ['ts', 'tsx', 'js', 'jsx', 'md', 'mdx'],
@@ -61,6 +62,8 @@ const nextConfig: NextConfig = {
       // public/ no sirve index.html al pedir la carpeta: la página de soporte de
       // Potion Bottle (la que figura en las tiendas) se pide sin el archivo.
       { source: '/potion-bottle', destination: '/potion-bottle/index.html' },
+      // Estrenos: sólo las combinaciones de plataforma y país que existen.
+      { source: `/estrenos/:pagina((?!(?:${PAGINAS_ESTRENOS.map(p => `${p.plataforma.slug}/${p.pais.slug}`).join('|')})$).+)`, destination: '/_ficha-inexistente' },
       // Fichas con un id que no es un número (`/movie/abc`, `/movie/27205-origen`):
       // a una ruta que no existe, para que salgan con 404 de verdad. Desde la
       // página no se puede, por lo mismo que las redirecciones de arriba.

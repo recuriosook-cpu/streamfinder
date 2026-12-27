@@ -1333,6 +1333,11 @@ export default function HomeClient() {
         ? <PlatformLogoStrip platforms={platformData.platformsWithLogos} />
         : <div className="h-[88px] bg-[#13131A] border-y border-[#2A2A3A]" />
       }
+      <div className="max-w-7xl mx-auto px-4 pt-4">
+        <Link href="/estrenos" prefetch={false} className="text-sm font-semibold text-[#FFFD02] hover:underline">
+          Estrenos de la semana en cada plataforma →
+        </Link>
+      </div>
 
       {/* "Empezá tu Glynbox" — solo para usuarios logueados sin actividad */}
       {user !== null && userActivity === 'new' && (

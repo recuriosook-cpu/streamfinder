@@ -222,6 +222,15 @@ export const EVENT_NAMES = [
    */
   'descargar_potion_clicked',
 
+  // ── Estrenos de la semana (/estrenos, sólo la web, 2026-12) ──────────
+
+  /**
+   * Tocó "Bajar la app" en una página de `/estrenos`. props: { lugar: 'arriba' |
+   * 'abajo' }. Qué página fue está en `path`. Va a /descargar?src=estrenos, donde
+   * sigue el embudo de siempre (`descargar_viewed`, `descargar_clicked`).
+   */
+  'estrenos_app_click',
+
   // ── Acciones dentro de la app de Android ────────────────────────────
   //
   // Los cuatro que manda la app nativa. No son exclusivos de ella por

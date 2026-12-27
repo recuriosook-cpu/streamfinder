@@ -98,6 +98,7 @@ export default function Footer() {
                 { label: 'Listas',          href: '/listas'      },
                 { label: 'Comunidad',       href: '/comunidad'   },
                 { label: 'Qué ver',         href: '/que-ver'     },
+                { label: 'Estrenos de la semana', href: '/estrenos' },
                 { label: 'Sobre Glynbox',   href: '/sobre'       },
                 { label: 'Anunciantes',     href: '/anunciantes' },
               ].map(l => (

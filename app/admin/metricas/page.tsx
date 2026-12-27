@@ -19,6 +19,7 @@ import { RetencionPanel } from '@/app/admin/_components/RetencionPanel'
 import { MailPruebaPanel } from '@/app/admin/_components/MailPruebaPanel'
 import { AppMedicionPanel } from '@/app/admin/_components/AppMedicionPanel'
 import { IdiomaAppPanel } from '@/app/admin/_components/IdiomaAppPanel'
+import { EstrenosPanel } from '@/app/admin/_components/EstrenosPanel'
 import { PremiumPanel } from '@/app/admin/_components/PremiumPanel'
 import { RefrescoControl, useRefrescoAlVolver } from '@/app/admin/_components/Refresco'
 
@@ -156,6 +157,9 @@ export default function MetricasPage() {
 
         {/* De dónde llegan las visitas web, y cuántas de cada origen van a la tienda. */}
         <OrigenVisitasPanel recarga={recarga} />
+
+        {/* Las páginas para Google: cuántos entran y cuántos van a bajar la app. */}
+        <EstrenosPanel recarga={recarga} />
 
         {/* El aviso de pantalla completa del celular: también es captación. */}
         <AvisoAppPanel recarga={recarga} />

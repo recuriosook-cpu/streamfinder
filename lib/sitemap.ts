@@ -2,11 +2,13 @@ import { getAllGuides } from '@/lib/guides'
 import { ALL_PLATFORMS } from '@/lib/providers'
 import { GENRE_NAMES } from '@/app/generos/[id]/genre-constants'
 import { filtroIndexable, MIN_ITEMS_LISTA } from '@/lib/ficha-indexable'
+import { indiceEstrenos } from '@/lib/estrenos'
 
 /**
  * Los sitemaps de glynbox.com. `/sitemap.xml` es un índice con tres:
  *
- *   · páginas    — las fijas, guías, géneros, plataformas, listas públicas,
+ *   · páginas    — las fijas, guías, géneros, plataformas, los estrenos de la
+ *                  semana (sólo las páginas indexables), listas públicas,
  *                  reseñas con texto y perfiles con reseñas.
  *   · actividad  — las fichas en castellano con algo propio de Glynbox
  *                  (`fichasIndexables`): reseñas, recomendaciones de
@@ -114,6 +116,17 @@ export async function paginas(): Promise<Entrada[]> {
 
   for (const id of Object.keys(GENRE_NAMES)) entradas.push({ url: `${BASE}/generos/${id}` })
   for (const p of ALL_PLATFORMS) entradas.push({ url: `${BASE}/platform/${p.slug}` })
+
+  // Estrenos de la semana: las que esta semana tienen 5 títulos o más. Las
+  // demás salen `noindex` y entran solas cuando los tienen.
+  try {
+    const estrenos = (await indiceEstrenos()).filter(e => e.indexable)
+    const ultima = estrenos.reduce((max, e) => (e.hasta! > max ? e.hasta! : max), '')
+    if (ultima) entradas.push({ url: `${BASE}/estrenos`, lastmod: ultima })
+    for (const e of estrenos) entradas.push({ url: `${BASE}${e.pagina.ruta}`, lastmod: e.hasta! })
+  } catch (e) {
+    console.error('[sitemap] estrenos:', e)
+  }
 
   const [listas, resenas] = await Promise.all([
     supabaseTodo<{ id: string; updated_at: string | null; list_items: { count: number }[] }>(

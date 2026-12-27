@@ -27,8 +27,17 @@ export async function tmdbJson<T>(
   params: Record<string, string> = {},
   opciones: { revalidate?: number } = {},
 ): Promise<T | null> {
+  return (await tmdbConEstado<T>(ruta, params, opciones)).json
+}
+
+/** Lo mismo, con el código de respuesta: `404` es "no existe más", `0` es "no contestó". */
+export async function tmdbConEstado<T>(
+  ruta: string,
+  params: Record<string, string> = {},
+  opciones: { revalidate?: number } = {},
+): Promise<{ json: T | null; estado: number }> {
   const key = process.env.NEXT_PUBLIC_TMDB_API_KEY
-  if (!key) return null
+  if (!key) return { json: null, estado: 0 }
   const qs = new URLSearchParams({ api_key: key, ...params })
   const cache: RequestInit = opciones.revalidate
     ? { next: { revalidate: opciones.revalidate } }
@@ -41,12 +50,12 @@ export async function tmdbJson<T>(
         await new Promise(r => setTimeout(r, 1500))
         continue
       }
-      return res.ok ? ((await res.json()) as T) : null
+      return { json: res.ok ? ((await res.json()) as T) : null, estado: res.status }
     } catch {
-      return null
+      return { json: null, estado: 0 }
     }
   }
-  return null
+  return { json: null, estado: 429 }
 }
 
 /** `fn` sobre cada item, de a `cuantos` a la vez, en el orden original. */

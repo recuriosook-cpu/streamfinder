@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import GuiaTarjeta from '@/components/GuiaTarjeta'
+import { PLATAFORMAS_ESTRENOS } from '@/lib/estrenos-paginas'
 import { getPosterUrl } from '@/lib/tmdb'
 import type { GuideFrontmatter } from '@/lib/guides'
 import type { RecomendacionPortada, ResenaPortada } from '@/lib/portada-contenido'
@@ -75,6 +76,26 @@ export default function PortadaContenido({
             </li>
           ))}
         </ol>
+      </section>
+
+      <section aria-labelledby="estrenos-portada">
+        <Encabezado
+          id="estrenos-portada"
+          titulo="Estrenos de la semana"
+          bajada="Lo que llegó a cada plataforma en los últimos 7 días, por país."
+          href="/estrenos"
+          link="Ver todos →"
+        />
+        <ul className="flex flex-wrap gap-2">
+          {PLATAFORMAS_ESTRENOS.map(p => (
+            <li key={p.slug}>
+              <Link href={`/estrenos#${p.slug}`} prefetch={false} className="flex items-center gap-2 rounded-full border border-[#2A2A3A] bg-[#13131A] px-4 py-2 text-sm text-zinc-200 hover:text-white">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
+                {p.nombre}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {recomendaciones.length > 0 && (
