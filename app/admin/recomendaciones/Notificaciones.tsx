@@ -137,9 +137,18 @@ export function EnviarNotificacion({
       {hecho && (
         <p className={`text-xs flex items-start gap-1.5 ${hecho.prueba ? 'text-sky-300' : 'text-emerald-300'}`}>
           <Check size={13} className="shrink-0 mt-0.5" />
-          {hecho.prueba ? 'Prueba enviada' : 'Enviada'}: {hecho.enviados} de {hecho.destinatarios} aceptadas por Expo
-          {hecho.fallidos > 0 && <>, {hecho.fallidos} fallaron</>}
-          {hecho.tokensBorrados > 0 && <>, {hecho.tokensBorrados} tokens borrados</>}.
+          {hecho.prueba ? (
+            <span>
+              Prueba enviada: {hecho.enviados} de {hecho.destinatarios} aceptadas por Expo
+              {hecho.fallidos > 0 && <>, {hecho.fallidos} fallaron</>}
+              {hecho.tokensBorrados > 0 && <>, {hecho.tokensBorrados} tokens borrados</>}.
+            </span>
+          ) : (
+            <span>
+              Se está mandando a {hecho.destinatarios} aparatos. Tarda un par de minutos y sigue aunque cierres esta
+              página: actualizá para ver cómo va en &quot;Notificaciones enviadas&quot;.
+            </span>
+          )}
         </p>
       )}
 

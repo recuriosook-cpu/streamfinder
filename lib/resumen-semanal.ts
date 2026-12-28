@@ -5,6 +5,7 @@ import { ALL_PLATFORMS, PLATAFORMAS_GRANDES } from './providers'
 import { elegidasEnElPais, plataformasDelPais, type PlataformaPais } from './plataformas-pais'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage, type ExpoTicketRef } from './expo-push'
 import { envioApagado, faltaLaTabla } from './push-envios'
+import { recomendacionesPorPersona } from './recomendaciones-envio'
 import { idiomaDe, idiomaTmdb, idiomasDe, type Idioma } from './idioma'
 
 /**
@@ -44,8 +45,8 @@ import { idiomaDe, idiomaTmdb, idiomasDe, type Idioma } from './idioma'
  *
  * Si apagó "Tu resumen semanal", si no eligió plataformas, o si en los últimos
  * 7 días ya recibió 3 notificaciones o más: las filas de `notifications` (cada
- * una sale como push) más los envíos de "Ferlage te recomienda ver", si no
- * los tiene apagados.
+ * una sale como push) más las de "Ferlage te recomienda ver" que le salieron.
+ * La semanal del viernes anterior no cuenta.
  *
  * ── El idioma ──────────────────────────────────────────────────────────────
  *
@@ -570,47 +571,25 @@ async function titulosRecomendados(admin: SupabaseClient): Promise<Set<string>> 
 
 /**
  * Cuántas notificaciones recibió cada uno en los últimos 7 días: sus filas de
- * `notifications`, los envíos reales de "Ferlage te recomienda ver", que no
- * dejan fila, si no los tiene apagados y salieron después de su alta (a quien
- * se registró después no le llegaron), y las semanales y del día 1 que le
- * llegaron (`push_semanal_enviados`, `push_dia1_enviados`).
+ * `notifications`, las recomendaciones de Ferlage que le salieron
+ * (`recomendacionesPorPersona`), y las semanales y del día 1 que le llegaron
+ * (`push_semanal_enviados`, `push_dia1_enviados`).
  *
  * La usan la semanal y la del día 1 (`lib/push-dia1.ts`) para el límite de 3.
+ * La semanal va con `sinSemanal`: la del viernes anterior salió hace 7 días
+ * menos unos minutos, y contarla dejaba afuera a casi todos con sólo dos
+ * recomendaciones en la semana (el 25/12/2026, a 6.860 personas).
  */
 export async function notificacionesDeLaSemana(
   admin: SupabaseClient,
-  perfiles: { id: string; notification_preferences: unknown }[]
+  perfiles: { id: string; notification_preferences: unknown }[],
+  opciones: { sinSemanal?: boolean } = {}
 ): Promise<Map<string, number>> {
   const desde = new Date(Date.now() - SEMANA_MS).toISOString()
   const cuenta = new Map<string, number>()
 
-  const { data: recomendaciones, error } = await admin
-    .from('push_envios')
-    .select('creado_en')
-    .eq('tipo', 'recomendacion')
-    .eq('prueba', false)
-    .gte('creado_en', desde)
-    .limit(1000)
-  if (error) throw new Error(`push_envios: ${error.message}`)
-  const enviadasEn = ((recomendaciones ?? []) as { creado_en: string }[]).map(r => Date.parse(r.creado_en))
-
   const ids = perfiles.map(p => p.id)
-  const altaDe = new Map<string, number>()
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data, error: e } = await admin
-      .from('usuarios_alta')
-      .select('id, created_at')
-      .in('id', ids.slice(i, i + 200))
-    if (e) throw new Error(`usuarios_alta: ${e.message}`)
-    for (const row of (data ?? []) as { id: string; created_at: string }[]) altaDe.set(row.id, Date.parse(row.created_at))
-  }
-  for (const p of perfiles) {
-    const alta = altaDe.get(p.id) ?? 0
-    cuenta.set(
-      p.id,
-      envioApagado(p.notification_preferences, 'recomendacion') ? 0 : enviadasEn.filter(t => t >= alta).length
-    )
-  }
+  for (const [id, n] of await recomendacionesPorPersona(admin, perfiles, desde)) cuenta.set(id, n)
 
   for (let i = 0; i < ids.length; i += 100) {
     const tanda = ids.slice(i, i + 100)
@@ -632,7 +611,7 @@ export async function notificacionesDeLaSemana(
     }
 
     // Las armadas para cada persona. Sin la tabla (falta el SQL), no suman.
-    for (const tabla of ['push_semanal_enviados', 'push_dia1_enviados']) {
+    for (const tabla of opciones.sinSemanal ? ['push_dia1_enviados'] : ['push_semanal_enviados', 'push_dia1_enviados']) {
       const { data, error: e } = await admin
         .from(tabla)
         .select('user_id')
@@ -1023,7 +1002,7 @@ async function procesarTanda(
 
   let candidatos = conPlataformas
   if (!opciones.ignorarTope) {
-    const recibidas = await notificacionesDeLaSemana(admin, conPlataformas)
+    const recibidas = await notificacionesDeLaSemana(admin, conPlataformas, { sinSemanal: true })
     candidatos = conPlataformas.filter(p => (recibidas.get(p.id) ?? 0) < LIMITE_NOTIFICACIONES)
     c.porLimite = conPlataformas.length - candidatos.length
   }
@@ -1126,7 +1105,7 @@ export async function probarSemanal(admin: SupabaseClient, userId: string): Prom
   if (envioApagado(perfil.notification_preferences, 'semanal')) {
     avisos.push('Tenés apagado "Tu resumen semanal" en los ajustes de la app: el viernes no te llegaría.')
   }
-  const recibidas = (await notificacionesDeLaSemana(admin, [perfil])).get(userId) ?? 0
+  const recibidas = (await notificacionesDeLaSemana(admin, [perfil], { sinSemanal: true })).get(userId) ?? 0
   if (recibidas >= LIMITE_NOTIFICACIONES) {
     avisos.push(`En los últimos 7 días recibiste ${recibidas} notificaciones: si fuera viernes, la tuya se saltearía.`)
   }

@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextResponse, after, type NextRequest } from 'next/server'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -6,6 +6,7 @@ import { requireAdminClient } from '@/lib/service-role'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage } from '@/lib/expo-push'
 import { idiomaTmdb, idiomasDe, type Idioma } from '@/lib/idioma'
 import { FERLAGE_ID } from '@/lib/ferlage'
+import { FALTA_SQL, prepararRecomendacion, seguirRecomendacion } from '@/lib/recomendaciones-envio'
 import {
   COLUMNAS_FILA,
   aperturas,
@@ -56,6 +57,12 @@ import {
  * Sin `forzar`, la fila se inserta ANTES de mandar y se vuelve a contar, así
  * dos clics seguidos no pasan los dos.
  *
+ * ── Por tandas ─────────────────────────────────────────────────────────────
+ *
+ * El envío real contesta apenas queda guardada la lista de destinatarios y se
+ * manda después, de a 100 (`lib/recomendaciones-envio.ts`). Si se corta, lo
+ * sigue `/api/cron/recomendaciones`. La prueba sale en el momento.
+ *
  * ── Los fallos y los tokens muertos ────────────────────────────────────────
  *
  * Al mandar, Expo devuelve un ticket por token. Que llegó lo dice el recibo,
@@ -71,7 +78,8 @@ import {
  */
 
 export const runtime = 'nodejs'
-export const maxDuration = 60
+// El envío real sigue después de contestar (`after`), con este mismo máximo.
+export const maxDuration = 300
 
 const TITULO = 'Ferlage te recomienda ver'
 const TITULO_POR_IDIOMA: Record<Idioma, string> = {
@@ -449,9 +457,34 @@ export async function POST(req: NextRequest) {
 
   // En inglés para quien tiene la app en inglés. Si TMDB no da el nombre en
   // inglés, va el de castellano: mejor eso que no mandar.
-  const idiomas = await idiomasDe(admin, [...new Set(tokens.map(t => t.userId))])
-  const hayIngles = tokens.some(t => idiomas.get(t.userId) === 'en')
-  const cuerpoEn = cuerpoEnFijo ?? (hayIngles ? ((await nombreDe(mediaType, tmdbId, 'en')) ?? cuerpo) : cuerpo)
+  const cuerpoEn = cuerpoEnFijo ?? (await nombreDe(mediaType, tmdbId, 'en')) ?? cuerpo
+
+  if (!prueba) {
+    let destinatarios: number
+    try {
+      destinatarios = await prepararRecomendacion(admin, fila.id, {
+        titulo: tituloEn ?? TITULO_POR_IDIOMA.en,
+        cuerpo: cuerpoEn,
+      })
+    } catch (err) {
+      // No salió nada: se borra para que no ocupe un lugar en el límite.
+      await admin.from('push_envios').delete().eq('id', fila.id)
+      const message = (err as Error).message
+      return NextResponse.json({ message }, { status: message === FALTA_SQL ? 409 : 500 })
+    }
+    after(async () => {
+      try {
+        console.log('[notificar]', JSON.stringify(await seguirRecomendacion(admin, fila.id)))
+      } catch (err) {
+        console.error(`[notificar] envío ${fila.id}, lo sigue el cron:`, (err as Error).message)
+      }
+    })
+    return NextResponse.json({
+      id: fila.id, prueba, titulo, cuerpo, destinatarios, enviados: 0, fallidos: 0, tokensBorrados: 0,
+    })
+  }
+
+  const idiomas = await idiomasDe(admin, [user.id])
 
   // `entityId` es el envío: la app lo devuelve en `push_abierta`.
   const data = { url, type: 'recomendacion', entityId: String(fila.id) }
@@ -475,7 +508,7 @@ export async function POST(req: NextRequest) {
     .eq('id', fila.id)
   if (updateError) console.error('[notificar] no se pudo guardar el resultado:', updateError.message)
 
-  console.log(`[notificar] envío ${fila.id}${recomendacionId == null ? ' (reseña)' : ''}${prueba ? ' (prueba)' : ''}${forzar ? ' (pasado el límite)' : ''}: ${resultado.aceptados.length} aceptados, ${resultado.fallidos} fallidos, ${borrados} tokens borrados`)
+  console.log(`[notificar] envío ${fila.id}${recomendacionId == null ? ' (reseña)' : ''} (prueba): ${resultado.aceptados.length} aceptados, ${resultado.fallidos} fallidos, ${borrados} tokens borrados`)
 
   return NextResponse.json({
     id: fila.id,
