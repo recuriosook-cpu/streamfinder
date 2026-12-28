@@ -41,6 +41,8 @@ export interface DatosGlynbox {
   dist: Record<string, number>
   /** Reseñas con texto. */
   resenas: number
+  /** De ésas, las escritas en Glynbox: sin las importadas de Letterboxd. */
+  resenas_propias: number
   /** Reseñas con traducción al inglés (las de @Ferlageok). */
   resenas_en: number
   recomendaciones: number
@@ -54,7 +56,7 @@ export interface DatosGlynbox {
 export const datosGlynbox = cache(async (tipo: Tipo, id: number): Promise<DatosGlynbox | null> => {
   const { data, error } = await createServerClient()
     .from('ficha_glynbox')
-    .select('notas, promedio, dist, resenas, resenas_en, recomendaciones, ver_despues, vistas, listas_total, listas, ultima_actividad')
+    .select('notas, promedio, dist, resenas, resenas_propias, resenas_en, recomendaciones, ver_despues, vistas, listas_total, listas, ultima_actividad')
     .eq('media_type', tipo).eq('media_id', id)
     .maybeSingle()
   if (error) throw error

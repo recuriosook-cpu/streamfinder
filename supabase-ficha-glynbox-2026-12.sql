@@ -21,6 +21,9 @@
 -- calificaciones con promedio 4,01 (8.992 eran 4 justo); reales, 409 con 4,45.
 -- Publicar la otra como nota en Google (aggregateRating) sería engañoso.
 --
+-- OJO: la función vigente está en supabase-indexar-lo-propio-2026-12-28.sql (agrega
+-- `resenas_propias`). No volver a correr este archivo.
+--
 -- La aplica Fer en el SQL Editor (o con la CLI, con su permiso). Idempotente.
 -- ============================================================================
 

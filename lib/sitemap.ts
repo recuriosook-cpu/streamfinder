@@ -1,7 +1,7 @@
 import { getAllGuides } from '@/lib/guides'
 import { ALL_PLATFORMS } from '@/lib/providers'
 import { GENRE_NAMES } from '@/app/generos/[id]/genre-constants'
-import { filtroIndexable, MIN_ITEMS_LISTA } from '@/lib/ficha-indexable'
+import { esResenaIndexable, filtroIndexable, MIN_ITEMS_LISTA } from '@/lib/ficha-indexable'
 import { indiceEstrenos } from '@/lib/estrenos'
 
 /**
@@ -9,10 +9,10 @@ import { indiceEstrenos } from '@/lib/estrenos'
  *
  *   · páginas    — las fijas, guías, géneros, plataformas, los estrenos de la
  *                  semana (sólo las páginas indexables), listas públicas,
- *                  reseñas con texto y perfiles con reseñas.
+ *                  reseñas largas escritas en Glynbox y perfiles con reseñas.
  *   · actividad  — las fichas en castellano con algo propio de Glynbox
- *                  (`fichasIndexables`): reseñas, recomendaciones de
- *                  creadores o 5 calificaciones reales o más.
+ *                  (`fichasIndexables`): reseñas escritas acá o
+ *                  recomendaciones de creadores.
  *   · en         — las mismas, en inglés (con la regla de inglés).
  *
  * Sólo van páginas indexables: una ficha `noindex` en el sitemap es una
@@ -100,10 +100,9 @@ const masReciente = (a: string | undefined, b: string | null | undefined) => (!a
 
 // ── Páginas ──────────────────────────────────────────────────────────────────
 
-const FIJAS = ['', '/que-ver', '/comunidad', '/listas', '/guias', '/sobre', '/contacto', '/descargar', '/ruleta', '/privacidad', '/terminos', '/soporte', '/anunciantes', '/eliminar-cuenta', '/en/privacy', '/en/terms', '/en/support', '/en/delete-account']
+// Sin /que-ver: es `noindex` (app/que-ver/page.tsx).
+const FIJAS = ['', '/comunidad', '/listas', '/guias', '/sobre', '/contacto', '/descargar', '/ruleta', '/privacidad', '/terminos', '/soporte', '/anunciantes', '/eliminar-cuenta', '/en/privacy', '/en/terms', '/en/support', '/en/delete-account']
 
-/** Una reseña corta ("Excelente") no justifica una página en Google; la ficha ya la muestra. */
-const MIN_CARACTERES_RESENA = 120
 /** Perfiles con al menos estas reseñas: los demás son casi vacíos. */
 const MIN_RESENAS_PERFIL = 3
 
@@ -131,13 +130,13 @@ export async function paginas(): Promise<Entrada[]> {
   const [listas, resenas] = await Promise.all([
     supabaseTodo<{ id: string; updated_at: string | null; list_items: { count: number }[] }>(
       'lists', 'select=id,updated_at,list_items(count)&is_public=eq.true').catch(() => []),
-    supabaseTodo<{ id: string; user_id: string; body: string | null; updated_at: string | null; created_at: string }>(
-      'reviews', 'select=id,user_id,body,updated_at,created_at').catch(() => []),
+    supabaseTodo<{ id: string; user_id: string; body: string | null; origen: string | null; updated_at: string | null; created_at: string }>(
+      'reviews', 'select=id,user_id,body,origen,updated_at,created_at').catch(() => []),
   ])
   // Las de menos de MIN_ITEMS_LISTA títulos salen `noindex` (app/listas/[id]/layout.tsx).
   for (const l of listas) if ((l.list_items?.[0]?.count ?? 0) >= MIN_ITEMS_LISTA) entradas.push({ url: `${BASE}/listas/${l.id}`, lastmod: l.updated_at ?? undefined })
   for (const r of resenas) {
-    if ((r.body?.trim().length ?? 0) >= MIN_CARACTERES_RESENA) entradas.push({ url: `${BASE}/review/${r.id}`, lastmod: r.updated_at ?? r.created_at })
+    if (esResenaIndexable(r)) entradas.push({ url: `${BASE}/review/${r.id}`, lastmod: r.updated_at ?? r.created_at })
   }
 
   // Perfiles: los que tienen reseñas suficientes y no ocultan su actividad.
@@ -176,7 +175,7 @@ export async function paginas(): Promise<Entrada[]> {
 export async function fichasIndexables(idioma: 'es' | 'en'): Promise<Entrada[]> {
   if (!SUPABASE_URL || !SUPABASE_KEY) throw new Error('Faltan las variables de Supabase')
   const filas: { media_type: string; media_id: number; ultima_actividad: string | null }[] = []
-  // ~4.000 filas: de a 1000 (el máximo de PostgREST), con un orden fijo.
+  // De a 1000 (el máximo de PostgREST), con un orden fijo.
   for (let desde = 0; ; desde += 1000) {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/ficha_glynbox?select=media_type,media_id,ultima_actividad`

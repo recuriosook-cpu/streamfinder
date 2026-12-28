@@ -11,37 +11,51 @@
  * Es la misma regla para la ficha (`robots`, hreflang) y para los sitemaps
  * (`lib/sitemap.ts`), con los números de `ficha_glynbox`.
  *
- * Medido el 2026-12-14 (18.694 títulos con alguna actividad): con 5
- * calificaciones reales, 3.883 fichas en castellano y 2.824 en inglés. Con 3,
- * 4.733; con 10, 3.164.
+ * Desde el 28/12/2026 (bajaron de 199 a 10) no alcanzan las estrellas solas ni
+ * las reseñas importadas de Letterboxd, que ya están publicadas allá: de 4.436
+ * fichas en castellano, sólo 977 tenían una reseña escrita en Glynbox.
  */
 
-/** Calificaciones reales mínimas (sin onboarding ni modo deslizar). La misma que pide el JSON-LD. */
+/**
+ * Calificaciones reales mínimas (sin onboarding ni modo deslizar) para mostrar
+ * la nota en el título, la descripción y el JSON-LD. No deciden el índice.
+ */
 export const MIN_NOTAS_INDEXABLE = 5
 
 export interface ContenidoPropio {
-  notas: number
-  resenas: number
+  /** Reseñas con texto escritas en Glynbox (sin las de Letterboxd). */
+  resenas_propias: number
   resenas_en: number
   recomendaciones: number
 }
 
 /**
- * En castellano: alguna reseña con texto, una recomendación de creador o
- * `MIN_NOTAS_INDEXABLE` calificaciones reales.
+ * En castellano: alguna reseña escrita en Glynbox o una recomendación de creador.
  *
  * En inglés las reseñas están en castellano salvo las de @Ferlageok, que
  * tienen traducción: cuentan sólo ésas.
  */
 export function esIndexable(d: ContenidoPropio | null | undefined, idioma: 'es' | 'en'): boolean {
   if (!d) return false
-  if (d.notas >= MIN_NOTAS_INDEXABLE || d.recomendaciones > 0) return true
-  return idioma === 'en' ? d.resenas_en > 0 : d.resenas > 0
+  if (d.recomendaciones > 0) return true
+  return idioma === 'en' ? d.resenas_en > 0 : d.resenas_propias > 0
 }
 
 /** El filtro de PostgREST (`or=(…)`) que corresponde a `esIndexable`. */
 export function filtroIndexable(idioma: 'es' | 'en'): string {
-  return `(notas.gte.${MIN_NOTAS_INDEXABLE},recomendaciones.gt.0,${idioma === 'en' ? 'resenas_en' : 'resenas'}.gt.0)`
+  return `(recomendaciones.gt.0,${idioma === 'en' ? 'resenas_en' : 'resenas_propias'}.gt.0)`
+}
+
+/** Desde cuántos caracteres una reseña es "larga": los mismos que dan los puntos de reseña larga. */
+export const MIN_CARACTERES_RESENA = 200
+
+/**
+ * La página de una reseña (`/review/[id]`) va al índice si es larga y está
+ * escrita en Glynbox. Las demás ya se leen en la ficha. La misma regla para la
+ * página y para el sitemap.
+ */
+export function esResenaIndexable(r: { body: string | null; origen: string | null }): boolean {
+  return r.origen !== 'letterboxd' && (r.body?.trim().length ?? 0) >= MIN_CARACTERES_RESENA
 }
 
 /** Las listas públicas con menos títulos que esto van `noindex` y fuera del sitemap. */

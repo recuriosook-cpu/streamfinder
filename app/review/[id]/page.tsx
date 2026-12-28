@@ -3,6 +3,7 @@ import { reviewImageUrl } from '@/lib/share-urls'
 import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
+import { esResenaIndexable } from '@/lib/ficha-indexable'
 import { itunesPara } from '@/lib/tiendas'
 import ReviewPageClient from './ReviewPageClient'
 
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const { data: review } = await supabase
     .from('reviews')
-    .select('title, body, rating, poster_path, media_id, media_type, updated_at, user_id')
+    .select('title, body, rating, poster_path, media_id, media_type, updated_at, user_id, origen')
     .eq('id', id)
     .maybeSingle()
 
@@ -46,6 +47,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = review.body?.slice(0, 160) ?? `Reseña de ${review.title} en Glynbox`
 
   return {
+    // Corta o importada de Letterboxd: fuera del índice, pero Google sigue los links.
+    ...(!esResenaIndexable(review) && { robots: { index: false, follow: true } }),
     title,
     description,
     openGraph: {
