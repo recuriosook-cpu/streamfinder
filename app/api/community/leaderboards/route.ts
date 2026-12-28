@@ -5,7 +5,6 @@ import {
   corsPreflight,
   getSupabase,
   jsonError,
-  periodStart,
   privateCache,
   PROFILE_COLUMNS,
   requireUserId,
@@ -14,6 +13,7 @@ import {
   type ProfileRow,
 } from '@/lib/community-api'
 import { enforceRateLimit } from '@/lib/rate-limit'
+import { requireAdminClient } from '@/lib/service-role'
 
 /**
  * Rankings de la comunidad: top 20 por categoría y período.
@@ -21,27 +21,15 @@ import { enforceRateLimit } from '@/lib/rate-limit'
  * La web no tiene rankings —su pestaña "Logros" son 15 logros personales, sin
  * comparación con nadie—, así que esto es nuevo.
  *
- * El conteo se hace en memoria y no con un `GROUP BY`: PostgREST no agrupa sin
- * una función en la base, y las tablas son chicas (`reviews` 171 filas,
- * `watched` 1336, `lists` 11). Si algún día `watched` crece un orden de
- * magnitud, esto pasa a ser una RPC `community_leaderboard(period, category)`
- * y la app no se entera.
+ * Cuenta y ordena la base (`ranking_comunidad`, en
+ * supabase-descubrir-2026-12.sql), sin tope de filas. Las vistas salen de un
+ * conteo que se actualiza cada hora; reseñas y listas, al momento.
  */
 
 export const OPTIONS = corsPreflight
 
 /** Cuántos puestos devuelve. */
 const TOP_N = 20
-
-/**
- * Techo de filas que se escanean para contar.
- *
- * PostgREST corta en 1000 por request, así que se pagina hasta este tope. Con
- * `watched` en 1336 filas hacen falta 2 tandas; el margen deja crecer sin
- * quedarse corto en silencio.
- */
-const SCAN_CHUNK = 1000
-const SCAN_MAX = 20_000
 
 /**
  * Quince minutos, como pide el brief, pero PRIVADA.
@@ -62,19 +50,6 @@ type Category = 'reviewers' | 'watchers' | 'listmakers'
 
 const PERIODS: Period[] = ['week', 'month', 'all']
 const CATEGORIES: Category[] = ['reviewers', 'watchers', 'listmakers']
-
-/**
- * De qué tabla y con qué columna de fecha se cuenta cada categoría.
- *
- * `as const` y no anotado con `string`: supabase-js valida el string del
- * `select` a nivel de tipos, y con `string` el template literal se le vuelve
- * opaco y tipa la respuesta como error de parseo en vez de como filas.
- */
-const SOURCE = {
-  reviewers: { table: 'reviews', dateColumn: 'created_at' },
-  watchers: { table: 'watched', dateColumn: 'watched_at' },
-  listmakers: { table: 'lists', dateColumn: 'created_at' },
-} as const satisfies Record<Category, { table: string; dateColumn: string }>
 
 /** Perfil del ranking: el común más el nivel, que la fila muestra como badge. */
 export interface LeaderboardProfile extends CommunityProfile {
@@ -135,46 +110,6 @@ export interface CommunityLeaderboardResponse {
   currentUserEntry: LeaderboardEntry | null
 }
 
-/**
- * Cuenta filas por usuario, paginando.
- *
- * `lists` además filtra por públicas: rankear a alguien por listas privadas
- * expondría cuántas tiene, que es justamente lo que decidió no mostrar.
- */
-async function countByUser(
-  supabase: SupabaseClient,
-  category: Category,
-  since: string | null
-): Promise<Map<string, number>> {
-  const { table, dateColumn } = SOURCE[category]
-  const counts = new Map<string, number>()
-
-  for (let offset = 0; offset < SCAN_MAX; offset += SCAN_CHUNK) {
-    let query = supabase
-      .from(table)
-      .select(`user_id, ${dateColumn}`)
-      .order(dateColumn, { ascending: false })
-      .range(offset, offset + SCAN_CHUNK - 1)
-
-    if (since) query = query.gte(dateColumn, since)
-    if (category === 'listmakers') query = query.eq('is_public', true)
-
-    const { data, error } = await query
-
-    // 416 = el offset se pasó del total. No es un fallo, es el final.
-    if (error) break
-
-    const rows = (data ?? []) as { user_id: string }[]
-    for (const row of rows) {
-      counts.set(row.user_id, (counts.get(row.user_id) ?? 0) + 1)
-    }
-
-    if (rows.length < SCAN_CHUNK) break
-  }
-
-  return counts
-}
-
 export async function GET(req: NextRequest) {
   const limited = enforceRateLimit(req, CORS_HEADERS)
   if (limited) return limited
@@ -195,48 +130,39 @@ export async function GET(req: NextRequest) {
     ? (rawCategory as Category)
     : 'reviewers'
 
-  const counts = await countByUser(supabase, category, periodStart(period))
+  const { admin, failure } = requireAdminClient('community/leaderboards')
+  if (failure) return jsonError('Server misconfigured', 500)
 
-  const ranked = [...counts.entries()]
-    // Desempate por id para que dos usuarios con la misma cuenta no se
-    // intercambien de puesto entre dos cargas.
-    .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))
+  // El top, más la fila propia con su puesto real si quedó más abajo.
+  const { data, error } = await admin.rpc('ranking_comunidad', {
+    p_categoria: category,
+    p_periodo: period,
+    p_usuario: userId,
+    p_cuantos: TOP_N,
+  })
+  if (error) {
+    console.error('[community/leaderboards]', error.message)
+    return jsonError('No se pudo cargar el ranking', 500)
+  }
+  const rows = (data ?? []) as { puesto: number; usuario: string; cantidad: number }[]
 
-  const top = ranked.slice(0, TOP_N)
+  const profiles = await getLeaderboardProfiles(supabase, rows.map((row) => row.usuario))
 
-  // El usuario puede no estar en el top: se pide su perfil igual para poder
-  // devolver su puesto real.
-  const currentUserIndex = ranked.findIndex(([id]) => id === userId)
-  const idsToFetch = top.map(([id]) => id)
-  if (currentUserIndex >= TOP_N) idsToFetch.push(userId)
-
-  const profiles = await getLeaderboardProfiles(supabase, idsToFetch)
-
-  const entries: LeaderboardEntry[] = top
-    .map(([id, count], index) => {
-      const profile = profiles.get(id)
+  const ranked = rows
+    .map((row): LeaderboardEntry | null => {
+      const profile = profiles.get(row.usuario)
       if (!profile) return null
       return {
-        rank: index + 1,
+        rank: row.puesto,
         profile,
-        count,
-        isCurrentUser: id === userId,
+        count: row.cantidad,
+        isCurrentUser: row.usuario === userId,
       }
     })
     .filter((entry): entry is LeaderboardEntry => entry !== null)
 
-  let currentUserEntry: LeaderboardEntry | null = null
-  if (currentUserIndex >= TOP_N) {
-    const profile = profiles.get(userId)
-    if (profile) {
-      currentUserEntry = {
-        rank: currentUserIndex + 1,
-        profile,
-        count: ranked[currentUserIndex][1],
-        isCurrentUser: true,
-      }
-    }
-  }
+  const entries = ranked.filter((entry) => entry.rank <= TOP_N)
+  const currentUserEntry = ranked.find((entry) => entry.rank > TOP_N) ?? null
 
   const body: CommunityLeaderboardResponse = {
     period,

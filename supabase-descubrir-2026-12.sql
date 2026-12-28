@@ -1,5 +1,5 @@
 -- ================================================================
--- GLYNBOX — "Descubrir" de la app, contado en la base
+-- GLYNBOX — "Descubrir" y "Rankings" de la app, contados en la base
 -- Correr en: Supabase Dashboard > SQL Editor > New query
 -- ANTES de publicar la web. Seguro de correr más de una vez.
 -- ================================================================
@@ -15,6 +15,9 @@
 -- Privacidad, igual que antes: quien oculta su actividad (`hide_activity`) no
 -- sale en cinéfilos ni en recientes, y en las otras pestañas figura con 0
 -- vistas. Se mira al leer: ocultarla hace efecto enseguida.
+--
+-- `/api/community/leaderboards` (Rankings) tenía el mismo tope. Usa la misma
+-- tabla, que además guarda las vistas de los últimos 7 y 30 días.
 -- ================================================================
 
 CREATE TABLE IF NOT EXISTS public.descubrir_vistas (
@@ -22,6 +25,9 @@ CREATE TABLE IF NOT EXISTS public.descubrir_vistas (
   vistas  integer     NOT NULL,
   ultima  timestamptz
 );
+ALTER TABLE public.descubrir_vistas
+  ADD COLUMN IF NOT EXISTS semana integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS mes    integer NOT NULL DEFAULT 0;
 
 -- Sólo la service role.
 ALTER TABLE public.descubrir_vistas ENABLE ROW LEVEL SECURITY;
@@ -33,12 +39,16 @@ RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   -- `least`: algunos teléfonos tienen el reloj adelantado.
-  INSERT INTO descubrir_vistas AS d (user_id, vistas, ultima)
-  SELECT w.user_id, count(*)::integer, max(least(w.watched_at, now()))
+  INSERT INTO descubrir_vistas AS d (user_id, vistas, ultima, semana, mes)
+  SELECT w.user_id, count(*)::integer, max(least(w.watched_at, now())),
+         (count(*) FILTER (WHERE w.watched_at >= now() - interval '7 days'))::integer,
+         (count(*) FILTER (WHERE w.watched_at >= now() - interval '30 days'))::integer
     FROM watched w JOIN profiles p ON p.id = w.user_id
    GROUP BY w.user_id
-  ON CONFLICT (user_id) DO UPDATE SET vistas = EXCLUDED.vistas, ultima = EXCLUDED.ultima
-   WHERE (d.vistas, d.ultima) IS DISTINCT FROM (EXCLUDED.vistas, EXCLUDED.ultima);
+  ON CONFLICT (user_id) DO UPDATE SET vistas = EXCLUDED.vistas, ultima = EXCLUDED.ultima,
+                                      semana = EXCLUDED.semana, mes = EXCLUDED.mes
+   WHERE (d.vistas, d.ultima, d.semana, d.mes)
+         IS DISTINCT FROM (EXCLUDED.vistas, EXCLUDED.ultima, EXCLUDED.semana, EXCLUDED.mes);
 
   DELETE FROM descubrir_vistas d
    WHERE NOT EXISTS (SELECT 1 FROM watched w WHERE w.user_id = d.user_id);
@@ -107,6 +117,42 @@ BEGIN
   JOIN profiles p ON p.id = o.uid
   ORDER BY o.n;
 END $$;
+
+-- El ranking de una categoría y un período: los primeros `p_cuantos`, más la
+-- fila de `p_usuario` con su puesto real aunque quede más abajo. En "watchers"
+-- no figura quien oculta su actividad, tampoco para sí mismo.
+CREATE OR REPLACE FUNCTION public.ranking_comunidad(
+  p_categoria text, p_periodo text, p_usuario uuid, p_cuantos integer
+)
+RETURNS TABLE (puesto integer, usuario uuid, cantidad integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  WITH corte AS (
+    SELECT CASE p_periodo WHEN 'week' THEN now() - interval '7 days'
+                          WHEN 'month' THEN now() - interval '30 days'
+                          ELSE '-infinity'::timestamptz END AS desde
+  ), cuentas AS (
+    SELECT d.user_id AS uid,
+           CASE p_periodo WHEN 'week' THEN d.semana WHEN 'month' THEN d.mes ELSE d.vistas END AS n
+      FROM descubrir_vistas d WHERE p_categoria = 'watchers'
+    UNION ALL
+    SELECT r.user_id, count(*)::integer FROM reviews r, corte
+     WHERE p_categoria = 'reviewers' AND r.created_at >= corte.desde GROUP BY r.user_id
+    UNION ALL
+    SELECT l.user_id, count(*)::integer FROM lists l, corte
+     WHERE p_categoria = 'listmakers' AND l.is_public AND l.created_at >= corte.desde GROUP BY l.user_id
+  ), orden AS (
+    SELECT row_number() OVER (ORDER BY c.n DESC, c.uid)::integer AS puesto, c.uid, c.n
+      FROM cuentas c JOIN profiles p ON p.id = c.uid
+     WHERE c.n > 0 AND p.blocked IS NOT TRUE
+       AND (p_categoria <> 'watchers' OR p.hide_activity IS NOT TRUE)
+  )
+  SELECT o.puesto, o.uid, o.n FROM orden o
+   WHERE o.puesto <= p_cuantos OR o.uid = p_usuario
+   ORDER BY o.puesto;
+$$;
+
+REVOKE ALL ON FUNCTION public.ranking_comunidad(text, text, uuid, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ranking_comunidad(text, text, uuid, integer) TO service_role;
 
 REVOKE ALL ON FUNCTION public.descubrir_actualizar(),
   public.descubrir_usuarios(text, uuid[], integer, integer, uuid[]) FROM PUBLIC, anon, authenticated;

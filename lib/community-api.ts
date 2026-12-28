@@ -187,13 +187,3 @@ export function readPaging(
 
   return { page, limit }
 }
-
-/** ISO del inicio de la ventana de un ranking. `all` no tiene corte. */
-export function periodStart(period: string): string | null {
-  const now = Date.now()
-  const day = 24 * 60 * 60 * 1000
-
-  if (period === 'week') return new Date(now - 7 * day).toISOString()
-  if (period === 'month') return new Date(now - 30 * day).toISOString()
-  return null
-}
