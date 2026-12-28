@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Download, Film, RotateCcw, Share2, Volume2, VolumeX, X } from 'lucide-react'
+import { marcarLink } from '@/lib/compartir-datos'
+import { quienComparte, tocoCompartir } from '@/lib/compartir'
 import s from './ruleta.module.css'
 import { activarAudio, premio, tic } from './sonidos'
 import { abrirFichaEnApp } from './abrir-ficha'
@@ -375,18 +377,25 @@ function Resultado({ peli, total, onCerrar, onGirar, puedeGirar }: {
     return () => { window.removeEventListener('keydown', tecla); document.body.style.overflow = overflow }
   }, [])
 
+  // De antes del toque: el menú y el portapapeles piden que sea apenas se toca.
+  const quien = useRef<string | null>(null)
+  useEffect(() => { void quienComparte().then(id => { quien.current = id }) }, [])
+
   async function compartir() {
+    const toque = tocoCompartir('ruleta', String(peli.id), quien.current)
     const texto = `Me salió "${peli.titulo}" (puesto ${peli.puesto} del Top ${total}) en La Ruleta de Glynbox. ¿Qué te toca a vos?`
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'La Ruleta de Glynbox', text: texto, url: URL_COMPARTIR })
+        await navigator.share({ title: 'La Ruleta de Glynbox', text: texto, url: marcarLink(URL_COMPARTIR, 'menu', quien.current) })
+        toque.eligio('menu')
         return
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') return
       }
     }
     try {
-      await navigator.clipboard.writeText(URL_COMPARTIR)
+      await navigator.clipboard.writeText(marcarLink(URL_COMPARTIR, 'link', quien.current))
+      toque.eligio('link')
       toast.success('Link copiado')
     } catch {
       toast.error('No se pudo copiar el link')

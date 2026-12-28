@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { track, visitaActual } from '@/lib/analytics'
 import { contarPantalla, propsDeEntrada } from '@/lib/referencia'
+import { registrarLlegada } from '@/lib/compartir'
 
 /**
  * Dispara `page_view` en cada navegación.
@@ -90,6 +91,7 @@ export function PageViewTracker() {
     const entrada = esPrimeroDeLaVisita() ? propsDeEntrada() : {}
     track('page_view', { path: pathname, ...entrada })
     contarPantalla()
+    registrarLlegada()
   }, [pathname])
 
   return null

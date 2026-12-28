@@ -490,6 +490,20 @@ export const EVENT_NAMES = [
    * `registrar_lecturas`. Ver `lib/lecturas-cliente.ts`.
    */
   'resena_leida',
+
+  // ── Compartidos (sólo la web, 2026-12-28) ────────────────────────────────
+  //
+  // Ninguno de los dos se guarda en `analytics_events`: `/api/track` se los
+  // pasa a `compartidos_registrar`. Ver `lib/compartir.ts`.
+
+  /**
+   * Tocó "Compartir", o eligió por dónde (el mismo `id`, con `red`).
+   * props: { id, tipo, contenido, quien, red? }. Los valores de `tipo` y `red`
+   * están en `lib/compartir-datos.ts`.
+   */
+  'compartido',
+  /** Entró por un link compartido (`?s=...`). props: { red, de } */
+  'compartido_visita',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]

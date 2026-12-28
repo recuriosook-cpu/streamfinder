@@ -386,6 +386,7 @@ export default function QueVeoHoy() {
             <div className="flex justify-center" onClickCapture={() => accion('compartir')}>
               <CompartirHistoria
                 que="que_veo_hoy"
+                contenido={`${actual.mediaType}/${actual.id}`}
                 desde="que_veo_hoy"
                 imagen={`${mediaImagePath(actual.mediaType, actual.id, 'historia')}&jpg=1`}
                 mensaje={`Hoy veo ${actual.titulo}`}

@@ -24,21 +24,20 @@ export default function MediaShareButton({ mediaId, mediaType, title, year, scor
   const label = year ? `"${title}" (${year})` : `"${title}"`
   const stars = score ? `⭐ ${score.toFixed(1)}/10` : ''
 
-  const waText    = encodeURIComponent(en
-    ? `I recommend ${label} on Glynbox 🎬\n${stars}\n👉 ${url}`
-    : `Te recomiendo ${label} en Glynbox 🎬\n${stars}\n👉 ${url}`)
-  const tweetText = encodeURIComponent(en
+  const whatsappText = (link: string) => en
+    ? `I recommend ${label} on Glynbox 🎬\n${stars}\n👉 ${link}`
+    : `Te recomiendo ${label} en Glynbox 🎬\n${stars}\n👉 ${link}`
+  const tweetText = en
     ? `Just watched ${label} 🎬 ${stars} #Glynbox`
-    : `Acabo de ver ${label} 🎬 ${stars} #Glynbox`)
-
-  const whatsappUrl = `https://wa.me/?text=${waText}`
-  const twitterUrl  = `https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(url)}`
+    : `Acabo de ver ${label} 🎬 ${stars} #Glynbox`
 
   return (
     <ShareDropdown
-      whatsappUrl={whatsappUrl}
-      twitterUrl={twitterUrl}
-      copyUrl={url}
+      tipo={mediaType === 'tv' ? 'serie' : 'pelicula'}
+      contenido={String(mediaId)}
+      url={url}
+      whatsappText={whatsappText}
+      tweetText={tweetText}
       shareText={en ? `I recommend ${label} on Glynbox` : `Te recomiendo ${label} en Glynbox`}
       image={{ historia: mediaImagePath(mediaType, mediaId, 'historia'), nombre: 'glynbox' }}
       align="left"

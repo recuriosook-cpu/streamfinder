@@ -100,9 +100,9 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
   const ratingStr  = review.rating ? `${review.rating}⭐` : ''
   const bodySlice100 = (review.body ?? '').slice(0, 100)
   const bodySlice80  = (review.body ?? '').slice(0, 80)
-  const waText     = encodeURIComponent(`${review.authorUsername} le dio ${ratingStr} a "${review.mediaTitle}" en Glynbox\n"${bodySlice100}${(review.body ?? '').length > 100 ? '...' : ''}"\n👉 ${reviewUrl}`)
+  const whatsappText = (link: string) => `${review.authorUsername} le dio ${ratingStr} a "${review.mediaTitle}" en Glynbox\n"${bodySlice100}${(review.body ?? '').length > 100 ? '...' : ''}"\n👉 ${link}`
   const stars      = review.rating ? '★'.repeat(Math.floor(review.rating)) + (review.rating % 1 >= 0.5 ? '½' : '') : ''
-  const tweetText  = encodeURIComponent(`Mi reseña de ${stars} de "${review.mediaTitle}" en @Glynboxapp`)
+  const tweetText  = `Mi reseña de ${stars} de "${review.mediaTitle}" en @Glynboxapp`
   const shareText  = `${review.authorUsername} le dio ${ratingStr} a "${review.mediaTitle}" en Glynbox`
 
   // ── Comments state ─────────────────────────────────────────────
@@ -407,9 +407,11 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
             </button>
 
             <ShareDropdown
-              whatsappUrl={`https://wa.me/?text=${waText}`}
-              twitterUrl={`https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(reviewUrl)}`}
-              copyUrl={reviewUrl}
+              tipo="resena"
+              contenido={review.id}
+              url={reviewUrl}
+              whatsappText={whatsappText}
+              tweetText={tweetText}
               shareText={shareText}
               triggerClassName="flex items-center gap-2 text-sm font-medium text-[#A0A0B0] hover:text-zinc-300 transition-colors"
               trigger={

@@ -180,6 +180,7 @@ export default function RatingStars({
       <div className="mt-2">
         <CompartirHistoria
           que="calificacion"
+          contenido={`${mediaType}/${mediaId}`}
           desde="ficha"
           imagen={`/api/share/calificacion/${mediaType}/${mediaId}?v=${rating}`}
           mensaje={en ? `I gave ${title} ${rating}★ on Glynbox` : `Le puse ${rating}★ a ${title} en Glynbox`}

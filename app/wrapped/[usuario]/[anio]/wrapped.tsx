@@ -8,6 +8,7 @@ import {
   type WrappedVista,
 } from '@/lib/wrapped'
 import BotonDescargarWrapped from './BotonDescargarWrapped'
+import DescargarHistoria from './DescargarHistoria'
 import Historias from './Historias'
 
 /**
@@ -103,13 +104,14 @@ export default async function Wrapped({ params, idioma }: { params: Params; idio
 
       <div className="w-full max-w-[420px] flex flex-col gap-3">
         {carga.estado === 'ok' && (
-          <a
+          <DescargarHistoria
             href={rutaImagenWrapped(idioma, usuario, anio, 'historia')}
-            download={`glynbox-wrapped-${anio}.jpg`}
+            archivo={`glynbox-wrapped-${anio}.jpg`}
+            contenido={`${usuario}/${anio}`}
             className="w-full rounded-full py-3 text-center text-sm font-semibold text-white border border-white/15 hover:bg-white/5 transition-colors"
           >
             {t.historia}
-          </a>
+          </DescargarHistoria>
         )}
         <BotonDescargarWrapped texto={t.descargar} />
         <Link

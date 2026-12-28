@@ -5,7 +5,9 @@ import { isKnownEvent, type EventProps } from '@/lib/analytics-events'
 import { classifyUserAgent, motivoLinuxDeAfuera } from '@/lib/analytics-bots'
 import { paisDelPedido, motivoPaisBloqueado } from '@/lib/geo'
 import { aparatoDe, detectarDispositivo, esAparato, sistemaDeLaApp } from '@/lib/device'
+import { esRed, esTipo } from '@/lib/compartir-datos'
 import {
+  scrubString,
   sanitizeProps,
   sanitizePath,
   cleanId,
@@ -42,6 +44,13 @@ export const runtime = 'nodejs'
 
 /** Una lectura de una reseña, como la pide `registrar_lecturas`. */
 interface Lectura { r: string; u: string | null; a: string }
+
+/** Lo que pide `compartidos_registrar` (supabase-compartidos-2026-12-28.sql). */
+interface Compartidos {
+  toques: { id: string; tipo: string; contenido: string | null; u: string | null; a: string; s: string; red: string | null; propio: boolean }[]
+  visitas: { red: string; de: string | null; ruta: string; u: string | null; a: string; s: string; propio: boolean }[]
+  altas: { u: string; a: string; propio: boolean }[]
+}
 
 /** Reseñas por evento `resena_leida`. El cliente manda 12 como mucho. */
 const MAX_LECTURAS_POR_EVENTO = 15
@@ -138,6 +147,7 @@ export async function POST(req: NextRequest) {
 
     const rows: EventRow[] = []
     const lecturas: Lectura[] = []
+    const compartidos: Compartidos = { toques: [], visitas: [], altas: [] }
     let discarded = 0
 
     for (const raw of rawEvents.slice(0, MAX_EVENTS_PER_BATCH)) {
@@ -166,6 +176,27 @@ export async function POST(req: NextRequest) {
         continue
       }
 
+      // Los compartidos van a sus tablas. Los de un bot no cuentan.
+      if (ev.name === 'compartido' || ev.name === 'compartido_visita') {
+        const p = (ev.props ?? {}) as Record<string, unknown>
+        const red = esRed(p.red) ? p.red : null
+        const base = { a: anonId, s: sessionId, propio: p.propio === true }
+        const id = cleanUuid(p.id)
+        const ruta = sanitizePath(ev.path)
+        if (verdict.isBot || p.automatizado === true) { discarded++; continue }
+        if (ev.name === 'compartido' && id && esTipo(p.tipo)) {
+          const contenido = cleanId(p.contenido, 120)
+          compartidos.toques.push({
+            ...base, id, tipo: p.tipo, red,
+            contenido: contenido && scrubString(contenido),
+            u: cleanUuid(p.quien) ?? cleanUuid(ev.user_id),
+          })
+        } else if (ev.name === 'compartido_visita' && red && ruta) {
+          compartidos.visitas.push({ ...base, red, de: cleanUuid(p.de), ruta, u: cleanUuid(ev.user_id) })
+        } else discarded++
+        continue
+      }
+
       const props = sanitizeProps(ev.props)
       if (props === null) { discarded++; continue }  // se pasó de 2KB
 
@@ -186,6 +217,13 @@ export async function POST(req: NextRequest) {
       // con Puppeteer o Playwright que se hacen pasar por un celular.
       const automatizado = props.automatizado === true && !verdict.isBot
 
+      // Una cuenta nueva de la web: si ese navegador había llegado por un link
+      // compartido, la base anota de quién era.
+      const alta = ev.name === 'signup_completed' && !esApp ? cleanUuid(ev.user_id) : null
+      if (alta && !verdict.isBot && !automatizado) {
+        compartidos.altas.push({ u: alta, a: anonId, propio: props.propio === true })
+      }
+
       rows.push({
         // Sin verificar contra la sesión a propósito: el user_id acá es una
         // pista para agrupar, no una credencial. Nada se autoriza en base a
@@ -205,7 +243,8 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    if (rows.length === 0 && lecturas.length === 0) {
+    const hayCompartidos = Object.values(compartidos).some(l => l.length > 0)
+    if (rows.length === 0 && lecturas.length === 0 && !hayCompartidos) {
       return NextResponse.json({ ok: true, accepted: 0, discarded })
     }
 
@@ -220,8 +259,12 @@ export async function POST(req: NextRequest) {
     if (lecturas.length > 0) {
       const { error: errLecturas } = await admin.rpc('registrar_lecturas', { p_lote: lecturas })
       if (errLecturas) console.error('[track] lecturas:', errLecturas.message)
-      if (rows.length === 0) return NextResponse.json({ ok: true, accepted: 0, discarded })
     }
+    if (hayCompartidos) {
+      const { error: errCompartidos } = await admin.rpc('compartidos_registrar', { p_lote: compartidos })
+      if (errCompartidos) console.error('[track] compartidos:', errCompartidos.message)
+    }
+    if (rows.length === 0) return NextResponse.json({ ok: true, accepted: 0, discarded })
 
     let { error } = await admin.from('analytics_events').insert(rows)
     if (error && faltaColumnaPais(error)) {

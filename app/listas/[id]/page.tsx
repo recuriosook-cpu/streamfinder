@@ -177,6 +177,7 @@ export default function ListPage() {
           <div className="shrink-0 flex items-center gap-3">
           <CompartirHistoria
             que="lista"
+            contenido={id}
             desde="lista"
             // `v` cambia con lo que se ve en la imagen: la pública se cachea un día.
             imagen={`/api/share/lista/${id}?v=${items.length}-${encodeURIComponent(list.title)}-${items.slice(0, 10).map(i => i.id).join('.')}`}

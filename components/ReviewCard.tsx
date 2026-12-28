@@ -476,18 +476,19 @@ function ReviewCard({
               ? `${authorUsername} gave "${mediaTitle}" ${ratingStr} on Glynbox`
               : `${authorUsername} le dio ${ratingStr} a "${mediaTitle}" en Glynbox`
             const excerpt = body ? body.slice(0, 100).trim() : ''
-            const waText = encodeURIComponent(
-              `${shareText}\n"${excerpt}${excerpt.length < (body?.length ?? 0) ? '...' : ''}"\n👉 ${reviewUrl}`
-            )
+            const whatsappText = (link: string) =>
+              `${shareText}\n"${excerpt}${excerpt.length < (body?.length ?? 0) ? '...' : ''}"\n👉 ${link}`
             const stars = rating ? '★'.repeat(Math.floor(rating)) + (rating % 1 >= 0.5 ? '½' : '') : ''
-            const tweetText = encodeURIComponent(en
+            const tweetText = en
               ? `My ${stars} review of "${mediaTitle}" on @Glynboxapp`
-              : `Mi reseña de ${stars} de "${mediaTitle}" en @Glynboxapp`)
+              : `Mi reseña de ${stars} de "${mediaTitle}" en @Glynboxapp`
             return (
               <ShareDropdown
-                whatsappUrl={`https://wa.me/?text=${waText}`}
-                twitterUrl={`https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(reviewUrl)}`}
-                copyUrl={reviewUrl}
+                tipo="resena"
+                contenido={id}
+                url={reviewUrl}
+                whatsappText={whatsappText}
+                tweetText={tweetText}
                 shareText={shareText}
                 align="left"
                 triggerClassName="text-[#A0A0B0] hover:text-zinc-300"

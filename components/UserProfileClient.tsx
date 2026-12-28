@@ -21,6 +21,7 @@ import VerifiedBadge from '@/components/VerifiedBadge'
 import { toast } from 'sonner'
 import { avisoDeLinks, esRechazoPorLinks, MENSAJE_SIN_LINKS } from '@/lib/sin-links'
 import CompartirHistoria from '@/components/CompartirHistoria'
+import { tocoCompartir } from '@/lib/compartir'
 import { acomodarTop } from '@/lib/top3'
 import { useCountry } from '@/context/CountryContext'
 import CompletarPerfil, { perfilCompleto } from '@/components/CompletarPerfil'
@@ -882,7 +883,8 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
     statImageUrl?: string,
   ) {
     if (!currentUserId) return
-    await supabase.from('shared_stats').insert({
+    const toque = tocoCompartir('estadistica', statType, currentUserId)
+    const { error } = await supabase.from('shared_stats').insert({
       user_id:       currentUserId,
       stat_type:     statType,
       stat_title:    statTitle,
@@ -890,6 +892,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
       stat_detail:   statDetail ?? null,
       stat_image_url: statImageUrl ?? null,
     })
+    if (!error) toque.eligio('feed')
     setSharedToast('¡Estadística compartida en tu feed!')
     setTimeout(() => setSharedToast(null), 3000)
   }
@@ -1278,6 +1281,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   {isOwner && (
                     <CompartirHistoria
                       que="top5"
+                      contenido={profile.id}
                       desde="perfil"
                       imagen="/api/share/top5?jpg=1"
                       mensaje="Mi Top 3 de Glynbox"

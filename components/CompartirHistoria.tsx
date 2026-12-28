@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { track } from '@/lib/analytics'
 import { useIdioma } from '@/components/useIdioma'
+import { marcarLink, type TipoCompartido } from '@/lib/compartir-datos'
+import { quienComparte, tocoCompartir } from '@/lib/compartir'
 
 /**
  * El botón de las historias de compartir (calificación, lista y top 5): pide
@@ -22,8 +24,14 @@ export const LINK_COMPARTIR = 'https://www.glynbox.com/descargar?src=compartir'
 type Que = 'calificacion' | 'lista' | 'top5' | 'que_veo_hoy' | 'guia'
 type Desde = 'ficha' | 'lista' | 'perfil' | 'que_veo_hoy' | 'guia'
 
+const TIPO: Record<Que, TipoCompartido> = {
+  calificacion: 'calificacion', lista: 'lista', top5: 'top3', que_veo_hoy: 'que_veo_hoy', guia: 'guia',
+}
+
 interface Props {
   que: Que
+  /** El id de lo que se comparte (en calificación y ¿Qué veo hoy?, `movie/603`). */
+  contenido: string
   desde: Desde
   imagen: string
   mensaje: string
@@ -36,18 +44,23 @@ interface Props {
   className?: string
 }
 
-export default function CompartirHistoria({ que, desde, imagen, mensaje, etiqueta, copiar, className }: Props) {
+export default function CompartirHistoria({ que, contenido, desde, imagen, mensaje, etiqueta, copiar, className }: Props) {
   const [armando, setArmando] = useState(false)
   const en = useIdioma() === 'en'
+  // De antes del toque: copiar el link tiene que ser apenas se toca.
+  const quien = useRef<string | null>(null)
+  useEffect(() => { void quienComparte().then(id => { quien.current = id }) }, [])
 
   async function compartir() {
     if (armando) return
     setArmando(true)
     track('compartir_abierto', { que, desde })
+    const toque = tocoCompartir(TIPO[que], contenido, quien.current)
     // Antes de bajar la imagen: el portapapeles pide que sea apenas se tocó.
     if (copiar) {
       try {
-        await navigator.clipboard.writeText(copiar)
+        await navigator.clipboard.writeText(marcarLink(copiar, 'link', quien.current))
+        toque.eligio('link')
         toast.success(en ? 'Link copied: paste it into your story with the link sticker' : 'Link copiado: pegalo en la historia con el sticker de enlace')
       } catch { /* sin permiso: se comparte igual */ }
     }
@@ -58,12 +71,13 @@ export default function CompartirHistoria({ que, desde, imagen, mensaje, etiquet
       const blob = await res.blob()
       const jpeg = blob.type === 'image/jpeg'
       const archivo = new File([blob], `glynbox-${que}.${jpeg ? 'jpg' : 'png'}`, { type: jpeg ? 'image/jpeg' : 'image/png' })
-      const texto = `${mensaje} ${LINK_COMPARTIR}`
+      const texto = `${mensaje} ${marcarLink(LINK_COMPARTIR, 'menu', quien.current)}`
 
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [archivo] })) {
         try {
           await navigator.share({ files: [archivo], text: texto })
           track('compartir_hecho', { que, desde, metodo: 'menu' })
+          toque.eligio('menu')
         } catch { /* cerró el menú */ }
         return
       }
@@ -75,6 +89,7 @@ export default function CompartirHistoria({ que, desde, imagen, mensaje, etiquet
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
       track('compartir_hecho', { que, desde, metodo: 'descarga' })
+      toque.eligio('descarga')
       toast.success(en ? 'Image downloaded: post it to your story' : 'Imagen descargada: subila a tu historia')
     } catch (err) {
       console.error('[CompartirHistoria]', err)

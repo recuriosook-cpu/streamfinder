@@ -148,6 +148,7 @@ export default async function GuideSlugPage(
             <div className="mt-5 flex items-center gap-5">
               <CompartirHistoria
                 que="guia"
+                contenido={guide.slug}
                 desde="guia"
                 // `v` cambia con cada edición: la imagen se cachea un día.
                 imagen={`/api/share/guia/${guide.slug}?jpg=1&v=${encodeURIComponent(guide.updatedAt)}`}
