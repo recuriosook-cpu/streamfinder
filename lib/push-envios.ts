@@ -1,7 +1,7 @@
 // SERVER-ONLY — lee y escribe `push_envios` con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { todasLasFilas } from './admin-filas'
+import { todasLasFilas } from './todas-las-filas'
 import { deleteDeadTokens, getExpoReceipts, type ExpoTicketRef } from './expo-push'
 
 /**
@@ -73,6 +73,7 @@ export async function usuariosConEnvioApagado(
       .from('profiles')
       .select('id')
       .eq(`notification_preferences->>${PREFERENCIA_DE[tipo]}`, 'false')
+      .order('id')
       .range(desde, desde + 999)
     if (error) throw new Error(error.message)
     for (const row of (data ?? []) as { id: string }[]) apagados.add(row.id)

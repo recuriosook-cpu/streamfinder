@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee perfiles, listas y tokens con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './todas-las-filas'
 import { ALL_PLATFORMS, PLATAFORMAS_GRANDES } from './providers'
 import { elegidasEnElPais, plataformasDelPais, type PlataformaPais } from './plataformas-pais'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage, type ExpoTicketRef } from './expo-push'
@@ -355,11 +356,17 @@ async function filasDe<T>(
   userId: string,
   orden?: string
 ): Promise<T[]> {
-  let q = admin.from(tabla).select(columnas).eq('user_id', userId).limit(5000)
-  if (orden) q = q.order(orden, { ascending: false })
-  const { data, error } = await q
-  if (error) throw new Error(`${tabla}: ${error.message}`)
-  return (data ?? []) as T[]
+  // En todas estas tablas, tipo + id del título no se repite para una persona.
+  const columnaId = tabla === 'push_semanal_enviados' ? 'tmdb_id' : 'media_id'
+  try {
+    return await todasLasFilas<T>((d, h) => {
+      let q = admin.from(tabla).select(columnas).eq('user_id', userId)
+      if (orden) q = q.order(orden, { ascending: false })
+      return q.order('media_type').order(columnaId).range(d, h)
+    })
+  } catch (e) {
+    throw new Error(`${tabla}: ${(e as Error).message}`)
+  }
 }
 
 function cuerpoDe(motivo: Motivo, plataforma: string, nombre: string, idioma: Idioma): string {
@@ -557,16 +564,10 @@ function tmdbCompartido(): Tmdb {
 
 /** Los títulos que salieron en "Ferlage te recomienda ver". */
 async function titulosRecomendados(admin: SupabaseClient): Promise<Set<string>> {
-  const { data, error } = await admin
-    .from('push_envios')
-    .select('media_type, tmdb_id')
-    .eq('tipo', 'recomendacion')
-    .eq('prueba', false)
-    .limit(5000)
-  if (error) throw new Error(`push_envios: ${error.message}`)
-  return new Set(
-    ((data ?? []) as { media_type: string; tmdb_id: number }[]).map(r => clave(r.media_type, r.tmdb_id))
-  )
+  const filas = await todasLasFilas<{ media_type: string; tmdb_id: number }>((d, h) =>
+    admin.from('push_envios').select('media_type, tmdb_id')
+      .eq('tipo', 'recomendacion').eq('prueba', false).order('id').range(d, h))
+  return new Set(filas.map(r => clave(r.media_type, r.tmdb_id)))
 }
 
 /**
@@ -602,6 +603,7 @@ export async function notificacionesDeLaSemana(
         .in('user_id', tanda)
         .gte('created_at', desde)
         .or('sin_push.eq.false,push_enviado_en.not.is.null')
+        .order('id')
         .range(desdeFila, desdeFila + 999)
       if (e) throw new Error(`notifications: ${e.message}`)
       for (const row of (data ?? []) as { user_id: string }[]) {
@@ -612,15 +614,15 @@ export async function notificacionesDeLaSemana(
 
     // Las armadas para cada persona. Sin la tabla (falta el SQL), no suman.
     for (const tabla of opciones.sinSemanal ? ['push_dia1_enviados'] : ['push_semanal_enviados', 'push_dia1_enviados']) {
-      const { data, error: e } = await admin
-        .from(tabla)
-        .select('user_id')
-        .in('user_id', tanda)
-        .gte('creado_en', desde)
-        .limit(5000)
-      if (faltaLaTabla(e)) continue
-      if (e) throw new Error(`${tabla}: ${e.message}`)
-      for (const row of (data ?? []) as { user_id: string }[]) {
+      let filas: { user_id: string }[]
+      try {
+        filas = await todasLasFilas((d, h) => admin.from(tabla).select('user_id')
+          .in('user_id', tanda).gte('creado_en', desde).order('user_id').order('creado_en').range(d, h))
+      } catch (e) {
+        if (faltaLaTabla(e as { code?: string; message: string })) continue
+        throw new Error(`${tabla}: ${(e as Error).message}`)
+      }
+      for (const row of filas) {
         cuenta.set(row.user_id, (cuenta.get(row.user_id) ?? 0) + 1)
       }
     }
@@ -632,7 +634,7 @@ export async function notificacionesDeLaSemana(
 async function tokensPorUsuario(admin: SupabaseClient, userId?: string): Promise<Map<string, string[]>> {
   const porUsuario = new Map<string, Set<string>>()
   for (let desde = 0; ; desde += 1000) {
-    let q = admin.from('user_devices').select('user_id, push_token').range(desde, desde + 999)
+    let q = admin.from('user_devices').select('user_id, push_token').order('push_token').range(desde, desde + 999)
     if (userId) q = q.eq('user_id', userId)
     const { data, error } = await q
     if (error) throw new Error(`user_devices: ${error.message}`)

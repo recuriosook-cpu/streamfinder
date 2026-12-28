@@ -151,6 +151,7 @@ export async function genteConTuGusto(
       .select('id, username, display_name, avatar_url, hide_activity, blocked_at')
       .not('avatar_url', 'is', null)
       .neq('avatar_url', '')
+      .order('id')
       .range(desde, desde + 999)
     if (error) throw new Error(`profiles: ${error.message}`)
     for (const p of (data ?? []) as PerfilFila[]) {

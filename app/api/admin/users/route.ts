@@ -170,7 +170,7 @@ async function fetchForUsers<T extends object>(
     let q = admin.from(table).select(columns)
     if (usarFiltro) q = q.in(idCol, ids)
 
-    const { data, error } = await q.range(from, from + LOTE - 1)
+    const { data, error } = await q.order(idCol).range(from, from + LOTE - 1)
 
     // Un error acá no puede tumbar el panel entero: si la vista o la tabla no
     // existen todavía, se devuelve lo que haya y las columnas quedan vacías.

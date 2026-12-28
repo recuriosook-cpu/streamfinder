@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Check, CheckCheck } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
+import { todasLasFilas } from '@/lib/todas-las-filas'
 import { sinEstrenar, type TmdbSeason } from '@/lib/seasons'
 import { claveCapitulo, progresoSerie, textoProgreso } from '@/lib/episodios-vistos'
 import { useIdioma } from '@/components/useIdioma'
@@ -42,13 +43,15 @@ export function EpisodiosVistosProvider({ serieId, children }: { serieId: number
     const traer = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return { user: null, filas: [] }
-      const { data, error } = await supabase
+      // De a páginas: hay series con más de 1.000 capítulos.
+      const filas = await todasLasFilas<{ temporada: number; capitulo: number }>((d, h) => supabase
         .from('episodios_vistos')
         .select('temporada, capitulo')
         .eq('user_id', user.id)
         .eq('serie_id', serieId)
-      if (error) console.error('[episodios_vistos] traer:', error)
-      return { user: user.id, filas: (data ?? []) as { temporada: number; capitulo: number }[] }
+        .order('temporada').order('capitulo').range(d, h)
+      ).catch(e => { console.error('[episodios_vistos] traer:', e); return [] })
+      return { user: user.id, filas }
     }
     traer()
       .then(({ user, filas }) => {

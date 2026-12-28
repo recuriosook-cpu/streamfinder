@@ -9,6 +9,7 @@ import {
   Pencil, Check, Share2, Ban, Trophy,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
+import { todasLasFilas } from '@/lib/todas-las-filas'
 import { useBlockedUsers } from '@/lib/use-blocked-users'
 import { getPosterUrl } from '@/lib/tmdb'
 import { getLevelInfo } from '@/lib/points'
@@ -759,34 +760,33 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
 
     // ── Weekly minutes ─────────────────────────────────────────────
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
-    supabase
+    todasLasFilas<{ runtime: number | null }>((d, h) => supabase
       .from('watched')
       .select('runtime')
       .eq('user_id', profile.id)
       .gte('watched_at', weekAgo)
-      .range(0, 9999)
-      .then(({ data }) => {
-        const mins = (data ?? []).reduce((acc: number, r: { runtime: number | null }) => acc + (r.runtime ?? 0), 0)
-        setWeeklyMinutes(mins)
-      })
+      .order('id').range(d, h))
+      .then(filas => setWeeklyMinutes(filas.reduce((acc, r) => acc + (r.runtime ?? 0), 0)))
+      .catch(e => console.error('[perfil] minutos:', e))
 
     // ── Monthly activity (last 12 months) ─────────────────────────
     const twelveMonthsAgo = new Date()
     twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 11)
     twelveMonthsAgo.setDate(1)
-    const { data: watchedDates } = await supabase
+    const watchedDates = await todasLasFilas<{ watched_at: string }>((d, h) => supabase
       .from('watched')
       .select('watched_at')
       .eq('user_id', profile.id)
       .gte('watched_at', twelveMonthsAgo.toISOString())
-      .range(0, 9999)
+      .order('id').range(d, h)
+    ).catch(e => { console.error('[perfil] actividad:', e); return [] })
     const monthly = Array.from({ length: 12 }, (_, i) => {
       const d = new Date(); d.setMonth(d.getMonth() - (11 - i))
       const m = d.getMonth(); const y = d.getFullYear()
       return {
         month: d.toLocaleString('es-AR', { month: 'short' }),
         year: y,
-        count: (watchedDates ?? []).filter((w: { watched_at: string }) => {
+        count: watchedDates.filter(w => {
           const wd = new Date(w.watched_at)
           return wd.getMonth() === m && wd.getFullYear() === y
         }).length,
@@ -795,15 +795,18 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
     setMonthlyData(monthly)
 
     // ── Best / worst rated ──────────────────────────────────────────
-    const { data: ratingsData } = await supabase
+    // Una de cada punta: bajar todas cortaba en 1.000 y la peor salía mal.
+    const extremo = (ascending: boolean) => supabase
       .from('ratings')
       .select('media_id, media_type, title, poster_path, rating')
       .eq('user_id', profile.id)
-      .order('rating', { ascending: false })
-      .range(0, 9999)
-    if (ratingsData?.length) {
-      const top = ratingsData[0] as { media_id: number; media_type: string; title: string; poster_path: string | null; rating: number }
-      const low = ratingsData[ratingsData.length - 1] as typeof top
+      .not('rating', 'is', null)
+      .order('rating', { ascending }).order('id', { ascending })
+      .limit(1).maybeSingle()
+    const [mejor, peor] = await Promise.all([extremo(false), extremo(true)])
+    if (mejor.data && peor.data) {
+      const top = mejor.data as { media_id: number; media_type: string; title: string; poster_path: string | null; rating: number }
+      const low = peor.data as typeof top
       setExtTopRating({ title: top.title, posterPath: top.poster_path, rating: top.rating, mediaId: top.media_id, mediaType: top.media_type })
       setExtLowRating({ title: low.title, posterPath: low.poster_path, rating: low.rating, mediaId: low.media_id, mediaType: low.media_type })
     }

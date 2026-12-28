@@ -38,6 +38,7 @@
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from '../lib/todas-las-filas'
 import { writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -115,9 +116,9 @@ function leerAsunto(): 1 | 2 | 3 {
 async function vistos(db: SupabaseClient, userId: string): Promise<Set<string>> {
   const out = new Set<string>()
   for (const tabla of ['watched', 'ratings', 'reviews']) {
-    const { data, error } = await db.from(tabla).select('media_id, media_type').eq('user_id', userId).limit(5000)
-    if (error) throw new Error(`${tabla}: ${error.message}`)
-    for (const f of (data ?? []) as { media_id: number; media_type: string }[]) out.add(`${f.media_type}:${f.media_id}`)
+    const filas = await todasLasFilas<{ media_id: number; media_type: string }>((d, h) =>
+      db.from(tabla).select('media_id, media_type').eq('user_id', userId).order('id').range(d, h))
+    for (const f of filas) out.add(`${f.media_type}:${f.media_id}`)
   }
   return out
 }

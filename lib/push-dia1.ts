@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee altas, perfiles, eventos y tokens con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './todas-las-filas'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage } from './expo-push'
 import { envioApagado, faltaLaTabla } from './push-envios'
 import { idiomaTmdb, idiomasDe, type Idioma } from './idioma'
@@ -222,9 +223,12 @@ function cuerpoDe(nombre: string, plataforma: string, porNombre: string, idioma:
 type Fila = { media_id: number; media_type: string }
 
 async function filasDe<T>(admin: SupabaseClient, tabla: string, columnas: string, userId: string): Promise<T[]> {
-  const { data, error } = await admin.from(tabla).select(columnas).eq('user_id', userId).limit(5000)
-  if (error) throw new Error(`${tabla}: ${error.message}`)
-  return (data ?? []) as T[]
+  try {
+    return await todasLasFilas<T>((d, h) =>
+      admin.from(tabla).select(columnas).eq('user_id', userId).order('media_type').order('media_id').range(d, h))
+  } catch (e) {
+    throw new Error(`${tabla}: ${(e as Error).message}`)
+  }
 }
 
 async function elegirDia1(
@@ -288,13 +292,10 @@ async function elegirDia1(
 async function tokensDe(admin: SupabaseClient, ids: string[]): Promise<Map<string, string[]>> {
   const porUsuario = new Map<string, Set<string>>()
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await admin
-      .from('user_devices')
-      .select('user_id, push_token')
-      .in('user_id', ids.slice(i, i + 200))
-      .limit(5000)
-    if (error) throw new Error(`user_devices: ${error.message}`)
-    for (const row of (data ?? []) as { user_id: string; push_token: string | null }[]) {
+    const filas = await todasLasFilas<{ user_id: string; push_token: string | null }>((d, h) =>
+      admin.from('user_devices').select('user_id, push_token')
+        .in('user_id', ids.slice(i, i + 200)).order('push_token').range(d, h))
+    for (const row of filas) {
       if (!row.push_token) continue
       const set = porUsuario.get(row.user_id) ?? new Set<string>()
       set.add(row.push_token)
@@ -317,23 +318,35 @@ async function perfilesDe(admin: SupabaseClient, ids: string[]): Promise<PerfilD
   return perfiles
 }
 
-/** Quiénes ya usaron la app o la web desde cada momento. */
+/**
+ * Quiénes ya usaron la app o la web desde cada momento.
+ *
+ * Una persona puede tener cientos de eventos y PostgREST corta en 1.000 filas:
+ * cuando una respuesta viene llena, se saca a los que ya aparecieron y se
+ * vuelve a preguntar por el resto. Se pregunta por separado para cada momento
+ * (la medianoche de cada huso): así toda fila que vuelve es de alguien activo.
+ */
 async function activosDesde(admin: SupabaseClient, desde: Map<string, number>): Promise<Set<string>> {
   const activos = new Set<string>()
-  const ids = [...desde.keys()]
-  if (ids.length === 0) return activos
-  const minimo = new Date(Math.min(...desde.values())).toISOString()
-  for (let i = 0; i < ids.length; i += 100) {
-    const { data, error } = await admin
-      .from('analytics_events')
-      .select('user_id, created_at')
-      .in('user_id', ids.slice(i, i + 100))
-      .eq('is_bot', false)
-      .gte('created_at', minimo)
-      .limit(10000)
-    if (error) throw new Error(`analytics_events: ${error.message}`)
-    for (const row of (data ?? []) as { user_id: string; created_at: string }[]) {
-      if (Date.parse(row.created_at) >= (desde.get(row.user_id) ?? Infinity)) activos.add(row.user_id)
+  const porMomento = new Map<number, string[]>()
+  for (const [id, ms] of desde) porMomento.set(ms, [...(porMomento.get(ms) ?? []), id])
+  for (const [ms, ids] of porMomento) {
+    for (let i = 0; i < ids.length; i += 100) {
+      let faltan = ids.slice(i, i + 100)
+      while (faltan.length > 0) {
+        const { data, error } = await admin
+          .from('analytics_events')
+          .select('user_id')
+          .in('user_id', faltan)
+          .eq('is_bot', false)
+          .gte('created_at', new Date(ms).toISOString())
+          .limit(1000)
+        if (error) throw new Error(`analytics_events: ${error.message}`)
+        const filas = (data ?? []) as { user_id: string }[]
+        for (const row of filas) activos.add(row.user_id)
+        if (filas.length < 1000) break
+        faltan = faltan.filter(id => !activos.has(id))
+      }
     }
   }
   return activos
@@ -372,20 +385,21 @@ export async function correrDia1(admin: SupabaseClient, ahora = Date.now()): Pro
   const { error: tablaError } = await admin.from('push_dia1_enviados').select('user_id', { head: true }).limit(1)
   if (faltaLaTabla(tablaError)) throw new Error('Falta correr supabase-push-dia1-2026-10.sql.')
 
-  const { data: altas, error: altasError } = await admin
-    .from('usuarios_alta')
-    .select('id, created_at')
-    .gte('created_at', new Date(ahora - ALTAS_DESDE_MS).toISOString())
-    .limit(5000)
-  if (altasError) throw new Error(`usuarios_alta: ${altasError.message}`)
-  resumen.altas = altas?.length ?? 0
-  if (!altas?.length) return resumen
+  // Todas, de a páginas: con más de 1.000 altas en 3 días venían sólo las más
+  // nuevas, y a 702 personas (17/11 al 28/12/2026) no se las llegó a mirar.
+  const altas = await todasLasFilas<{ id: string; created_at: string }>((d, h) =>
+    admin.from('usuarios_alta').select('id, created_at')
+      .gte('created_at', new Date(ahora - ALTAS_DESDE_MS).toISOString())
+      .lte('created_at', new Date(ahora).toISOString())
+      .order('created_at').order('id').range(d, h))
+  resumen.altas = altas.length
+  if (altas.length === 0) return resumen
 
   const perfiles = new Map((await perfilesDe(admin, altas.map(a => a.id))).map(p => [p.id, p]))
 
   // El día siguiente al alta, entre las 20 y las 23 de su país.
   const enHora: { perfil: PerfilDia1; medianocheMs: number }[] = []
-  for (const alta of altas as { id: string; created_at: string }[]) {
+  for (const alta of altas) {
     const perfil = perfiles.get(alta.id)
     if (!perfil) continue
     const zona = zonaDe(perfil.country)
@@ -406,12 +420,16 @@ export async function correrDia1(admin: SupabaseClient, ahora = Date.now()): Pro
   const prendidos = conAparato.filter(e => !envioApagado(e.perfil.notification_preferences, 'dia1'))
   resumen.apagada = conAparato.length - prendidos.length
 
-  const { data: enviadas, error: enviadasError } = await admin
-    .from('push_dia1_enviados')
-    .select('user_id')
-    .in('user_id', prendidos.map(e => e.perfil.id))
-  if (enviadasError) throw new Error(`push_dia1_enviados: ${enviadasError.message}`)
-  const yaEnviadas = new Set(((enviadas ?? []) as { user_id: string }[]).map(r => r.user_id))
+  // De a 100: con cientos de ids, la URL de un solo pedido es demasiado larga.
+  const yaEnviadas = new Set<string>()
+  for (let i = 0; i < prendidos.length; i += 100) {
+    const { data: enviadas, error: enviadasError } = await admin
+      .from('push_dia1_enviados')
+      .select('user_id')
+      .in('user_id', prendidos.slice(i, i + 100).map(e => e.perfil.id))
+    if (enviadasError) throw new Error(`push_dia1_enviados: ${enviadasError.message}`)
+    for (const r of (enviadas ?? []) as { user_id: string }[]) yaEnviadas.add(r.user_id)
+  }
   const nuevos = prendidos.filter(e => !yaEnviadas.has(e.perfil.id))
   resumen.yaEnviada = prendidos.length - nuevos.length
 

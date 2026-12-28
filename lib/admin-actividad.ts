@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { todasLasFilas } from './admin-filas'
+import { todasLasFilas } from './todas-las-filas'
 
 /**
  * Actividad por usuario para /api/admin/users, de los resúmenes de eventos

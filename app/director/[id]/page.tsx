@@ -182,13 +182,16 @@ export default async function DirectorPage({ params }: Props) {
           .in('media_id', movieIds).eq('media_type', 'movie')
       : Promise.resolve({ count: 0, data: [] }),
     movieIds.length > 0
-      ? supabase.from('ratings').select('rating').in('media_id', movieIds).eq('media_type', 'movie')
+      // El promedio por título ya calculado, el mismo de las fichas. Bajar las
+      // filas de `ratings` cortaba en 1.000 y contaba los toques del onboarding.
+      ? supabase.from('ficha_glynbox').select('notas, promedio').in('media_id', movieIds).eq('media_type', 'movie').gt('notas', 0)
       : Promise.resolve({ data: [] }),
   ])
   const glynboxViewers  = watchedRes.count ?? 0
-  const glynboxRatings  = (ratingsRes.data ?? []) as { rating: number }[]
-  const glynboxAvgRaw   = glynboxRatings.length > 0
-    ? glynboxRatings.reduce((s, r) => s + r.rating, 0) / glynboxRatings.length
+  const glynboxNotas    = (ratingsRes.data ?? []) as { notas: number; promedio: number | string | null }[]
+  const glynboxVotos    = glynboxNotas.reduce((s, r) => s + r.notas, 0)
+  const glynboxAvgRaw   = glynboxVotos > 0
+    ? glynboxNotas.reduce((s, r) => s + Number(r.promedio ?? 0) * r.notas, 0) / glynboxVotos
     : null
 
   const personAgeVal = personAge(person.birthday, person.deathday)
@@ -398,7 +401,7 @@ export default async function DirectorPage({ params }: Props) {
                         <p className="text-xs text-[#A0A0B0]">vs {(avgRating / 2).toFixed(1)} TMDB</p>
                       )}
                     </div>
-                    <p className="text-xs text-[#A0A0B0]">calificación media en Glynbox ({glynboxRatings.length} votos)</p>
+                    <p className="text-xs text-[#A0A0B0]">calificación media en Glynbox ({glynboxVotos} votos)</p>
                   </div>
                 </div>
               )}

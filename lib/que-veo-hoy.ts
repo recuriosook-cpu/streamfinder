@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee calificaciones y plataformas con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './todas-las-filas'
 import { plataformasDe } from './resumen-semanal'
 import { idiomaTmdb, type Idioma } from './idioma'
 import { elegidasEnElPais, plataformasDelPais } from './plataformas-pais'
@@ -394,12 +395,17 @@ export async function queVeoHoy(
   }
   if (admin && opts.userId) {
     const uid = opts.userId
+    type N = { media_type: string; media_id: number; rating: number | string | null; title: string | null }
+    // Si una lectura falla se sigue sin eso, como antes: es una sugerencia.
+    const sinEso = (e: unknown) => { console.error('[que-veo-hoy]', (e as Error).message); return [] }
     const [perfil, notas, vistas, resenas] = await Promise.all([
       admin.from('profiles').select('favorite_platforms, favorite_genres').eq('id', uid).maybeSingle(),
-      admin.from('ratings').select('media_type, media_id, rating, title').eq('user_id', uid)
-        .order('rating', { ascending: false }).order('rated_at', { ascending: false }).limit(1000),
-      admin.from('watched').select('media_type, media_id').eq('user_id', uid).limit(5000),
-      admin.from('reviews').select('media_type, media_id').eq('user_id', uid).limit(5000),
+      todasLasFilas<N>((d, h) => admin.from('ratings').select('media_type, media_id, rating, title').eq('user_id', uid)
+        .order('rating', { ascending: false }).order('rated_at', { ascending: false }).order('id').range(d, h)).catch(sinEso),
+      todasLasFilas<{ media_type: string; media_id: number }>((d, h) =>
+        admin.from('watched').select('media_type, media_id').eq('user_id', uid).order('id').range(d, h)).catch(sinEso),
+      todasLasFilas<{ media_type: string; media_id: number }>((d, h) =>
+        admin.from('reviews').select('media_type, media_id').eq('user_id', uid).order('id').range(d, h)).catch(sinEso),
     ])
     const fila = perfil.data as { favorite_platforms: string[] | null; favorite_genres: string[] | null } | null
     const favoritas = fila?.favorite_platforms ?? null
@@ -417,15 +423,13 @@ export async function queVeoHoy(
         logos.set(id, p.logoPath ?? p.fallbackLogoPath ?? null)
       }
     }
-    type N = { media_type: string; media_id: number; rating: number | string | null; title: string | null }
-    for (const n of (notas.data ?? []) as N[]) {
+    for (const n of notas) {
       marcados.add(clave(n.media_type, n.media_id))
       if (Number(n.rating) >= 4 && (n.media_type === 'movie' || n.media_type === 'tv') && n.title) {
         semillas.push({ tipo: n.media_type, id: n.media_id, titulo: n.title })
       }
     }
-    for (const f of [...((vistas.data ?? []) as { media_type: string; media_id: number }[]),
-      ...((resenas.data ?? []) as { media_type: string; media_id: number }[])]) {
+    for (const f of [...vistas, ...resenas]) {
       marcados.add(clave(f.media_type, f.media_id))
     }
   }

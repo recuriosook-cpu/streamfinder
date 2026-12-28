@@ -10,6 +10,7 @@ import { usePlataformasPais } from '@/lib/use-plataformas-pais'
 import { plataformasAMostrar, plataformaDeId } from '@/lib/plataformas-pais'
 import { useCountry } from '@/context/CountryContext'
 import { createClient } from '@/lib/supabase'
+import { todasLasFilas } from '@/lib/todas-las-filas'
 import CountrySelector from '@/components/CountrySelector'
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -204,14 +205,13 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
   useEffect(() => {
     if (!hideWatched || !currentUserId || watchedLoadedRef.current) return
     watchedLoadedRef.current = true
-    createClient()
-      .from('watched')
-      .select('media_id, media_type')
-      .eq('user_id', currentUserId)
-      .then(({ data }) => {
-        setWatchedSet(new Set(
-          (data ?? []).map((w: { media_id: number; media_type: string }) => `${w.media_type}:${w.media_id}`)
-        ))
+    const supabase = createClient()
+    todasLasFilas<{ media_id: number; media_type: string }>((d, h) =>
+      supabase.from('watched').select('media_id, media_type').eq('user_id', currentUserId).order('id').range(d, h))
+      .then(vistas => setWatchedSet(new Set(vistas.map(w => `${w.media_type}:${w.media_id}`))))
+      .catch(e => {
+        console.error('[que-ver] vistas:', e)
+        watchedLoadedRef.current = false
       })
   }, [currentUserId, hideWatched])
 

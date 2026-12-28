@@ -12,6 +12,7 @@ import StarDisplay from '@/components/StarDisplay'
 import { useCountry } from '@/context/CountryContext'
 import { usePlataformasPais } from '@/lib/use-plataformas-pais'
 import { createClient } from '@/lib/supabase'
+import { todasLasFilas } from '@/lib/todas-las-filas'
 import type { User } from '@supabase/supabase-js'
 import HeroCarousel, { type HeroSlide } from '@/components/HeroCarousel'
 import VerifiedBadge from '@/components/VerifiedBadge'
@@ -1065,17 +1066,20 @@ export default function HomeClient() {
     const genreIds = favoriteGenres.map(g => GENRE_TO_ID[g]).filter(Boolean).slice(0, 3)
     Promise.all([
       fetch(`${TMDB}/discover/movie?api_key=${TMDB_KEY}&language=es-AR&sort_by=vote_average.desc&vote_count.gte=300&with_genres=${genreIds.join(',')}&page=1`).then(r => r.ok ? r.json() : { results: [] }),
-      supabase.from('watched').select('media_id, media_type').eq('user_id', user.id).range(0, 9999),
-      supabase.from('watchlist').select('media_id, media_type').eq('user_id', user.id).range(0, 9999),
-      supabase.from('favorites').select('media_id, media_type').eq('user_id', user.id).range(0, 9999),
-    ]).then(([data, watchedRes, watchlistRes, favoritesRes]) => {
+      todasLasFilas<{ media_id: number; media_type: string }>((d, h) =>
+        supabase.from('watched').select('media_id, media_type').eq('user_id', user.id).order('id').range(d, h)),
+      todasLasFilas<{ media_id: number; media_type: string }>((d, h) =>
+        supabase.from('watchlist').select('media_id, media_type').eq('user_id', user.id).order('id').range(d, h)),
+      todasLasFilas<{ media_id: number; media_type: string }>((d, h) =>
+        supabase.from('favorites').select('media_id, media_type').eq('user_id', user.id).order('id').range(d, h)),
+    ]).then(([data, vistas, guardadas, favoritas]) => {
       // Composite key "media_type:media_id" avoids false exclusions from cross-type ID collisions
       type Row = { media_id: number; media_type: string }
       const toKey = (r: Row) => `${r.media_type}:${r.media_id}`
       const excludedSet = new Set<string>([
-        ...(watchedRes.data   ?? []).map(toKey),
-        ...(watchlistRes.data ?? []).map(toKey),
-        ...(favoritesRes.data ?? []).map(toKey),
+        ...vistas.map(toKey),
+        ...guardadas.map(toKey),
+        ...favoritas.map(toKey),
       ])
       type M = { id: number; title: string; poster_path: string | null; release_date?: string; vote_average: number; genre_ids: number[] }
       const items: ForYouItem[] = ((data.results ?? []) as M[])

@@ -165,7 +165,8 @@ export async function novedadesDeFamosos(
   resumen: ResumenFamosos
 ): Promise<Novedad[]> {
   const seguimientos = await todos<Seguimiento>(desde =>
-    admin.from('followed_actors').select('user_id, actor_id, actor_name, birthday, actor_photo').range(desde, desde + 999)
+    admin.from('followed_actors').select('user_id, actor_id, actor_name, birthday, actor_photo')
+      .order('user_id').order('actor_id').range(desde, desde + 999)
   )
   const seguidores = new Map<number, string[]>()
   const nombres = new Map<number, string>()
@@ -184,17 +185,29 @@ export async function novedadesDeFamosos(
   )
   if (altaError) throw new Error(`famosos: ${altaError.message}`)
 
-  const [famosos, vistos] = await Promise.all([
-    todos<{ person_id: number; sembrado_en: string | null }>(desde =>
-      admin.from('famosos').select('person_id, sembrado_en').in('person_id', ids).range(desde, desde + 999)
-    ),
-    todos<FilaCredito>(desde =>
-      admin.from('famosos_creditos')
-        .select('person_id, media_type, media_id, rol, titulo_es, titulo_en, poster_path, fecha, estreno_avisado')
-        .in('person_id', ids)
-        .range(desde, desde + 999)
-    ),
-  ])
+  // De a 100 famosos y con orden fijo: sin orden, las páginas se pisaban y el
+  // 28/12/2026 faltaban 18.143 de 83.377 créditos, que parecían nuevos.
+  const famosos: { person_id: number; sembrado_en: string | null }[] = []
+  const vistos: FilaCredito[] = []
+  const tandas: number[][] = []
+  for (let i = 0; i < ids.length; i += 100) tandas.push(ids.slice(i, i + 100))
+  await enParalelo(tandas, 4, async tanda => {
+    const [f, v] = await Promise.all([
+      todos<{ person_id: number; sembrado_en: string | null }>(desde =>
+        admin.from('famosos').select('person_id, sembrado_en').in('person_id', tanda)
+          .order('person_id').range(desde, desde + 999)
+      ),
+      todos<FilaCredito>(desde =>
+        admin.from('famosos_creditos')
+          .select('person_id, media_type, media_id, rol, titulo_es, titulo_en, poster_path, fecha, estreno_avisado')
+          .in('person_id', tanda)
+          .order('person_id').order('media_type').order('media_id')
+          .range(desde, desde + 999)
+      ),
+    ])
+    famosos.push(...f)
+    vistos.push(...v)
+  })
   const sembrado = new Map(famosos.map(f => [f.person_id, f.sembrado_en !== null]))
   const vistosPor = new Map<number, Map<string, FilaCredito>>()
   for (const v of vistos) {

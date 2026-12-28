@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Users, LogIn, Heart, MessageCircle, Bookmark, Plus, Check, BarChart2, Sparkles, Zap, Trophy, List, Star } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
+import { todasLasFilas } from '@/lib/todas-las-filas'
 import StarDisplay from '@/components/StarDisplay'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import type { User } from '@supabase/supabase-js'
@@ -1197,21 +1198,22 @@ export default function ComunidadPage() {
     if (!currentUserId) { setAchievementsLoaded(true); return }
     setAchievementsLoading(true)
     const uid = currentUserId
-    const [totalRes, moviesRes, tvRes, reviewsRes, followingRes, followersRes, reviewBodiesRes, watchedItemsRes] = await Promise.all([
+    type WRow = { media_id: number; media_type: string; genre_ids: number[] | null }
+    const [totalRes, moviesRes, tvRes, reviewsRes, followingRes, followersRes, reviewBodies, watchedRows] = await Promise.all([
       supabase.from('watched').select('*', { count: 'exact', head: true }).eq('user_id', uid),
       supabase.from('watched').select('*', { count: 'exact', head: true }).eq('user_id', uid).eq('media_type', 'movie'),
       supabase.from('watched').select('*', { count: 'exact', head: true }).eq('user_id', uid).eq('media_type', 'tv'),
       supabase.from('reviews').select('*', { count: 'exact', head: true }).eq('user_id', uid),
       supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', uid),
       supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', uid),
-      supabase.from('reviews').select('body').eq('user_id', uid).range(0, 9999),
-      supabase.from('watched').select('media_id, media_type, genre_ids').eq('user_id', uid).range(0, 9999),
+      todasLasFilas<{ body: string | null }>((d, h) =>
+        supabase.from('reviews').select('body').eq('user_id', uid).order('id').range(d, h)).catch(() => []),
+      todasLasFilas<WRow>((d, h) =>
+        supabase.from('watched').select('media_id, media_type, genre_ids').eq('user_id', uid).order('id').range(d, h)).catch(() => []),
     ])
     const totalWatched = totalRes.count ?? 0, totalMovies = moviesRes.count ?? 0, totalTV = tvRes.count ?? 0
     const totalReviews = reviewsRes.count ?? 0, totalFollowing = followingRes.count ?? 0, totalFollowers = followersRes.count ?? 0
-    const longReviews = (reviewBodiesRes.data ?? []).filter(r => (r.body?.length ?? 0) >= 200).length
-    type WRow = { media_id: number; media_type: string; genre_ids: number[] | null }
-    const watchedRows = (watchedItemsRes.data ?? []) as WRow[]
+    const longReviews = reviewBodies.filter(r => (r.body?.length ?? 0) >= 200).length
     const toFetch = new Map<string, { media_id: number; media_type: string }>()
     for (const row of watchedRows) {
       const key = `${row.media_type}:${row.media_id}`

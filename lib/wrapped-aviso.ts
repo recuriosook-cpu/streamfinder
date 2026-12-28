@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee perfiles y tokens con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './todas-las-filas'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage } from './expo-push'
 import { envioApagado, faltaLaTabla } from './push-envios'
 import { idiomasDe, type Idioma } from './idioma'
@@ -132,15 +133,15 @@ export async function correrAvisoWrapped(
   for (let i = 0; i < ids.length; i += 200) {
     const tanda = ids.slice(i, i + 200)
     const [aparatos, perfiles, ya] = await Promise.all([
-      admin.from('user_devices').select('user_id, push_token').in('user_id', tanda),
+      todasLasFilas<{ user_id: string; push_token: string | null }>((d, h) => admin.from('user_devices')
+        .select('user_id, push_token').in('user_id', tanda).order('push_token').range(d, h)),
       admin.from('profiles').select('id, notification_preferences').in('id', tanda),
       admin.from('push_wrapped_enviados').select('user_id').eq('anio', anio).in('user_id', tanda),
     ])
-    if (aparatos.error) throw new Error(`user_devices: ${aparatos.error.message}`)
     if (perfiles.error) throw new Error(`profiles: ${perfiles.error.message}`)
     if (faltaLaTabla(ya.error)) throw new Error('Falta correr supabase-generos-y-aviso-wrapped-2026-11.sql.')
     if (ya.error) throw new Error(`push_wrapped_enviados: ${ya.error.message}`)
-    for (const r of (aparatos.data ?? []) as { user_id: string; push_token: string | null }[]) {
+    for (const r of aparatos) {
       if (!r.push_token) continue
       const lista = tokens.get(r.user_id) ?? []
       if (!lista.includes(r.push_token)) lista.push(r.push_token)

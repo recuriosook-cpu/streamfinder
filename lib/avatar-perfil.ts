@@ -30,6 +30,7 @@
 import { createHash } from 'node:crypto'
 import sharp from 'sharp'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './todas-las-filas'
 
 export const BUCKET_AVATARES = 'avatars'
 
@@ -110,14 +111,13 @@ type Resumen = { optimizados: number; fallidos: string[]; borrados: number }
 export async function optimizarAvataresPendientes(db: SupabaseClient): Promise<Resumen> {
   const resumen: Resumen = { optimizados: 0, fallidos: [], borrados: 0 }
 
-  const { data: perfiles, error } = await db
-    .from('profiles')
-    .select('id, avatar_url')
-    .like('avatar_url', `%${PREFIJO_URL}%`)
-  if (error) throw new Error(`profiles: ${error.message}`)
+  // Todos, de a páginas. Con sólo los primeros 1.000, las fotos de los demás
+  // parecerían sin dueño y se borrarían más abajo.
+  const perfiles = await todasLasFilas<{ id: string; avatar_url: string }>((d, h) =>
+    db.from('profiles').select('id, avatar_url').like('avatar_url', `%${PREFIJO_URL}%`).order('id').range(d, h))
 
   const enUso = new Set<string>()
-  for (const p of perfiles ?? []) {
+  for (const p of perfiles) {
     const ruta = rutaDeAvatar(p.avatar_url)
     if (!ruta) continue
     if (esAvatarOptimizado(ruta)) { enUso.add(ruta); continue }
@@ -135,12 +135,11 @@ export async function optimizarAvataresPendientes(db: SupabaseClient): Promise<R
 
   const viejos: string[] = []
   const limite = Date.now() - GRACIA_MS
-  const listar = (prefijo: string) =>
-    db.storage.from(BUCKET_AVATARES).list(prefijo, { limit: 1000 })
+  const listar = (prefijo: string, offset = 0) =>
+    db.storage.from(BUCKET_AVATARES).list(prefijo, { limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } })
 
-  const { data: raiz, error: errRaiz } = await listar('')
-  if (errRaiz) throw new Error(`Storage: ${errRaiz.message}`)
-  for (const item of raiz ?? []) {
+  const raiz = await todasLasFilas<NonNullable<Awaited<ReturnType<typeof listar>>['data']>[number]>(d => listar('', d))
+  for (const item of raiz) {
     // Sin `id` es una carpeta (la de un usuario); con `id`, un archivo suelto.
     const archivos = item.id ? [{ ...item, name: '' }] : (await listar(item.name)).data ?? []
     for (const a of archivos) {

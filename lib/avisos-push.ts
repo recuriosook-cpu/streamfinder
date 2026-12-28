@@ -1,6 +1,7 @@
 // SERVER-ONLY — escribe `notifications` y manda push con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './todas-las-filas'
 import { buildNotificationContent, type DatosAviso, type NotificationRow } from './notification-content'
 import { idiomasDe } from './idioma'
 import { sendPushToUser } from './send-push-notification'
@@ -77,6 +78,7 @@ async function yaAvisadas(admin: SupabaseClient, novedades: Novedad[]): Promise<
         .select('user_id, type, entity_id, created_at')
         .in('user_id', usuarios.slice(i, i + 100))
         .in('type', TIPOS)
+        .order('id')
         .range(desde, desde + 999)
       if (error) throw new Error(`notifications: ${error.message}`)
       for (const r of (data ?? []) as { user_id: string; type: string; entity_id: string | null; created_at: string }[]) {
@@ -98,14 +100,12 @@ async function pushesRecientes(
   const desdeDia = new Date(ahora - DIA_MS).toISOString()
   const cuenta = new Map<string, { dia: number; semana: number }>()
   for (let i = 0; i < usuarios.length; i += 100) {
-    const { data, error } = await admin
-      .from('notifications')
-      .select('user_id, push_enviado_en')
-      .in('user_id', usuarios.slice(i, i + 100))
-      .gte('push_enviado_en', new Date(ahora - 7 * DIA_MS).toISOString())
-      .limit(5000)
-    if (error) throw new Error(`notifications: ${error.message}`)
-    for (const r of (data ?? []) as { user_id: string; push_enviado_en: string }[]) {
+    const filas = await todasLasFilas<{ user_id: string; push_enviado_en: string }>((d, h) =>
+      admin.from('notifications').select('user_id, push_enviado_en')
+        .in('user_id', usuarios.slice(i, i + 100))
+        .gte('push_enviado_en', new Date(ahora - 7 * DIA_MS).toISOString())
+        .order('id').range(d, h))
+    for (const r of filas) {
       const c = cuenta.get(r.user_id) ?? { dia: 0, semana: 0 }
       c.semana++
       if (r.push_enviado_en >= desdeDia) c.dia++

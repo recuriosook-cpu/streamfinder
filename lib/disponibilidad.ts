@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee y escribe con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './todas-las-filas'
 import type { Novedad } from './avisos-push'
 import { enParalelo, tmdbConEstado, tmdbJson } from './cron-tmdb'
 import { plataformasDe } from './resumen-semanal'
@@ -222,11 +223,13 @@ export async function novedadesPendientes(admin: SupabaseClient): Promise<{ nove
   const vistos = new Set<string>()
   for (let i = 0; i < filas.length; i += 100) {
     const tanda = filas.slice(i, i + 100)
-    const { data, error } = await admin.from('watched').select('user_id, media_type, media_id')
-      .in('user_id', [...new Set(tanda.map(f => f.user_id))])
-      .in('media_id', [...new Set(tanda.map(f => f.media_id))])
-    if (error) throw new Error(`watched: ${error.message}`)
-    for (const v of data ?? []) vistos.add(`${v.user_id}|${clave(v.media_type, v.media_id)}`)
+    // Hasta 100 personas × 100 títulos: también puede pasar de 1.000.
+    const filasVistas = await todasLasFilas<{ user_id: string; media_type: string; media_id: number }>((d, h) =>
+      admin.from('watched').select('user_id, media_type, media_id')
+        .in('user_id', [...new Set(tanda.map(f => f.user_id))])
+        .in('media_id', [...new Set(tanda.map(f => f.media_id))])
+        .order('id').range(d, h))
+    for (const v of filasVistas) vistos.add(`${v.user_id}|${clave(v.media_type, v.media_id)}`)
   }
 
   const hasta = filas.reduce((max, f) => (f.creada_en > max ? f.creada_en : max), '')

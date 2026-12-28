@@ -1,6 +1,7 @@
 // SERVER-ONLY — escribe `notifications` y manda push con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './todas-las-filas'
 import { buildNotificationContent, type NotificationRow } from './notification-content'
 import { idiomasDe } from './idioma'
 import { sendPushToUser } from './send-push-notification'
@@ -41,13 +42,12 @@ async function pushesDeLaSemana(admin: SupabaseClient, usuarios: string[]): Prom
   for (let i = 0; i < usuarios.length; i += 100) {
     const tanda = usuarios.slice(i, i + 100)
     const [auto, semanal] = await Promise.all([
-      admin.from('notifications').select('user_id').in('user_id', tanda).gte('push_enviado_en', desde).limit(1000),
-      admin.from('push_semanal_enviados').select('user_id').in('user_id', tanda).gte('creado_en', desde).limit(1000),
+      todasLasFilas<{ user_id: string }>((d, h) => admin.from('notifications').select('user_id')
+        .in('user_id', tanda).gte('push_enviado_en', desde).order('id').range(d, h)),
+      todasLasFilas<{ user_id: string }>((d, h) => admin.from('push_semanal_enviados').select('user_id')
+        .in('user_id', tanda).gte('creado_en', desde).order('id').range(d, h)),
     ])
-    for (const r of [auto, semanal]) {
-      if (r.error) throw new Error(`pushes recientes: ${r.error.message}`)
-      for (const f of (r.data ?? []) as { user_id: string }[]) cuenta.set(f.user_id, (cuenta.get(f.user_id) ?? 0) + 1)
-    }
+    for (const f of [...auto, ...semanal]) cuenta.set(f.user_id, (cuenta.get(f.user_id) ?? 0) + 1)
   }
   return cuenta
 }
@@ -55,31 +55,34 @@ async function pushesDeLaSemana(admin: SupabaseClient, usuarios: string[]): Prom
 export async function avisarMasLeidas(admin: SupabaseClient): Promise<ResultadoLecturas> {
   const resultado: ResultadoLecturas = { autores: 0, avisados: 0, pushes: 0, porTope: 0 }
 
-  const { data, error } = await admin.rpc('lecturas_de_la_semana', { p_minimo: LECTURAS_MINIMO })
-  if (error) throw new Error(`lecturas_de_la_semana: ${error.message}`)
-  const todas = (data ?? []) as MasLeida[]
+  // Una fila por autor.
+  const todas = await todasLasFilas<MasLeida>((d, h) =>
+    admin.rpc('lecturas_de_la_semana', { p_minimo: LECTURAS_MINIMO }).order('user_id').range(d, h))
   resultado.autores = todas.length
   if (todas.length === 0) return resultado
 
   // Si el cron corre dos veces, nadie recibe dos.
-  const { data: previas, error: errPrevias } = await admin
-    .from('notifications').select('user_id').eq('type', 'resena_leida')
-    .gte('created_at', new Date(Date.now() - 6 * DIA_MS).toISOString())
-  if (errPrevias) throw new Error(`notifications: ${errPrevias.message}`)
-  const yaAvisados = new Set(((previas ?? []) as { user_id: string }[]).map(p => p.user_id))
+  const previas = await todasLasFilas<{ user_id: string }>((d, h) =>
+    admin.from('notifications').select('user_id').eq('type', 'resena_leida')
+      .gte('created_at', new Date(Date.now() - 6 * DIA_MS).toISOString()).order('id').range(d, h))
+  const yaAvisados = new Set(previas.map(p => p.user_id))
   const nuevas = todas.filter(t => !yaAvisados.has(t.user_id))
   if (nuevas.length === 0) return resultado
 
   // `sin_push`: el webhook la deja pasar, la push la decide este módulo.
-  const { data: filas, error: errInsert } = await admin
-    .from('notifications')
-    .insert(nuevas.map(n => ({
-      user_id: n.user_id, type: 'resena_leida', review_id: n.review_id, review_title: n.title,
-      datos: { lecturas: n.personas }, sin_push: true, read: false,
-    })))
-    .select('id, user_id, type, review_id, review_title, datos')
-  if (errInsert) throw new Error(`notifications insert: ${errInsert.message}`)
-  const insertadas = (filas ?? []) as (NotificationRow & { id: string; user_id: string })[]
+  // De a 500: lo que devuelve el insert también se corta en 1.000 filas.
+  const insertadas: (NotificationRow & { id: string; user_id: string })[] = []
+  for (let i = 0; i < nuevas.length; i += 500) {
+    const { data: filas, error: errInsert } = await admin
+      .from('notifications')
+      .insert(nuevas.slice(i, i + 500).map(n => ({
+        user_id: n.user_id, type: 'resena_leida', review_id: n.review_id, review_title: n.title,
+        datos: { lecturas: n.personas }, sin_push: true, read: false,
+      })))
+      .select('id, user_id, type, review_id, review_title, datos')
+    if (errInsert) throw new Error(`notifications insert: ${errInsert.message}`)
+    insertadas.push(...((filas ?? []) as (NotificationRow & { id: string; user_id: string })[]))
+  }
   resultado.avisados = insertadas.length
 
   const usuarios = insertadas.map(f => f.user_id)

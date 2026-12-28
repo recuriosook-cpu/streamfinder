@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee y escribe los envíos de recomendaciones con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './todas-las-filas'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage } from './expo-push'
 import { normalizarIdioma } from './idioma'
 import { envioApagado, faltaLaTabla } from './push-envios'
@@ -167,17 +168,13 @@ export async function recomendacionesPorPersona(
 
   if (porTandas.size > 0) {
     for (let i = 0; i < ids.length; i += 100) {
-      const { data, error: e } = await admin
-        .from('push_recomendacion_destinos')
-        .select('user_id, envio_id')
-        .in('envio_id', [...porTandas])
-        .in('user_id', ids.slice(i, i + 100))
-        .eq('resultado', 'ok')
-        .limit(1000)
-      if (e) throw new Error(`push_recomendacion_destinos: ${e.message}`)
+      const destinos = await todasLasFilas<{ user_id: string; envio_id: number }>((d, h) =>
+        admin.from('push_recomendacion_destinos').select('user_id, envio_id')
+          .in('envio_id', [...porTandas]).in('user_id', ids.slice(i, i + 100)).eq('resultado', 'ok')
+          .order('envio_id').order('push_token').range(d, h))
       // Con dos aparatos hay dos filas, pero es una sola recomendación.
       const vistas = new Set<string>()
-      for (const r of (data ?? []) as { user_id: string; envio_id: number }[]) {
+      for (const r of destinos) {
         const k = `${r.user_id}:${r.envio_id}`
         if (vistas.has(k)) continue
         vistas.add(k)

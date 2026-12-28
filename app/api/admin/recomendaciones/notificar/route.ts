@@ -217,7 +217,7 @@ async function todosLosTokens(admin: SupabaseClient, userId?: string): Promise<{
   const apagados = userId ? new Set<string>() : await usuariosConEnvioApagado(admin, 'recomendacion')
   const tokens = new Map<string, string>()
   for (let desde = 0; ; desde += 1000) {
-    let q = admin.from('user_devices').select('user_id, push_token').range(desde, desde + 999)
+    let q = admin.from('user_devices').select('user_id, push_token').order('push_token').range(desde, desde + 999)
     if (userId) q = q.eq('user_id', userId)
     const { data, error } = await q
     if (error) throw new Error(error.message)

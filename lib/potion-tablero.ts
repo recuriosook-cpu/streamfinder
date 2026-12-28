@@ -1,6 +1,6 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { todasLasFilas } from '@/lib/admin-filas'
+import { todasLasFilas } from '@/lib/todas-las-filas'
 import { paqueteDe } from '@/lib/google-play-reports'
 import { appIdIos } from '@/lib/potion-tiendas'
 import { LANZAMIENTO, ZONA } from '@/lib/potion-panel'

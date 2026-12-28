@@ -325,7 +325,7 @@ const INTERRUPTORES = [
 async function tokens(admin: SupabaseClient): Promise<Map<string, number>> {
   const porUsuario = new Map<string, number>()
   for (let desde = 0; ; desde += 1000) {
-    const { data, error } = await admin.from('user_devices').select('user_id').range(desde, desde + 999)
+    const { data, error } = await admin.from('user_devices').select('user_id').order('push_token').range(desde, desde + 999)
     if (error) throw new Error(error.message)
     for (const row of (data ?? []) as { user_id: string }[]) {
       porUsuario.set(row.user_id, (porUsuario.get(row.user_id) ?? 0) + 1)
