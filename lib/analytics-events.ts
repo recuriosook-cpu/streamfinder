@@ -473,9 +473,9 @@ export const EVENT_NAMES = [
   // 'global', plataforma: 'ios' | 'android' }. Ver `src/lib/premium.ts` de
   // glynbox-mobile. Interesados: COUNT(DISTINCT user_id) de premium_notify_me.
 
-  /** Se vio la tarjeta del perfil o la fila de Ajustes. props: { lugar: 'perfil' | 'ajustes' }. Una vez por lugar y corrida. */
+  /** Se vio la tarjeta del inicio o del perfil, o la fila de Ajustes. props: { lugar: 'inicio' | 'perfil' | 'ajustes' }. Una vez por lugar y corrida. */
   'premium_card_view',
-  /** Abrió la pantalla. props: { desde: 'perfil' | 'ajustes', ya_avisado } */
+  /** Abrió la pantalla. props: { desde: 'inicio' | 'perfil' | 'ajustes', ya_avisado } */
   'premium_screen_open',
   /** Tocó "Avisame cuando salga". props: { desde }. Una vez por usuario (marca en el teléfono). */
   'premium_notify_me',

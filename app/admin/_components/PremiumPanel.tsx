@@ -94,13 +94,13 @@ export function PremiumPanel({ recarga }: { recarga: number }) {
       titulo="Glynbox Premium (prueba de demanda)"
       subtitulo={
         <>
-          Personas distintas, sólo la app, desde el {desde} (el update que lo sacó). No hay pagos: la tarjeta del
-          perfil y la fila de Ajustes llevan a una pantalla con beneficios, precio y “Avisame cuando salga”.
+          Personas distintas, sólo la app, desde el {desde} (el update que lo sacó). No hay pagos: la tarjeta
+          (inicio y perfil) y la fila de Ajustes llevan a una pantalla con beneficios, precio y “Avisame cuando salga”.
         </>
       }
     >
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Cifra label="Vieron la tarjeta" valor={numero(datos.vieronTarjeta)} detalle="perfil o Ajustes" />
+        <Cifra label="Vieron la tarjeta" valor={numero(datos.vieronTarjeta)} detalle="inicio, perfil o Ajustes" />
         <Cifra
           label="Abrieron la pantalla"
           valor={numero(datos.abrieronPantalla)}
