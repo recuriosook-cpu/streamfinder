@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './admin-filas'
 
 /**
  * Actividad por usuario para /api/admin/users, de los resúmenes de eventos
@@ -23,9 +24,6 @@ export interface AppUsageRow {
   ultima_app: string | null
 }
 
-/** El tope de filas por respuesta de PostgREST. */
-const LOTE = 1000
-
 /** Una fila de `analytics_sesion`. */
 interface SesionRow {
   user_id: string
@@ -47,21 +45,6 @@ const IDS_POR_CONSULTA = 100
 function lotes<T>(xs: T[], n: number): T[][] {
   const out: T[][] = []
   for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n))
-  return out
-}
-
-/** Todas las filas de una consulta, de a 1000 (el tope de PostgREST). */
-async function todasLasFilas<T>(
-  consulta: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
-): Promise<T[]> {
-  const out: T[] = []
-  for (let from = 0; ; from += LOTE) {
-    const { data, error } = await consulta(from, from + LOTE - 1)
-    if (error) throw new Error(error.message)
-    const filas = (data ?? []) as T[]
-    out.push(...filas)
-    if (filas.length < LOTE) break
-  }
   return out
 }
 

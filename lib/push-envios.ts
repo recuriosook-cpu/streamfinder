@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee y escribe `push_envios` con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from './admin-filas'
 import { deleteDeadTokens, getExpoReceipts, type ExpoTicketRef } from './expo-push'
 
 /**
@@ -154,21 +155,26 @@ export async function aperturas(
   if (filas.length === 0) return new Map()
   const desde = filas.reduce((min, f) => (f.creado_en < min ? f.creado_en : min), filas[0].creado_en)
 
-  const { data, error } = await admin
-    .from('analytics_events')
-    .select('anon_id, props')
-    // `is_bot` también para que vaya por el índice parcial de humanos por
-    // nombre: el que no filtraba bots se borró (supabase-eventos-limpieza-2026-10.sql).
-    .eq('is_bot', false)
-    .eq('name', 'push_abierta')
-    .eq('props->>tipo', tipo)
-    .gte('created_at', desde)
-    .limit(10000)
-  if (error) {
-    console.error('[push-envios] aperturas:', error.message)
+  let abiertas: { anon_id: string; props: Record<string, unknown> | null }[]
+  try {
+    // Paginado: con `.limit(10000)` llegaban 1000 y los envíos nuevos contaban de menos.
+    abiertas = await todasLasFilas((d, h) => admin
+      .from('analytics_events')
+      .select('anon_id, props')
+      // `is_bot` también para que vaya por el índice parcial de humanos por
+      // nombre: el que no filtraba bots se borró (supabase-eventos-limpieza-2026-10.sql).
+      .eq('is_bot', false)
+      .eq('name', 'push_abierta')
+      .eq('props->>tipo', tipo)
+      .gte('created_at', desde)
+      .order('created_at')
+      .order('id')
+      .range(d, h))
+  } catch (err) {
+    console.error('[push-envios] aperturas:', (err as Error).message)
     return new Map()
   }
-  for (const row of (data ?? []) as { anon_id: string; props: Record<string, unknown> | null }[]) {
+  for (const row of abiertas) {
     const envio = Number(row.props?.envio)
     if (!Number.isFinite(envio)) continue
     const set = porEnvio.get(envio) ?? new Set<string>()

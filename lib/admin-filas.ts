@@ -35,6 +35,24 @@ export async function fetchAllRows<T>(
 }
 
 /**
+ * Todas las filas de una consulta, de a 1000 (el tope de PostgREST). La
+ * consulta tiene que traer un `.order` fijo y usar `.range(desde, hasta)`.
+ */
+export async function todasLasFilas<T>(
+  consulta: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await consulta(from, from + 999)
+    if (error) throw new Error(error.message)
+    const filas = (data ?? []) as T[]
+    out.push(...filas)
+    if (filas.length < 1000) break
+  }
+  return out
+}
+
+/**
  * Argentina no tiene horario de verano: el corrimiento es fijo. Los días y
  * meses del panel son de Argentina, no UTC; si no, lo de las 21 a las 24 cae
  * en el día (o el mes) siguiente.

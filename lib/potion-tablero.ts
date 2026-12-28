@@ -1,5 +1,6 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { todasLasFilas } from '@/lib/admin-filas'
 import { paqueteDe } from '@/lib/google-play-reports'
 import { appIdIos } from '@/lib/potion-tiendas'
 import { LANZAMIENTO, ZONA } from '@/lib/potion-panel'
@@ -449,14 +450,19 @@ function clasificar(
  */
 async function leerNombres(potion: SupabaseClient): Promise<Map<string, string | null>> {
   const mapa = new Map<string, string | null>()
-  const { data, error } = await potion
-    .from('potion_eventos')
-    .select('instalacion, props, cuando')
-    .eq('nombre', 'jugador_nombre')
-    .order('cuando', { ascending: true })
-    .limit(10000)
-  if (error || !data) return mapa
-  for (const f of data as { instalacion: string; props: { nombre?: unknown } | null }[]) {
+  let filas: { instalacion: string; props: { nombre?: unknown } | null }[]
+  try {
+    filas = await todasLasFilas((d, h) => potion
+      .from('potion_eventos')
+      .select('instalacion, props, cuando')
+      .eq('nombre', 'jugador_nombre')
+      .order('cuando', { ascending: true })
+      .order('id', { ascending: true })
+      .range(d, h))
+  } catch {
+    return mapa
+  }
+  for (const f of filas) {
     const n = typeof f.props?.nombre === 'string' ? f.props.nombre.trim().slice(0, 40) : ''
     mapa.set(f.instalacion, n === '' ? null : n)
   }
@@ -596,14 +602,16 @@ interface Apple {
 async function leerApple(admin: SupabaseClient): Promise<Apple> {
   const appId = appIdIos()
   const [desc, corr] = await Promise.all([
-    admin.from('appstore_descargas').select('fecha, descargas')
-      .eq('app_id', appId).gte('fecha', DESDE_DIA).limit(5000),
+    todasLasFilas<{ descargas: number }>((d, h) => admin.from('appstore_descargas').select('fecha, descargas')
+      .eq('app_id', appId).gte('fecha', DESDE_DIA)
+      .order('fecha', { ascending: true }).order('pais', { ascending: true }).range(d, h))
+      .then(data => ({ data, error: null }), (error: Error) => ({ data: [], error })),
     admin.from('appstore_corridas').select('corrida_en, ok, motivo, dias')
       .eq('app_id', appId).order('corrida_en', { ascending: false }).limit(1).maybeSingle(),
   ])
   const r: Apple = { ok: !desc.error, total: 0, ultimoDiaRespondido: null, corrida: null, otrasApps: [] }
   if (desc.error) r.motivo = `No se pudo leer appstore_descargas: ${desc.error.message}`
-  for (const f of (desc.data ?? []) as { descargas: number }[]) r.total += f.descargas
+  for (const f of desc.data) r.total += f.descargas
   if (corr.error) {
     r.corridaMotivo = `No se pudo leer el registro de la copia de Apple: ${corr.error.message}`
   } else if (corr.data) {
