@@ -7,7 +7,7 @@ import { precalculado, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 /**
  * GET /api/admin/compartidos — bloque "Compartidos" de `/admin/metricas`:
  * toques en "Compartir", visitas desde links compartidos y registros, 30 días.
- * Lo calcula `admin_compartidos` (supabase-compartidos-2026-12-28.sql) a las
+ * Lo calcula `admin_compartidos` (supabase-compartidos-app-2026-12-28.sql) a las
  * :18 de cada hora; acá se lee la última fila, con su hora.
  */
 
@@ -35,14 +35,17 @@ export interface CompartidosDatos {
   /** El primer toque registrado; `null` si todavía no hay. */
   desde: string | null
   toques: number
-  /** De esos toques, en cuántos eligió por dónde. */
+  /** De esos, los de la app. */
+  toquesApp: number
+  /** De esos toques, en cuántos se sabe que eligió por dónde. */
   eligieron: number
   personas: number
   visitas: number
+  visitasApp: number
   visitantes: number
   registros: number
-  dias: { dia: string; toques: number; visitas: number; registros: number }[]
-  tipos: { tipo: string; toques: number }[]
+  dias: { dia: string; toques: number; app: number; visitas: number; registros: number }[]
+  tipos: { tipo: string; toques: number; app: number }[]
   redes: { red: string; toques: number; visitas: number; registros: number }[]
   /** Desde que se mide, no 30 días. `personas`: las que entraron sin sesión. */
   top: { username: string | null; avatar_url: string | null; registros: number; personas: number; visitas: number }[]

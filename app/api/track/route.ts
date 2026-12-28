@@ -47,8 +47,8 @@ interface Lectura { r: string; u: string | null; a: string }
 
 /** Lo que pide `compartidos_registrar` (supabase-compartidos-2026-12-28.sql). */
 interface Compartidos {
-  toques: { id: string; tipo: string; contenido: string | null; u: string | null; a: string; s: string; red: string | null; propio: boolean }[]
-  visitas: { red: string; de: string | null; ruta: string; u: string | null; a: string; s: string; propio: boolean }[]
+  toques: { id: string; tipo: string; contenido: string | null; u: string | null; a: string; s: string; red: string | null; propio: boolean; plataforma: string }[]
+  visitas: { red: string; de: string | null; ruta: string; u: string | null; a: string; s: string; propio: boolean; plataforma: string }[]
   altas: { u: string; a: string; propio: boolean }[]
 }
 
@@ -180,7 +180,7 @@ export async function POST(req: NextRequest) {
       if (ev.name === 'compartido' || ev.name === 'compartido_visita') {
         const p = (ev.props ?? {}) as Record<string, unknown>
         const red = esRed(p.red) ? p.red : null
-        const base = { a: anonId, s: sessionId, propio: p.propio === true }
+        const base = { a: anonId, s: sessionId, propio: p.propio === true, plataforma: ev.platform === 'mobile' ? 'mobile' : 'web' }
         const id = cleanUuid(p.id)
         const ruta = sanitizePath(ev.path)
         if (verdict.isBot || p.automatizado === true) { discarded++; continue }
@@ -217,9 +217,9 @@ export async function POST(req: NextRequest) {
       // con Puppeteer o Playwright que se hacen pasar por un celular.
       const automatizado = props.automatizado === true && !verdict.isBot
 
-      // Una cuenta nueva de la web: si ese navegador había llegado por un link
-      // compartido, la base anota de quién era.
-      const alta = ev.name === 'signup_completed' && !esApp ? cleanUuid(ev.user_id) : null
+      // Una cuenta nueva: si ese navegador (o esa instalación de la app) había
+      // llegado por un link compartido, la base anota de quién era.
+      const alta = ev.name === 'signup_completed' ? cleanUuid(ev.user_id) : null
       if (alta && !verdict.isBot && !automatizado) {
         compartidos.altas.push({ u: alta, a: anonId, propio: props.propio === true })
       }

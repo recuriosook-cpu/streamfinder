@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { CompartidosMetricas } from '@/app/api/admin/compartidos/route'
 import { Bloque, Cifra, numero } from '@/app/admin/_components/AppMedicionPanel'
 import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
@@ -49,7 +49,7 @@ export function CompartidosPanel({ recarga }: { recarga: number }) {
   return (
     <Bloque
       titulo="Compartidos"
-      subtitulo={<>Toques en “Compartir” en la web y gente que llegó por esos links, últimos 30 días. Sin bots ni tus aparatos. La app no está incluida.</>}
+      subtitulo={<>Toques en “Compartir” en la app y en la web, y gente que llegó por esos links, últimos 30 días. Sin bots ni tus aparatos. Hasta la 1.0.28 la app sólo cuenta las historias: faltan fichas, reseñas y perfiles.</>}
     >
       <div className="-mt-3 mb-5">
         <HoraCalculo calculadoEn={res.calculadoEn} recibidoEn={recibidoEn} />
@@ -57,16 +57,16 @@ export function CompartidosPanel({ recarga }: { recarga: number }) {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Cifra label="Compartidos" valor={numero(d.toques)} detalle={<>{numero(d.personas)} personas</>} />
-        <Cifra label="Eligieron por dónde" valor={numero(d.eligieron)} detalle="el resto cerró el menú" />
-        <Cifra label="Visitas que llegaron" valor={numero(d.visitas)} detalle={<>{numero(d.visitantes)} personas</>} />
-        <Cifra label="Registros" valor={<span className="text-[#FFFD02]">{numero(d.registros)}</span>} detalle="en la web, hasta 7 días después" />
+        <Cifra label="Compartidos" valor={numero(d.toques)} detalle={<>{numero(d.toquesApp)} en la app · {numero(d.toques - d.toquesApp)} en la web</>} />
+        <Cifra label="Eligieron por dónde" valor={numero(d.eligieron)} detalle="el resto cerró el menú o el teléfono no lo informó" />
+        <Cifra label="Visitas que llegaron" valor={numero(d.visitas)} detalle={<>{numero(d.visitasApp)} abrieron la app · {numero(d.visitas - d.visitasApp)} la web</>} />
+        <Cifra label="Registros" valor={<span className="text-[#FFFD02]">{numero(d.registros)}</span>} detalle="hasta 7 días después de entrar" />
       </div>
 
       <div className="mt-6">
         <Titulo>Compartidos por día</Titulo>
         <ResponsiveContainer width="100%" height={180}>
-          <BarChart data={d.dias.map(x => ({ ...x, dia: diaCorto(x.dia) }))} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+          <BarChart data={d.dias.map(x => ({ dia: diaCorto(x.dia), app: x.app, web: x.toques - x.app }))} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#2A2A3A" vertical={false} />
             <XAxis dataKey="dia" tick={{ fill: '#A0A0B0', fontSize: 9 }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
             <YAxis tick={{ fill: '#A0A0B0', fontSize: 9 }} tickLine={false} axisLine={false} allowDecimals={false} />
@@ -74,7 +74,9 @@ export function CompartidosPanel({ recarga }: { recarga: number }) {
               contentStyle={{ background: '#1C1C27', border: '1px solid #2A2A3A', borderRadius: 8, color: '#fff', fontSize: 12 }}
               cursor={{ fill: 'rgba(255,253,2,0.04)' }}
             />
-            <Bar dataKey="toques" name="Compartidos" fill="#FFFD02" radius={[2, 2, 0, 0]} />
+            <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+            <Bar dataKey="app" name="App" stackId="t" fill="#FFFD02" />
+            <Bar dataKey="web" name="Web" stackId="t" fill="#A855F7" />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -88,7 +90,9 @@ export function CompartidosPanel({ recarga }: { recarga: number }) {
                 <div key={t.tipo} className="text-xs">
                   <div className="flex justify-between text-white mb-1">
                     <span>{nombre(NOMBRE_DE_TIPO, t.tipo)}</span>
-                    <span className="tabular-nums font-semibold">{numero(t.toques)}</span>
+                    <span className="tabular-nums font-semibold">
+                      {numero(t.toques)} <span className="text-[#A0A0B0] font-normal">· {numero(t.app)} en la app</span>
+                    </span>
                   </div>
                   <div className="h-1.5 rounded bg-[#1C1C27]">
                     <div className="h-full rounded bg-[#FFFD02]/70" style={{ width: `${(t.toques / maxTipo) * 100}%` }} />

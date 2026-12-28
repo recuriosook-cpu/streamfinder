@@ -10,7 +10,7 @@
 
 export const TIPOS_COMPARTIDO = [
   'pelicula', 'serie', 'resena', 'lista', 'guia', 'top3', 'calificacion',
-  'que_veo_hoy', 'ruleta', 'wrapped', 'estadistica',
+  'que_veo_hoy', 'ruleta', 'wrapped', 'estadistica', 'perfil',
 ] as const
 export type TipoCompartido = (typeof TIPOS_COMPARTIDO)[number]
 
@@ -26,10 +26,11 @@ export const NOMBRE_DE_TIPO: Record<TipoCompartido, string> = {
   ruleta: 'La Ruleta',
   wrapped: 'Wrapped',
   estadistica: 'Estadísticas del perfil',
+  perfil: 'Perfiles',
 }
 
 /**
- * `menu` es el menú del sistema (el navegador no dice qué app eligió),
+ * `menu` es el menú del sistema (no se sabe qué app eligió),
  * `descarga` es bajar la imagen y `feed`, publicarla en el feed de Glynbox.
  */
 export const REDES = ['wa', 'ig', 'x', 'fb', 'link', 'menu', 'descarga', 'feed'] as const

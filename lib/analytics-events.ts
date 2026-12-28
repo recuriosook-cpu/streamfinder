@@ -281,6 +281,12 @@ export const EVENT_NAMES = [
    * Contra `ad_cargado` da cuántos anuncios que llegaron se vieron, por lugar.
    */
   'ad_visto',
+  /**
+   * Sólo de la app: tocó un anuncio nativo, uno por toque que el SDK le mandó a
+   * Google. props: { plataforma, version, ubicacion, reusado }, como `ad_visto`.
+   * La app lo mandaba desde antes; acá se acepta desde el 28/12/2026.
+   */
+  'ad_click',
 
   // ── Permiso de notificaciones, sólo de la app ───────────────────────
   //
@@ -405,6 +411,9 @@ export const EVENT_NAMES = [
   // ── Historias de compartir (web y app, 2026-10) ─────────────────────────
 
   /**
+   * La app lo manda hasta la 1.0.28; de ahí lo pasa a `compartidos` la base
+   * (`compartidos_desde_eventos`). Las versiones nuevas mandan `compartido`.
+   *
    * Tocó compartir una historia. props: { que: 'calificacion' | 'lista' |
    * 'top5', desde: 'ficha' | 'lista' | 'perfil' }
    */
@@ -491,7 +500,13 @@ export const EVENT_NAMES = [
    */
   'resena_leida',
 
-  // ── Compartidos (sólo la web, 2026-12-28) ────────────────────────────────
+  /**
+   * La app, hasta la 1.0.28: guardó la historia del Wrapped en la galería.
+   * props: { anio, propio }. Después va como `compartido`.
+   */
+  'wrapped_guardado',
+
+  // ── Compartidos (web; app desde la que sigue a la 1.0.28) ────────────────────────────────
   //
   // Ninguno de los dos se guarda en `analytics_events`: `/api/track` se los
   // pasa a `compartidos_registrar`. Ver `lib/compartir.ts`.
