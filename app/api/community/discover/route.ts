@@ -8,13 +8,13 @@ import {
   getSupabaseAsUser,
   jsonError,
   privateCache,
-  PROFILE_COLUMNS,
   readBearer,
   readPaging,
   requireUserId,
   type ProfileRow,
 } from '@/lib/community-api'
 import { enforceRateLimit } from '@/lib/rate-limit'
+import { requireAdminClient } from '@/lib/service-role'
 
 /**
  * Usuarios sugeridos para seguir.
@@ -47,10 +47,6 @@ const MAX_LIMIT = 50
 /** Cinco minutos, como pide el brief. Privada: excluye a quienes ya seguís. */
 const CACHE_SECONDS = 300
 
-/** PostgREST corta en 1000 filas por request; las tablas se leen en tandas. */
-const SCAN_CHUNK = 1000
-const SCAN_MAX = 20_000
-
 type DiscoverTab = 'recent' | 'top' | 'cinefilos' | 'suggestions'
 
 const TABS: DiscoverTab[] = ['recent', 'top', 'cinefilos', 'suggestions']
@@ -75,79 +71,6 @@ export interface CommunityDiscoverResponse {
   page: number
   limit: number
   hasMore: boolean
-}
-
-/**
- * Cuenta filas por usuario en una tabla, paginando.
- *
- * Se cuenta en memoria y no con un `GROUP BY` porque PostgREST no agrupa sin
- * una función en la base, y las tablas son chicas (`watched` 1336 filas,
- * `reviews` 171, `follows` 73, `lists` 11). Son 5 requests de una sola columna
- * y la respuesta se cachea 5 minutos.
- */
-async function countByUser(
-  supabase: SupabaseClient,
-  table: string,
-  column: 'user_id' | 'following_id',
-  publicOnly = false
-): Promise<Map<string, number>> {
-  const counts = new Map<string, number>()
-
-  for (let offset = 0; offset < SCAN_MAX; offset += SCAN_CHUNK) {
-    let query = supabase
-      .from(table)
-      .select(column)
-      .range(offset, offset + SCAN_CHUNK - 1)
-
-    if (publicOnly) query = query.eq('is_public', true)
-
-    const { data, error } = await query
-    if (error) break
-
-    const rows = (data ?? []) as Record<string, string>[]
-    for (const row of rows) {
-      const id = row[column]
-      counts.set(id, (counts.get(id) ?? 0) + 1)
-    }
-
-    if (rows.length < SCAN_CHUNK) break
-  }
-
-  return counts
-}
-
-/**
- * Usuarios ordenados por qué tan recientemente vieron algo.
- *
- * Se recorre `watched` de más nuevo a más viejo y se toma el primer registro de
- * cada usuario: ese es el orden de "última actividad" sin necesitar un
- * `DISTINCT ON` que PostgREST no expone.
- */
-async function rankByRecency(supabase: SupabaseClient): Promise<string[]> {
-  const seen = new Set<string>()
-  const ordered: string[] = []
-
-  for (let offset = 0; offset < SCAN_MAX; offset += SCAN_CHUNK) {
-    const { data, error } = await supabase
-      .from('watched')
-      .select('user_id, watched_at')
-      .order('watched_at', { ascending: false })
-      .order('media_id', { ascending: false })
-      .range(offset, offset + SCAN_CHUNK - 1)
-
-    if (error) break
-
-    const rows = (data ?? []) as { user_id: string }[]
-    for (const row of rows) {
-      if (seen.has(row.user_id)) continue
-      seen.add(row.user_id)
-      ordered.push(row.user_id)
-    }
-
-    if (rows.length < SCAN_CHUNK) break
-  }
-
-  return ordered
 }
 
 /**
@@ -247,99 +170,52 @@ export async function GET(req: NextRequest) {
   // alguien a quien bloqueaste no debería reaparecer como "cinéfilo destacado".
   const excluded = new Set<string>([userId, ...followIds, ...blockedIds])
 
-  // Los cuatro mapas se usan para rankear Y para las stats de cada card, así
-  // que se piden una sola vez sin importar la pestaña.
-  const [watchedCounts, reviewCounts, listCounts, followerCounts, recency, secondDegree] =
-    await Promise.all([
-      countByUser(supabase, 'watched', 'user_id'),
-      countByUser(supabase, 'reviews', 'user_id'),
-      countByUser(supabase, 'lists', 'user_id', true),
-      countByUser(supabase, 'follows', 'following_id'),
-      tab === 'recent' ? rankByRecency(supabase) : Promise.resolve([]),
-      tab === 'suggestions'
-        ? rankBySecondDegree(supabase, followIds, new Set([userId, ...followIds, ...blockedIds]))
-        : Promise.resolve([]),
-    ])
+  // Las sugerencias dependen de a quién seguís y se ordenan acá; las otras
+  // pestañas las ordena la base (`descubrir_usuarios`, en
+  // supabase-descubrir-2026-12.sql), que cuenta todo sin tope de filas.
+  const ids = tab === 'suggestions' ? await rankBySecondDegree(supabase, followIds, excluded) : null
 
-  let rankedIds: string[]
+  const { admin, failure } = requireAdminClient('community/discover')
+  if (failure) return jsonError('Server misconfigured', 500)
 
-  if (tab === 'suggestions') {
-    rankedIds = secondDegree
-  } else if (tab === 'recent') {
-    rankedIds = recency.filter((id) => !excluded.has(id))
-  } else if (tab === 'cinefilos') {
-    // "Cinéfilo" = el que más vio. El brief pedía verificados o de nivel alto,
-    // pero las verificadas son un par y el nivel es 1 en 112 de 113 perfiles.
-    rankedIds = [...watchedCounts.entries()]
-      .filter(([id]) => !excluded.has(id))
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([id]) => id)
-  } else {
-    // "Top" = quien más aporta a la comunidad: reseñas y listas públicas. Es la
-    // definición que da el propio brief ("más reseñas, más listas"), resuelta
-    // con las tablas en vez de con `points`, que está en 0 para casi todos.
-    const contributors = new Set([...reviewCounts.keys(), ...listCounts.keys()])
-    rankedIds = [...contributors]
-      .filter((id) => !excluded.has(id))
-      .sort((a, b) => {
-        const scoreA = (reviewCounts.get(a) ?? 0) + (listCounts.get(a) ?? 0)
-        const scoreB = (reviewCounts.get(b) ?? 0) + (listCounts.get(b) ?? 0)
-        return scoreB - scoreA || a.localeCompare(b)
-      })
-  }
-
-  const from = page * limit
   // Se pide una de más para saber si hay página siguiente sin un COUNT aparte.
-  const pageIds = rankedIds.slice(from, from + limit + 1)
-  const hasMore = pageIds.length > limit
-  const visibleIds = hasMore ? pageIds.slice(0, limit) : pageIds
-
-  if (visibleIds.length === 0) {
-    const empty: CommunityDiscoverResponse = {
-      tab,
-      users: [],
-      page,
-      limit,
-      hasMore: false,
-    }
-    return NextResponse.json(empty, {
-      headers: { ...CORS_HEADERS, ...privateCache(CACHE_SECONDS) },
-    })
+  const { data, error } = await admin.rpc('descubrir_usuarios', {
+    p_tab: tab,
+    p_excluidos: [...excluded],
+    p_desde: page * limit,
+    p_cuantos: limit + 1,
+    p_ids: ids,
+  })
+  if (error) {
+    console.error('[community/discover]', error.message)
+    return jsonError('No se pudo cargar la lista', 500)
   }
-
-  const { data } = await supabase
-    .from('profiles')
-    .select(`${PROFILE_COLUMNS}, bio, level, points`)
-    .in('id', visibleIds)
 
   type Row = ProfileRow & {
     bio: string | null
     level: number | null
     points: number | null
+    vistas: number
+    resenas: number
+    listas: number
+    seguidores: number
   }
+  const rows = (data ?? []) as Row[]
+  const hasMore = rows.length > limit
 
-  // `in()` pierde el orden, así que se reordena según el ranking.
-  const byId = new Map(((data ?? []) as Row[]).map((row) => [row.id, row]))
-
-  const users: DiscoverUser[] = visibleIds
-    .map((id) => byId.get(id))
-    .filter((row): row is Row => row !== undefined)
-    // Sin username no hay perfil que mostrar ni a dónde navegar: son perfiles a
-    // medio crear, no gente para sugerir.
-    .filter((row) => row.username)
-    .map((row) => ({
-      id: row.id,
-      username: row.username,
-      displayName: row.display_name,
-      avatarUrl: row.avatar_url,
-      bio: row.bio,
-      level: row.level ?? 1,
-      points: row.points ?? 0,
-      watchedCount: watchedCounts.get(row.id) ?? 0,
-      reviewCount: reviewCounts.get(row.id) ?? 0,
-      listCount: listCounts.get(row.id) ?? 0,
-      followerCount: followerCounts.get(row.id) ?? 0,
-    }))
+  const users: DiscoverUser[] = rows.slice(0, limit).map((row) => ({
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name,
+    avatarUrl: row.avatar_url,
+    bio: row.bio,
+    level: row.level ?? 1,
+    points: row.points ?? 0,
+    watchedCount: row.vistas,
+    reviewCount: row.resenas,
+    listCount: row.listas,
+    followerCount: row.seguidores,
+  }))
 
   const body: CommunityDiscoverResponse = {
     tab,
