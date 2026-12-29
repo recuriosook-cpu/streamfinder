@@ -24,44 +24,44 @@ import { DURACIONES_POR_TIPO, type Duracion, type Tipo } from '@/lib/que-veo-hoy
  * `/api/que-veo-hoy` (`lib/que-veo-hoy.ts`).
  */
 
-/** En castellano y en portugués. */
-type Texto = [es: string, pt: string]
+/** En castellano, en portugués y en inglés. */
+type Texto = [es: string, pt: string, en: string]
 
 const TIPOS: { id: Tipo; texto: Texto }[] = [
-  { id: 'pelicula', texto: ['Película', 'Filme'] },
-  { id: 'serie', texto: ['Serie', 'Série'] },
-  { id: 'igual', texto: ['Me da igual', 'Tanto faz'] },
+  { id: 'pelicula', texto: ['Película', 'Filme', "Movie"] },
+  { id: 'serie', texto: ['Serie', 'Série', "Show"] },
+  { id: 'igual', texto: ['Me da igual', 'Tanto faz', "I don't mind"] },
 ]
 const COMPANIAS: { id: Compania; texto: Texto }[] = [
-  { id: 'solo', texto: ['Solo', 'Só eu'] },
-  { id: 'pareja', texto: ['En pareja', 'A dois'] },
-  { id: 'amigos', texto: ['Con amigos', 'Com amigos'] },
-  { id: 'familia', texto: ['En familia', 'Em família'] },
+  { id: 'solo', texto: ['Solo', 'Só eu', "Just me"] },
+  { id: 'pareja', texto: ['En pareja', 'A dois', "With my partner"] },
+  { id: 'amigos', texto: ['Con amigos', 'Com amigos', "With friends"] },
+  { id: 'familia', texto: ['En familia', 'Em família', "With family"] },
 ]
 const GANAS: { id: Ganas; texto: Texto }[] = [
-  { id: 'reirme', texto: ['Reírme', 'Rir'] },
-  { id: 'emocionarme', texto: ['Emocionarme', 'Me emocionar'] },
-  { id: 'asustarme', texto: ['Asustarme', 'Levar sustos'] },
-  { id: 'accion', texto: ['Acción', 'Ação'] },
-  { id: 'intriga', texto: ['Intriga', 'Mistério'] },
+  { id: 'reirme', texto: ['Reírme', 'Rir', "Laugh"] },
+  { id: 'emocionarme', texto: ['Emocionarme', 'Me emocionar', "Get emotional"] },
+  { id: 'asustarme', texto: ['Asustarme', 'Levar sustos', "Get scared"] },
+  { id: 'accion', texto: ['Acción', 'Ação', "Action"] },
+  { id: 'intriga', texto: ['Intriga', 'Mistério', "Mystery"] },
 ]
 /** La pregunta del tiempo y sus opciones cambian con el tipo: en series se habla del episodio. */
 const TIEMPO: Record<Tipo, { pregunta: Texto; opciones: Partial<Record<Duracion, Texto>> }> = {
   pelicula: {
-    pregunta: ['¿Cuánto tiempo tenés?', 'Quanto tempo você tem?'],
-    opciones: { corta: ['Menos de 1:30 h', 'Menos de 1h30'], hasta2: ['Hasta 2 h', 'Até 2 h'], larga: ['Más de 2 h', 'Mais de 2 h'], sinApuro: ['Sin apuro', 'Sem pressa'] },
+    pregunta: ['¿Cuánto tiempo tenés?', 'Quanto tempo você tem?', "How much time do you have?"],
+    opciones: { corta: ['Menos de 1:30 h', 'Menos de 1h30', "Under 1.5 hours"], hasta2: ['Hasta 2 h', 'Até 2 h', "Up to 2 hours"], larga: ['Más de 2 h', 'Mais de 2 h', "Over 2 hours"], sinApuro: ['Sin apuro', 'Sem pressa', "No rush"] },
   },
   serie: {
-    pregunta: ['¿Cuánto tiempo tenés por episodio?', 'Quanto tempo você tem por episódio?'],
-    opciones: { corta: ['Poco: episodios de 20-30 min', 'Pouco: episódios de 20-30 min'], hasta2: ['Un rato: episodios de hasta 1 h', 'Um tempinho: episódios de até 1 h'], sinApuro: ['Sin apuro', 'Sem pressa'] },
+    pregunta: ['¿Cuánto tiempo tenés por episodio?', 'Quanto tempo você tem por episódio?', "How much time do you have per episode?"],
+    opciones: { corta: ['Poco: episodios de 20-30 min', 'Pouco: episódios de 20-30 min', "A little: 20–30 min episodes"], hasta2: ['Un rato: episodios de hasta 1 h', 'Um tempinho: episódios de até 1 h', "A while: episodes up to 1 hour"], sinApuro: ['Sin apuro', 'Sem pressa', "No rush"] },
   },
   igual: {
-    pregunta: ['¿Cuánto tiempo tenés?', 'Quanto tempo você tem?'],
+    pregunta: ['¿Cuánto tiempo tenés?', 'Quanto tempo você tem?', "How much time do you have?"],
     opciones: {
-      corta: ['Poco: menos de 1:30 h o episodios cortos', 'Pouco: menos de 1h30 ou episódios curtos'],
-      hasta2: ['Un rato: hasta 2 h o episodios de hasta 1 h', 'Um tempinho: até 2 h ou episódios de até 1 h'],
-      larga: ['Mucho: una película de más de 2 h', 'Bastante: um filme de mais de 2 h'],
-      sinApuro: ['Sin apuro', 'Sem pressa'],
+      corta: ['Poco: menos de 1:30 h o episodios cortos', 'Pouco: menos de 1h30 ou episódios curtos', "A little: under 1.5 hours or short episodes"],
+      hasta2: ['Un rato: hasta 2 h o episodios de hasta 1 h', 'Um tempinho: até 2 h ou episódios de até 1 h', "A while: up to 2 hours or episodes up to 1 hour"],
+      larga: ['Mucho: una película de más de 2 h', 'Bastante: um filme de mais de 2 h', "Plenty: a movie over 2 hours"],
+      sinApuro: ['Sin apuro', 'Sem pressa', "No rush"],
     },
   },
 }
@@ -103,7 +103,7 @@ function duracionTexto(r: ResultadoQueVeoHoy, idioma: Idioma): string | null {
   const h = Math.floor(r.duracion / 60)
   const m = r.duracion % 60
   const texto = h > 0 ? `${h} h${m > 0 ? ` ${m} min` : ''}` : `${m} min`
-  return r.mediaType === 'tv' ? `${tr(idioma, 'Episodios de', 'Episódios de')} ${texto}` : texto
+  return r.mediaType === 'tv' ? tr(idioma, `Episodios de ${texto}`, `Episódios de ${texto}`, `${texto} episodes`) : texto
 }
 
 export default function QueVeoHoy() {
@@ -207,8 +207,8 @@ export default function QueVeoHoy() {
       user_id: user.id, media_id: actual.id, media_type: actual.mediaType,
       title: actual.titulo, poster_path: actual.posterPath, added_at: new Date().toISOString(),
     }, { onConflict: 'user_id,media_id,media_type' })
-    if (error) toast.error(t('No se pudo guardar', 'Não foi possível salvar'))
-    else toast.success(t('Guardada en Ver después', 'Salvo em Ver depois'))
+    if (error) toast.error(t('No se pudo guardar', 'Não foi possível salvar', "Couldn't save"))
+    else toast.success(t('Guardada en Ver después', 'Salvo em Ver depois', 'Added to your Watchlist'))
   }
 
   const chip = (activa: boolean) =>
@@ -221,18 +221,18 @@ export default function QueVeoHoy() {
       <div className="rounded-2xl border border-[#FFFD02] bg-[#FFFD02]/5 p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <Clapperboard size={20} className="text-[#FFFD02]" />
-          <h1 className="flex-1 text-xl sm:text-2xl font-black text-white">{t('Recomendador de películas y series', 'Recomendador de filmes e séries')}</h1>
+          <h1 className="flex-1 text-xl sm:text-2xl font-black text-white">{t('Recomendador de películas y series', 'Recomendador de filmes e séries', 'Movie and show recommender')}</h1>
           {paso === 'preguntas' && (
             <button
               type="button"
               onClick={() => setPaso('inicio')}
               className="inline-flex items-center gap-1 text-sm font-semibold text-[#A0A0B0] hover:text-white"
             >
-              <ArrowLeft size={16} /> {t('Volver', 'Voltar')}
+              <ArrowLeft size={16} /> {t('Volver', 'Voltar', 'Back')}
             </button>
           )}
         </div>
-        <p className="mt-1 text-sm text-[#A0A0B0]">{t('Cuatro preguntas y te decimos qué ver de tus plataformas.', 'Quatro perguntas e dizemos o que ver nas suas plataformas.')}</p>
+        <p className="mt-1 text-sm text-[#A0A0B0]">{t('Cuatro preguntas y te decimos qué ver de tus plataformas.', 'Quatro perguntas e dizemos o que ver nas suas plataformas.', "Answer four questions and we'll tell you what to watch on your services.")}</p>
 
         {paso === 'inicio' && (
           <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -241,7 +241,7 @@ export default function QueVeoHoy() {
               onClick={() => empezar()}
               className="rounded-full bg-[#FFFD02] px-6 py-2.5 text-sm font-bold text-black hover:bg-[#E5EB00]"
             >
-              {t('Empezar', 'Começar')}
+              {t('Empezar', 'Começar', 'Start')}
             </button>
             {ultima && (
               <button
@@ -249,7 +249,7 @@ export default function QueVeoHoy() {
                 onClick={() => empezar(true)}
                 className="text-sm font-semibold text-[#FFFD02] hover:underline"
               >
-                {t('¿Lo mismo que la última vez?', 'O mesmo da última vez?')}{' '}
+                {t('¿Lo mismo que la última vez?', 'O mesmo da última vez?', 'Same as last time?')}{' '}
                 <span className="font-normal text-[#A0A0B0]">
                   {[
                     TIPOS.find(x => x.id === ultima.tipo)?.texto, COMPANIAS.find(c => c.id === ultima.compania)?.texto,
@@ -264,7 +264,7 @@ export default function QueVeoHoy() {
         {paso === 'preguntas' && (
           <div className="mt-4 space-y-4">
             <div>
-              <p className="mb-2 text-sm font-semibold text-white">{t('¿Película o serie?', 'Filme ou série?')}</p>
+              <p className="mb-2 text-sm font-semibold text-white">{t('¿Película o serie?', 'Filme ou série?', 'Movie or show?')}</p>
               <div className="flex flex-wrap gap-2">
                 {TIPOS.map(x => (
                   <button key={x.id} type="button" onClick={() => elegir(x.id, compania, ganas, duracion)} className={chip(tipo === x.id)}>{t(...x.texto)}</button>
@@ -275,7 +275,7 @@ export default function QueVeoHoy() {
             {tipo && (
               <>
                 <div>
-                  <p className="mb-2 text-sm font-semibold text-white">{t('¿Con quién?', 'Com quem?')}</p>
+                  <p className="mb-2 text-sm font-semibold text-white">{t('¿Con quién?', 'Com quem?', 'Who with?')}</p>
                   <div className="flex flex-wrap gap-2">
                     {COMPANIAS.map(c => (
                       <button key={c.id} type="button" onClick={() => elegir(tipo, c.id, ganas, duracion)} className={chip(compania === c.id)}>{t(...c.texto)}</button>
@@ -283,7 +283,7 @@ export default function QueVeoHoy() {
                   </div>
                 </div>
                 <div>
-                  <p className="mb-2 text-sm font-semibold text-white">{t('¿Qué tenés ganas?', 'Está a fim de quê?')}</p>
+                  <p className="mb-2 text-sm font-semibold text-white">{t('¿Qué tenés ganas?', 'Está a fim de quê?', 'What are you in the mood for?')}</p>
                   <div className="flex flex-wrap gap-2">
                     {GANAS.map(g => (
                       <button key={g.id} type="button" onClick={() => elegir(tipo, compania, g.id, duracion)} className={chip(ganas === g.id)}>{t(...g.texto)}</button>
@@ -294,7 +294,7 @@ export default function QueVeoHoy() {
                   <p className="mb-2 text-sm font-semibold text-white">{t(...TIEMPO[tipo].pregunta)}</p>
                   <div className="flex flex-wrap gap-2">
                     {DURACIONES_POR_TIPO[tipo].map(d => (
-                      <button key={d} type="button" onClick={() => elegir(tipo, compania, ganas, d)} className={chip(duracion === d)}>{t(...(TIEMPO[tipo].opciones[d] ?? ['', '']))}</button>
+                      <button key={d} type="button" onClick={() => elegir(tipo, compania, ganas, d)} className={chip(duracion === d)}>{t(...(TIEMPO[tipo].opciones[d] ?? ['', '', '']))}</button>
                     ))}
                   </div>
                 </div>
@@ -305,7 +305,7 @@ export default function QueVeoHoy() {
 
         {paso === 'buscando' && (
           <p className="mt-4 flex items-center gap-2 text-sm text-[#A0A0B0]">
-            <Loader2 size={16} className="animate-spin text-[#FFFD02]" /> {t('Buscando en tus plataformas…', 'Procurando nas suas plataformas…')}
+            <Loader2 size={16} className="animate-spin text-[#FFFD02]" /> {t('Buscando en tus plataformas…', 'Procurando nas suas plataformas…', 'Searching your services…')}
           </p>
         )}
 
@@ -313,11 +313,11 @@ export default function QueVeoHoy() {
           <div className="mt-4 space-y-3">
             <p className="text-sm text-[#A0A0B0]">
               {paso === 'nada'
-                ? t('No encontramos nada con eso en tus plataformas. Probá con otras respuestas.', 'Não encontramos nada assim nas suas plataformas. Tente outras respostas.')
-                : t('No pudimos buscar. Probá de nuevo.', 'Não conseguimos buscar. Tente de novo.')}
+                ? t('No encontramos nada con eso en tus plataformas. Probá con otras respuestas.', 'Não encontramos nada assim nas suas plataformas. Tente outras respostas.', "We couldn't find anything like that on your services. Try different answers.")
+                : t('No pudimos buscar. Probá de nuevo.', 'Não conseguimos buscar. Tente de novo.', "We couldn't search. Please try again.")}
             </p>
             <button type="button" onClick={() => setPaso('preguntas')} className="rounded-full border border-[#FFFD02] px-5 py-2 text-sm font-bold text-[#FFFD02]">
-              {paso === 'nada' ? t('Cambiar respuestas', 'Mudar respostas') : t('Probar de nuevo', 'Tentar de novo')}
+              {paso === 'nada' ? t('Cambiar respuestas', 'Mudar respostas', 'Change answers') : t('Probar de nuevo', 'Tentar de novo', 'Try again')}
             </button>
           </div>
         )}
@@ -339,16 +339,16 @@ export default function QueVeoHoy() {
               onClick={() => { accion('cerrar'); setAbierto(false) }}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-white"
             >
-              <ArrowLeft size={20} /> {t('Volver', 'Voltar')}
+              <ArrowLeft size={20} /> {t('Volver', 'Voltar', 'Back')}
             </button>
-            <button type="button" onClick={() => { accion('cerrar'); setAbierto(false) }} aria-label={t('Cerrar', 'Fechar')} className="text-white">
+            <button type="button" onClick={() => { accion('cerrar'); setAbierto(false) }} aria-label={t('Cerrar', 'Fechar', 'Close')} className="text-white">
               <X size={28} />
             </button>
           </div>
           <div className="relative flex flex-1 flex-col items-center overflow-y-auto px-4">
             {aviso === 'series_largas' && (
               <p role="status" className="mb-4 max-w-md text-center text-sm font-semibold text-[#FFFD02]">
-                {t('No encontramos series cortas de terror, te mostramos algunas con episodios más largos', 'Não encontramos séries curtas de terror, então mostramos algumas com episódios mais longos')}
+                {t('No encontramos series cortas de terror, te mostramos algunas con episodios más largos', 'Não encontramos séries curtas de terror, então mostramos algumas com episódios mais longos', "We couldn't find any horror shows with short episodes, so here are some with longer ones")}
               </p>
             )}
             {actual.posterPath && (
@@ -365,16 +365,16 @@ export default function QueVeoHoy() {
             </p>
             {actual.plataforma && (
               <p className="mt-3 text-base font-semibold text-white">
-                {actual.porque ? t(`En ${actual.plataforma.nombre}`, `Disponível ${enPlataformaPt(actual.plataforma.nombre)}`) : t(`Popular en ${actual.plataforma.nombre}`, `Popular ${enPlataformaPt(actual.plataforma.nombre)}`)}
+                {actual.porque ? t(`En ${actual.plataforma.nombre}`, `Disponível ${enPlataformaPt(actual.plataforma.nombre)}`, `On ${actual.plataforma.nombre}`) : t(`Popular en ${actual.plataforma.nombre}`, `Popular ${enPlataformaPt(actual.plataforma.nombre)}`, `Popular on ${actual.plataforma.nombre}`)}
               </p>
             )}
             {actual.porque && (
-              <p className="mt-2 text-center text-base font-semibold text-[#FFFD02]">{t('Porque te gustó', 'Porque você gostou de')} {actual.porque}</p>
+              <p className="mt-2 text-center text-base font-semibold text-[#FFFD02]">{t('Porque te gustó', 'Porque você gostou de', 'Because you liked')} {actual.porque}</p>
             )}
           </div>
           <div className="relative mx-auto w-full max-w-md space-y-3 p-4">
             <button type="button" onClick={laVeo} className="w-full rounded-full bg-[#FFFD02] py-3 text-base font-bold text-black">
-              {t('La veo', 'Vou ver')}
+              {t('La veo', 'Vou ver', "I'll watch it")}
             </button>
             <div className="flex gap-3">
               <button
@@ -383,14 +383,14 @@ export default function QueVeoHoy() {
                 disabled={!hayOtra}
                 className="flex-1 rounded-full border border-[#FFFD02] py-3 text-sm font-bold text-[#FFFD02] disabled:opacity-40"
               >
-                {hayOtra ? t('Otra', 'Outra opção') : t('No hay más por hoy', 'Não há mais por hoje')}
+                {hayOtra ? t('Otra', 'Outra opção', 'Another one') : t('No hay más por hoy', 'Não há mais por hoje', "That's all for today")}
               </button>
               <button
                 type="button"
                 onClick={() => void guardar()}
                 className="flex-1 rounded-full border border-[#FFFD02] py-3 text-sm font-bold text-[#FFFD02]"
               >
-                {t('Guardar para después', 'Salvar para depois')}
+                {t('Guardar para después', 'Salvar para depois', 'Save for later')}
               </button>
             </div>
             <div className="flex justify-center" onClickCapture={() => accion('compartir')}>
@@ -399,8 +399,8 @@ export default function QueVeoHoy() {
                 contenido={`${actual.mediaType}/${actual.id}`}
                 desde="que_veo_hoy"
                 imagen={`${mediaImagePath(actual.mediaType, actual.id, 'historia', idioma)}&jpg=1`}
-                mensaje={`${t('Hoy veo', 'Hoje vou ver')} ${actual.titulo}`}
-                etiqueta={t('Compartir', 'Compartilhar')}
+                mensaje={`${t('Hoy veo', 'Hoje vou ver', "Today I'm watching")} ${actual.titulo}`}
+                etiqueta={t('Compartir', 'Compartilhar', 'Share')}
                 className="inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-[#FFFD02] hover:underline disabled:opacity-50"
               />
             </div>

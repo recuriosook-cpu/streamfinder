@@ -71,7 +71,7 @@ export default function CompartirHistoria({ que, contenido, desde, imagen, mensa
       const blob = await res.blob()
       const jpeg = blob.type === 'image/jpeg'
       const archivo = new File([blob], `glynbox-${que}.${jpeg ? 'jpg' : 'png'}`, { type: jpeg ? 'image/jpeg' : 'image/png' })
-      const texto = `${mensaje} ${marcarLink(t(LINK_COMPARTIR, LINK_COMPARTIR.replace('/descargar', '/pt/descargar')), 'menu', quien.current)}`
+      const texto = `${mensaje} ${marcarLink(t(LINK_COMPARTIR, LINK_COMPARTIR.replace('/descargar', '/pt/descargar'), LINK_COMPARTIR.replace('/descargar', '/en/descargar')), 'menu', quien.current)}`
 
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [archivo] })) {
         try {

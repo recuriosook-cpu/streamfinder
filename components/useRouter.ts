@@ -12,7 +12,7 @@ import { conIdioma } from '@/lib/idioma'
 export function useRouter(): ReturnType<typeof useRouterDeNext> {
   const router = useRouterDeNext()
   const idioma = useIdioma()
-  return useMemo(() => idioma !== 'pt' ? router : {
+  return useMemo(() => idioma === 'es' ? router : {
     ...router,
     push: (href, opciones) => router.push(conIdioma(idioma, href), opciones),
     replace: (href, opciones) => router.replace(conIdioma(idioma, href), opciones),

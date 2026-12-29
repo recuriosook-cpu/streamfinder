@@ -2,14 +2,15 @@ import type { Metadata } from 'next'
 import { itunesPara } from '@/lib/tiendas'
 import Link from '@/components/Enlace'
 import { getAllGuides } from '@/lib/guides'
-import { alternativasDe, conIdioma, localeDe, tr, type Idioma } from '@/lib/idioma'
+import { alternativasDe, conIdioma, localeDe, tr, localeOg, type Idioma } from '@/lib/idioma'
 
 export function metadataGuias(idioma: Idioma): Metadata {
-  const title = tr(idioma, 'Guías de cine y series — Glynbox', 'Guias de filmes e séries — Glynbox')
+  const title = tr(idioma, 'Guías de cine y series — Glynbox', 'Guias de filmes e séries — Glynbox', 'Movie and TV Guides — Glynbox')
   const description = tr(
     idioma,
     'Guías editoriales curadas: las mejores películas argentinas, cine coreano, Studio Ghibli, Marvel y más recomendaciones por @Ferlageok.',
     'Guias editoriais com curadoria: os melhores filmes argentinos, cinema coreano, Studio Ghibli, Marvel e mais recomendações do @Ferlageok.',
+    'Curated editorial guides: the best Argentine movies, Korean cinema, Studio Ghibli, Marvel, and more recommendations from @Ferlageok.',
   )
   const url = `https://www.glynbox.com${conIdioma(idioma, '/guias')}`
   return {
@@ -20,8 +21,8 @@ export function metadataGuias(idioma: Idioma): Metadata {
       title,
       description,
       url,
-      ...(idioma === 'pt' && { locale: 'pt_BR' }),
-      images: [{ url: 'https://www.glynbox.com/logo.png', width: 1200, height: 630, alt: tr(idioma, 'Glynbox Guías', 'Glynbox Guias') }],
+      ...localeOg(idioma),
+      images: [{ url: 'https://www.glynbox.com/logo.png', width: 1200, height: 630, alt: tr(idioma, 'Glynbox Guías', 'Glynbox Guias', 'Glynbox Guides') }],
     },
     twitter: { card: 'summary_large_image', title, description },
     alternates: { canonical: url, languages: alternativasDe('/guias') },
@@ -36,9 +37,12 @@ const CATEGORY_COLORS: Record<string, string> = {
   'Cinema por país':    'bg-blue-900/40 text-blue-300',
   'Cinema de animação': 'bg-purple-900/40 text-purple-300',
   'Sagas e universos':  'bg-red-900/40 text-red-300',
+  'World Cinema':       'bg-blue-900/40 text-blue-300',
+  'Animation':          'bg-purple-900/40 text-purple-300',
+  'Franchises and Universes': 'bg-red-900/40 text-red-300',
 }
 
-/** El índice de guías, en castellano (`/guias`) y en portugués (`/pt/guias`). */
+/** El índice de guías, en castellano (`/guias`), en portugués (`/pt/guias`) o en inglés (`/en/guias`). */
 export default function ContenidoGuias({ idioma }: { idioma: Idioma }) {
   const guides = getAllGuides(idioma)
 
@@ -49,12 +53,13 @@ export default function ContenidoGuias({ idioma }: { idioma: Idioma }) {
         {/* Header */}
         <div className="mb-12">
           <p className="text-[#FFFD02] text-xs font-semibold uppercase tracking-widest mb-3">Editorial</p>
-          <h1 className="text-4xl font-black text-white mb-4">{tr(idioma, 'Guías de cine y series', 'Guias de filmes e séries')}</h1>
+          <h1 className="text-4xl font-black text-white mb-4">{tr(idioma, 'Guías de cine y series', 'Guias de filmes e séries', 'Movie and TV guides')}</h1>
           <p className="text-[#A0A0B0] text-lg max-w-2xl leading-relaxed">
             {tr(
               idioma,
               'Guías curadas para descubrir, ordenar y profundizar en el cine que vale la pena. Sin algoritmos, sin listas genéricas: criterio editorial con voz propia.',
               'Guias com curadoria para descobrir, organizar e se aprofundar no cinema que vale a pena. Sem algoritmos, sem listas genéricas: critério editorial com voz própria.',
+              'Curated guides to help you discover, put in order, and dig into movies worth your time. No algorithms, no generic lists: just editorial judgment with a voice of its own.',
             )}
           </p>
         </div>
@@ -101,7 +106,7 @@ export default function ContenidoGuias({ idioma }: { idioma: Idioma }) {
                   </div>
 
                   <div className="flex items-center justify-between text-[11px] text-zinc-600">
-                    <span>por {guide.author}</span>
+                    <span>{tr(idioma, 'por', 'por', 'by')} {guide.author}</span>
                     <span>{date}</span>
                   </div>
                 </div>
@@ -112,7 +117,7 @@ export default function ContenidoGuias({ idioma }: { idioma: Idioma }) {
 
         {guides.length === 0 && (
           <div className="text-center py-20">
-            <p className="text-zinc-500">{tr(idioma, 'No hay guías disponibles todavía.', 'Ainda não há guias disponíveis.')}</p>
+            <p className="text-zinc-500">{tr(idioma, 'No hay guías disponibles todavía.', 'Ainda não há guias disponíveis.', 'No guides available yet.')}</p>
           </div>
         )}
       </div>

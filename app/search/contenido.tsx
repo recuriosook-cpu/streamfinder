@@ -8,7 +8,7 @@ import SearchNoResultsTracker from '@/components/SearchNoResultsTracker'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { tr, type Idioma } from '@/lib/idioma'
 
-/** Los resultados de búsqueda, en castellano o en portugués. */
+/** Los resultados de búsqueda, en castellano, en portugués o en inglés. */
 export interface Props {
   searchParams: Promise<{ q?: string; page?: string }>
 }
@@ -21,14 +21,14 @@ interface UserResult {
 }
 
 export default async function ContenidoSearch({ searchParams, idioma }: Props & { idioma: Idioma }) {
-  const t = (es: string, pt: string) => tr(idioma, es, pt)
+  const t = (es: string, pt: string, en: string) => tr(idioma, es, pt, en)
   const { q = '', page = '1' } = await searchParams
 
   if (!q) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center">
         <Search size={48} className="mx-auto text-zinc-600 mb-4" />
-        <p className="text-[#A0A0B0] text-lg">{t('Ingresá un término para buscar', 'Digite um termo para buscar')}</p>
+        <p className="text-[#A0A0B0] text-lg">{t('Ingresá un término para buscar', 'Digite um termo para buscar', 'Enter something to search for')}</p>
       </div>
     )
   }
@@ -56,14 +56,14 @@ export default async function ContenidoSearch({ searchParams, idioma }: Props & 
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold">
-          {t('Resultados para:', 'Resultados para:')} <span className="text-[#FFFD02]">"{q}"</span>
+          {t('Resultados para:', 'Resultados para:', 'Results for:')} <span className="text-[#FFFD02]">"{q}"</span>
         </h1>
         <p className="text-[#A0A0B0] text-sm mt-1">
-          {mediaData.total_results ?? 0} resultado{mediaData.total_results !== 1 ? 's' : ''} {t('de películas y series', 'de filmes e séries')}
+          {mediaData.total_results ?? 0} {mediaData.total_results !== 1 ? t('resultados', 'resultados', 'results') : t('resultado', 'resultado', 'result')} {t('de películas y series', 'de filmes e séries', 'for movies and shows')}
         </p>
         {mediaData.correction && (
           <p className="text-[#A0A0B0] text-sm mt-1">
-            Mostrando resultados para <span className="text-white font-medium">{mediaData.correction}</span>
+            {t('Mostrando resultados para', 'Mostrando resultados para', 'Showing results for')} <span className="text-white font-medium">{mediaData.correction}</span>
           </p>
         )}
       </div>
@@ -72,11 +72,11 @@ export default async function ContenidoSearch({ searchParams, idioma }: Props & 
       {userResults.length > 0 && (
         <div className="mb-8">
           <h2 className="text-sm font-semibold text-[#A0A0B0] uppercase tracking-wider mb-3 flex items-center gap-2">
-            <UserCircle size={15} /> {t('Usuarios', 'Usuários')}
+            <UserCircle size={15} /> {t('Usuarios', 'Usuários', 'Users')}
           </h2>
           <div className="flex flex-wrap gap-3">
             {userResults.map(u => {
-              const display = u.display_name ?? u.username ?? t('Usuario', 'Usuário')
+              const display = u.display_name ?? u.username ?? t('Usuario', 'Usuário', 'User')
               return (
                 <Link
                   key={u.id}
@@ -122,13 +122,13 @@ export default async function ContenidoSearch({ searchParams, idioma }: Props & 
               usuarios a la vez, y el evento sólo salta cuando los tres dan cero.
               Queda el campo por si mañana se instrumenta otro buscador. */}
           <SearchNoResultsTracker query={q} tipo="multi" />
-          <p className="text-[#A0A0B0]">{t('No se encontraron resultados para', 'Nenhum resultado encontrado para')} "{q}"</p>
+          <p className="text-[#A0A0B0]">{t('No se encontraron resultados para', 'Nenhum resultado encontrado para', 'No results found for')} "{q}"</p>
         </div>
       ) : mediaResults.length > 0 ? (
         <>
           {userResults.length > 0 && (
             <h2 className="text-sm font-semibold text-[#A0A0B0] uppercase tracking-wider mb-3 flex items-center gap-2">
-              <Search size={15} /> {t('Películas y series', 'Filmes e séries')}
+              <Search size={15} /> {t('Películas y series', 'Filmes e séries', 'Movies and shows')}
             </h2>
           )}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">

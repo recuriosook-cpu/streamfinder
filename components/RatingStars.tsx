@@ -187,7 +187,7 @@ export default function RatingStars({
           que="calificacion"
           contenido={`${mediaType}/${mediaId}`}
           desde="ficha"
-          imagen={`/api/share/calificacion/${mediaType}/${mediaId}?v=${rating}${idioma === 'pt' ? '&lang=pt' : ''}`}
+          imagen={`/api/share/calificacion/${mediaType}/${mediaId}?v=${rating}${t('', '&lang=pt', '&lang=en')}`}
           mensaje={t(`Le puse ${rating}★ a ${title} en Glynbox`, `Dei ${decimal(rating, 'pt')}★ para ${tituloVisible} no Glynbox`, `I gave ${title} ${rating}★ on Glynbox`)}
           etiqueta={t('Compartí tu calificación', 'Compartilhe sua nota', 'Share your rating')}
         />

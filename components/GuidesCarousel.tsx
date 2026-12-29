@@ -16,6 +16,9 @@ const CATEGORY_ACCENT: Record<string, string> = {
   'Cinema de animação': '#3498db',
   'Sagas y universos': '#e74c3c',
   'Sagas e universos': '#e74c3c',
+  'World Cinema':      '#9b59b6',
+  'Animation':         '#3498db',
+  'Franchises and Universes': '#e74c3c',
   'Streaming':         '#27ae60',
 }
 
@@ -27,7 +30,7 @@ function GuidesCarousel() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch(idioma === 'pt' ? '/api/guides/pt' : '/api/guides')
+    fetch(idioma === 'es' ? '/api/guides' : `/api/guides/${idioma}`)
       .then(r => r.ok ? r.json() : { guides: [] })
       .then((d: { guides: GuideFrontmatter[] }) => {
         setGuides(d.guides ?? [])
@@ -49,16 +52,16 @@ function GuidesCarousel() {
         <div>
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <BookOpen size={18} className="text-[#FFFD02]" />
-            {t('Guías de Glynbox', 'Guias do Glynbox')}
+            {t('Guías de Glynbox', 'Guias do Glynbox', 'Glynbox guides')}
           </h2>
-          <p className="text-xs text-zinc-500 mt-0.5">{t('Recomendaciones curadas por @Ferlageok para descubrir el mejor cine', 'Recomendações selecionadas por @Ferlageok para descobrir o melhor do cinema')}</p>
+          <p className="text-xs text-zinc-500 mt-0.5">{t('Recomendaciones curadas por @Ferlageok para descubrir el mejor cine', 'Recomendações selecionadas por @Ferlageok para descobrir o melhor do cinema', 'Recommendations curated by @Ferlageok to help you discover the best movies')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Link
             href="/guias"
             className="hidden sm:block text-xs font-semibold text-[#FFFD02] hover:text-[#FFF84D] transition-colors"
           >
-            {t('Ver todas →', 'Ver todos →')}
+            {t('Ver todas →', 'Ver todos →', 'See all →')}
           </Link>
           <div className="hidden sm:flex items-center gap-1">
             <button

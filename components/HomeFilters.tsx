@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import MediaCard from './MediaCard'
 import { useIdioma, useTr } from '@/components/useIdioma'
+import { tr } from '@/lib/idioma'
 import { PROVIDER_FILTER_OPTIONS } from '@/lib/providers'
 
 interface Genre { id: number; name: string }
@@ -18,7 +19,7 @@ interface MediaItem {
 
 export default function HomeFilters() {
   const t = useTr()
-  const lang = useIdioma() === 'pt' ? '&lang=pt' : ''
+  const lang = tr(useIdioma(), '', '&lang=pt', '&lang=en')
   const [mediaType, setMediaType] = useState<'movie' | 'tv'>('movie')
   const [genres, setGenres] = useState<Genre[]>([])
   const [selectedGenre, setSelectedGenre] = useState('')
@@ -68,7 +69,7 @@ export default function HomeFilters() {
                 mediaType === tipo ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'
               }`}
             >
-              {tipo === 'movie' ? t('Películas', 'Filmes') : t('Series', 'Séries')}
+              {tipo === 'movie' ? t('Películas', 'Filmes', 'Movies') : t('Series', 'Séries', 'Shows')}
             </button>
           ))}
         </div>
@@ -79,7 +80,7 @@ export default function HomeFilters() {
           onChange={e => setSelectedGenre(e.target.value)}
           className="bg-[#1C1C27] text-white text-sm rounded-lg px-3 py-2 border border-[#2A2A3A] outline-none"
         >
-          <option value="">{t('Todos los géneros', 'Todos os gêneros')}</option>
+          <option value="">{t('Todos los géneros', 'Todos os gêneros', 'All genres')}</option>
           {genres.map(g => (
             <option key={g.id} value={g.id}>{g.name}</option>
           ))}
@@ -91,7 +92,7 @@ export default function HomeFilters() {
           onChange={e => setSelectedProvider(e.target.value)}
           className="bg-[#1C1C27] text-white text-sm rounded-lg px-3 py-2 border border-[#2A2A3A] outline-none"
         >
-          <option value="">{t('Todas las plataformas', 'Todas as plataformas')}</option>
+          <option value="">{t('Todas las plataformas', 'Todas as plataformas', 'All services')}</option>
           {PROVIDER_FILTER_OPTIONS.map(p => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}

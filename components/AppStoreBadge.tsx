@@ -20,7 +20,8 @@ import { appStoreUrl, type MarcaTienda } from '@/lib/tiendas'
  *     diferencia del PNG de Google, no lo trae adentro, así que lo pone el
  *     padding del link.
  *
- * En portugués, hasta bajar el badge oficial en ese idioma, va este mismo
+ * En inglés va el oficial en-US (`app-store-badge-en.svg`, mismas medidas). En
+ * portugués, hasta bajar el badge oficial en ese idioma, va este mismo
  * dibujo con el nombre accesible en portugués.
  *
  * El tracking es del que lo usa, igual que en el de Google: mismo badge, y
@@ -49,15 +50,15 @@ export function AppStoreBadge({ alto, onClick, marca, href }: AppStoreBadgeProps
       href={href ?? appStoreUrl(marca)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={t('Descárgalo en el App Store', 'Baixar na App Store')}
+      aria-label={t('Descárgalo en el App Store', 'Baixar na App Store', 'Download on the App Store')}
       onClick={onClick}
       className="inline-block transition-opacity hover:opacity-85"
       style={{ padding: `${alto / 4}px` }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/app-store-badge.svg"
-        alt={t('Descárgalo en el App Store', 'Baixar na App Store')}
+        src={t('/app-store-badge.svg', '/app-store-badge.svg', '/app-store-badge-en.svg')}
+        alt={t('Descárgalo en el App Store', 'Baixar na App Store', 'Download on the App Store')}
         width={BADGE_W}
         height={BADGE_H}
         style={{ height: `${alto}px`, width: 'auto', display: 'block' }}

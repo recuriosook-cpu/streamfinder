@@ -87,16 +87,16 @@ export default function ListasPage() {
     <div className="max-w-4xl mx-auto px-4 py-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
-        <h1 className="text-2xl font-bold text-white">Listas</h1>
+        <h1 className="text-2xl font-bold text-white">{t('Listas', 'Listas', 'Lists')}</h1>
         {isLoggedIn ? (
           <Link href="/listas/nueva"
             className="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-black bg-[#FFFD02] hover:bg-[#E5EB00] transition-colors">
-            <Plus size={16} /> {t('Crear lista', 'Criar lista')}
+            <Plus size={16} /> {t('Crear lista', 'Criar lista', 'Create list')}
           </Link>
         ) : (
           <Link href="/auth"
             className="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-[#FFFD02] border border-[#FFFD02]/40 hover:bg-[#FFFD02]/10 transition-colors">
-            <Plus size={16} /> {t('Iniciá sesión para crear', 'Entre para criar')}
+            <Plus size={16} /> {t('Iniciá sesión para crear', 'Entre para criar', 'Sign in to create one')}
           </Link>
         )}
       </div>
@@ -107,7 +107,7 @@ export default function ListasPage() {
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder={t('Buscar por título o tag...', 'Buscar por título ou tag...')}
+          placeholder={t('Buscar por título o tag...', 'Buscar por título ou tag...', 'Search by title or tag...')}
           className="bg-transparent text-sm text-white placeholder-zinc-600 outline-none flex-1"
         />
       </div>
@@ -117,7 +117,7 @@ export default function ListasPage() {
         {(['popular', 'recent'] as const).map(cual => (
           <button key={cual} onClick={() => setTab(cual)}
             className={`px-4 py-2 text-sm font-medium rounded-lg transition-all ${tab === cual ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'}`}>
-            {cual === 'popular' ? t('🔥 Populares', '🔥 Populares') : t('🕐 Recientes', '🕐 Recentes')}
+            {cual === 'popular' ? t('🔥 Populares', '🔥 Populares', '🔥 Popular') : t('🕐 Recientes', '🕐 Recentes', '🕐 Recent')}
           </button>
         ))}
       </div>
@@ -131,7 +131,7 @@ export default function ListasPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-[#A0A0B0]">
-          {search ? t('Sin resultados.', 'Sem resultados.') : t('No hay listas públicas todavía.', 'Ainda não há listas públicas.')}
+          {search ? t('Sin resultados.', 'Sem resultados.', 'No results.') : t('No hay listas públicas todavía.', 'Ainda não há listas públicas.', 'No public lists yet.')}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -174,10 +174,10 @@ export default function ListasPage() {
                 </div>
               )}
               <div className="flex items-center justify-between text-xs text-[#A0A0B0] mt-2">
-                <span>{l.itemCount} {l.itemCount === 1 ? 'título' : 'títulos'}</span>
+                <span>{l.itemCount} {l.itemCount === 1 ? t('título', 'título', 'title') : t('títulos', 'títulos', 'titles')}</span>
                 <div className="flex items-center gap-3">
                   <span className="flex items-center gap-1"><Heart size={11} /> {l.likeCount}</span>
-                  <span className="flex items-center gap-1">@{l.author?.username ?? t('usuario', 'usuário')}<VerifiedBadge userId={l.user_id} size={11} /></span>
+                  <span className="flex items-center gap-1">@{l.author?.username ?? t('usuario', 'usuário', 'user')}<VerifiedBadge userId={l.user_id} size={11} /></span>
                 </div>
               </div>
             </Link>

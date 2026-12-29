@@ -22,7 +22,7 @@ import { createServerClient } from '@/lib/supabase-server'
 import { notFound } from 'next/navigation'
 import { cantidadCorta } from '@/lib/ficha-idioma'
 import { idDeFicha } from '@/lib/ficha-id'
-import { conIdioma, idiomaTmdb, tr, type Idioma } from '@/lib/idioma'
+import { conIdioma, idiomaTmdb, tr, localeOg, type Idioma } from '@/lib/idioma'
 import { datosDePersona, fechaDePersona } from '@/lib/persona-idioma'
 import { nombreGenero } from '@/app/generos/[id]/genre-constants'
 import type { Metadata } from 'next'
@@ -67,15 +67,15 @@ export async function metadataDirector(rawId: string, idioma: Idioma): Promise<M
     const photoUrl = person.profile_path
       ? `https://image.tmdb.org/t/p/w500${person.profile_path}`
       : 'https://www.glynbox.com/logo.png'
-    const description = (idioma === 'pt' ? (!person.bioEnIngles && person.biography?.slice(0, 160)) || `Filmografia, prêmios e curiosidades de ${person.name} no Glynbox` : null)
+    const description = (idioma !== 'es' ? (!person.bioEnIngles && person.biography?.slice(0, 160)) || tr(idioma, '', `Filmografia, prêmios e curiosidades de ${person.name} no Glynbox`, `Filmography, awards, and trivia for ${person.name} on Glynbox`) : null)
       ?? person.biography?.slice(0, 160) ?? `Filmografía del director ${person.name} en Glynbox`
     return {
       // Por ahora sólo datos de TMDB: fuera del índice (Google sigue los links a
       // las fichas). No está en ningún sitemap. Ver lib/ficha-indexable.ts.
       robots: { index: false, follow: true },
-      title:       tr(idioma, `${person.name} — Director — Glynbox`, `${person.name} — ${person.gender === 1 ? 'Diretora' : 'Diretor'} — Glynbox`),
+      title:       tr(idioma, `${person.name} — Director — Glynbox`, `${person.name} — ${person.gender === 1 ? 'Diretora' : 'Diretor'} — Glynbox`, `${person.name} — Director — Glynbox`),
       description,
-      openGraph:   { title: person.name, description, images: [{ url: photoUrl, width: 500, height: 750, alt: person.name }], siteName: 'Glynbox', ...(idioma === 'pt' && { locale: 'pt_BR' }) },
+      openGraph:   { title: person.name, description, images: [{ url: photoUrl, width: 500, height: 750, alt: person.name }], siteName: 'Glynbox', ...localeOg(idioma) },
       twitter:     { card: 'summary_large_image', title: `${person.name} — Glynbox`, description, images: [photoUrl] },
       alternates:  { canonical: `https://www.glynbox.com${conIdioma(idioma, `/director/${id}`)}` },
       itunes: itunesPara(`/director/${id}`),
@@ -86,9 +86,9 @@ export async function metadataDirector(rawId: string, idioma: Idioma): Promise<M
 /** La página de un director o una directora: `/director/[id]` y `/pt/director/[id]` son envoltorios de esto. */
 export default async function FichaDirector({ rawId, idioma }: { rawId: string; idioma: Idioma }) {
   const numId = idDeFicha(rawId, n => conIdioma(idioma, `/director/${n}`))
-  const t = (es: string, pt: string) => tr(idioma, es, pt)
+  const t = (es: string, pt: string, en: string) => tr(idioma, es, pt, en)
   /** "1990s" ("Anos 1990" en portugués). */
-  const decada = (d: string) => t(d, `Anos ${d.slice(0, -1)}`)
+  const decada = (d: string) => t(d, `Anos ${d.slice(0, -1)}`, d)
   const nota = (n: number) => decimal(n, idioma, 1)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -98,7 +98,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const person: any = await datosDePersona(numId, idioma)
   if (!person?.name) notFound()
-  const director = t('Director', person.gender === 1 ? 'Diretora' : 'Diretor')
+  const director = t('Director', person.gender === 1 ? 'Diretora' : 'Diretor', 'Director')
   try { creditsData = await getPersonCredits(numId, idiomaTmdb(idioma)) } catch { /* no credits */ }
 
   // Directed works only (crew where job = Director)
@@ -136,7 +136,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
   const genreCounts: Record<number, number> = {}
   for (const c of directed) for (const gid of c.genre_ids ?? []) genreCounts[gid] = (genreCounts[gid] ?? 0) + 1
   const topGenreId   = Object.entries(genreCounts).sort((a, b) => Number(b[1]) - Number(a[1]))[0]?.[0]
-  const nombreDe = (id: string) => (idioma === 'pt' && nombreGenero(id, 'pt')) || GENRE_MAP[Number(id)]
+  const nombreDe = (id: string) => (idioma !== 'es' && nombreGenero(id, idioma)) || GENRE_MAP[Number(id)]
   const topGenreName = topGenreId ? (nombreDe(topGenreId) ?? null) : null
 
   // Decades worked
@@ -237,7 +237,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
                   <Calendar size={14} className="shrink-0" />
                   {fechaDePersona(person.birthday, idioma)}
                   {personAgeVal !== null && (
-                    <span>({person.deathday ? `† ${personAgeVal} ${t('años', 'anos')}` : `${personAgeVal} ${t('años', 'anos')}`})</span>
+                    <span>({person.deathday ? `† ${personAgeVal} ${t('años', 'anos', 'years old')}` : `${personAgeVal} ${t('años', 'anos', 'years old')}`})</span>
                   )}
                 </span>
               )}
@@ -251,7 +251,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
 
             {person.biography && (
               <div>
-                <h2 className="text-base font-semibold mb-2 text-white">{t('Biografía', 'Biografia')}</h2>
+                <h2 className="text-base font-semibold mb-2 text-white">{t('Biografía', 'Biografia', 'Biography')}</h2>
                 {person.bioEnIngles && (
                   <p className="mb-1 text-xs text-[#A0A0B0]">Biografia em inglês: o TMDB não tem a tradução.</p>
                 )}
@@ -264,7 +264,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
         {/* ── Top rated ────────────────────────────────────────────── */}
         {topRated.length > 0 && (
           <section className="mb-10">
-            <h2 className="text-xl font-bold mb-4">{t('Lo mejor dirigido', 'Melhores trabalhos na direção')}</h2>
+            <h2 className="text-xl font-bold mb-4">{t('Lo mejor dirigido', 'Melhores trabalhos na direção', 'Best directed')}</h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {topRated.map(credit => {
                 const title = credit.title ?? credit.name ?? ''
@@ -289,36 +289,36 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
 
         {/* ── Estadísticas ─────────────────────────────────────────── */}
         <section className="mb-10">
-          <h2 className="text-xl font-bold mb-4">{t('Estadísticas del director', `Estatísticas ${person.gender === 1 ? 'da diretora' : 'do diretor'}`)}</h2>
+          <h2 className="text-xl font-bold mb-4">{t('Estadísticas del director', `Estatísticas ${person.gender === 1 ? 'da diretora' : 'do diretor'}`, 'Director stats')}</h2>
 
           {/* Stat cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 text-center">
               <Film size={18} className="mx-auto mb-2 text-[#FFFD02]" />
               <p className="text-2xl font-bold text-white">{directedMovies.length}</p>
-              <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Películas', 'Filmes')}</p>
+              <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Películas', 'Filmes', 'Movies')}</p>
             </div>
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 text-center">
               <Tv2 size={18} className="mx-auto mb-2 text-[#FFFD02]" />
               <p className="text-2xl font-bold text-white">{directedTV.length}</p>
-              <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Series', 'Séries')}</p>
+              <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Series', 'Séries', 'Shows')}</p>
             </div>
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 text-center">
               <Star size={18} className="mx-auto mb-2 text-yellow-400" fill="currentColor" />
               <p className="text-2xl font-bold text-white">{avgRating != null ? nota(avgRating) : '—'}</p>
-              <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Nota media TMDB', 'Nota média no TMDB')}</p>
+              <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Nota media TMDB', 'Nota média no TMDB', 'Average TMDB score')}</p>
             </div>
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 text-center">
               <BarChart2 size={18} className="mx-auto mb-2 text-[#FFFD02]" />
               {dirCareerStartAge !== null && dirCareerStartAge >= 0 ? (
                 <>
-                  <p className="text-2xl font-bold text-white">{dirCareerStartAge}{t(' años', ' anos')}</p>
-                  <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Al debutar', 'Na estreia')}{dirFirstYear ? ` (${dirFirstYear})` : ''}</p>
+                  <p className="text-2xl font-bold text-white">{dirCareerStartAge}{t(' años', ' anos', ' years old')}</p>
+                  <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Al debutar', 'Na estreia', 'Age at debut')}{dirFirstYear ? ` (${dirFirstYear})` : ''}</p>
                 </>
               ) : (
                 <>
                   <p className="text-lg font-bold text-white">{topGenreName ?? '—'}</p>
-                  <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Género más frecuente', 'Gênero mais frequente')}</p>
+                  <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Género más frecuente', 'Gênero mais frequente', 'Most common genre')}</p>
                 </>
               )}
             </div>
@@ -329,7 +329,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
             {topGenresDir.length > 0 && (
               <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-5">
                 <p className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider mb-4">
-                  {t('Géneros más frecuentes', 'Gêneros mais frequentes')}
+                  {t('Géneros más frecuentes', 'Gêneros mais frequentes', 'Most common genres')}
                 </p>
                 <div className="space-y-3">
                   {topGenresDir.map(g => (
@@ -353,7 +353,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
             {Object.keys(decadeCountsDir).length > 0 && (
               <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-5">
                 <p className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider mb-4">
-                  {t('Películas por década', 'Títulos por década')}
+                  {t('Películas por década', 'Títulos por década', 'Movies by decade')}
                 </p>
                 <div className="space-y-3">
                   {Object.entries(decadeCountsDir)
@@ -386,14 +386,14 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
         {/* ── En Glynbox ───────────────────────────────────────────── */}
         {(glynboxViewers > 0 || glynboxAvgRaw != null) && (
           <section className="mb-10">
-            <h2 className="text-xl font-bold mb-4">{t('En Glynbox', 'No Glynbox')}</h2>
+            <h2 className="text-xl font-bold mb-4">{t('En Glynbox', 'No Glynbox', 'On Glynbox')}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {glynboxViewers > 0 && (
                 <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 flex items-center gap-4">
                   <div className="text-3xl">👁</div>
                   <div>
                     <p className="text-2xl font-bold text-white">{cantidadCorta(glynboxViewers, idioma)}</p>
-                    <p className="text-xs text-[#A0A0B0]">{t('usuarios vieron sus películas', glynboxViewers === 1 ? 'usuário viu seus filmes' : 'usuários viram seus filmes')}</p>
+                    <p className="text-xs text-[#A0A0B0]">{t('usuarios vieron sus películas', glynboxViewers === 1 ? 'usuário viu seus filmes' : 'usuários viram seus filmes', 'users have watched their movies')}</p>
                   </div>
                 </div>
               )}
@@ -407,7 +407,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
                         <p className="text-xs text-[#A0A0B0]">vs {nota(avgRating / 2)} TMDB</p>
                       )}
                     </div>
-                    <p className="text-xs text-[#A0A0B0]">{t('calificación media en Glynbox (', 'nota média no Glynbox (')}{glynboxVotos}{t(' votos)', glynboxVotos === 1 ? ' voto)' : ' votos)')}</p>
+                    <p className="text-xs text-[#A0A0B0]">{t('calificación media en Glynbox (', 'nota média no Glynbox (', 'average rating on Glynbox (')}{glynboxVotos}{t(' votos)', glynboxVotos === 1 ? ' voto)' : ' votos)', ' ratings)')}</p>
                   </div>
                 </div>
               )}
@@ -421,7 +421,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
         {/* ── Popularidad ───────────────────────────────────────────── */}
         <section className="mb-10">
           <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 flex flex-col gap-2">
-            <p className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Popularidad TMDB', 'Popularidade no TMDB')}</p>
+            <p className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Popularidad TMDB', 'Popularidade no TMDB', 'TMDB popularity')}</p>
             <div className="flex items-center gap-3">
               <div className="flex-1 h-2.5 bg-[#1C1C27] rounded-full overflow-hidden">
                 <div className="h-full rounded-full bg-[#FFFD02]" style={{ width: `${popularityPct}%` }} />
@@ -433,7 +433,7 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
 
         {/* ── Filmografía completa ──────────────────────────────────── */}
         {directed.length > 0 && (
-          <FilmographyGrid credits={directed} title={t('Filmografía como director', `Filmografia como ${director.toLowerCase()}`)} />
+          <FilmographyGrid credits={directed} title={t('Filmografía como director', `Filmografia como ${director.toLowerCase()}`, 'Filmography as director')} />
         )}
       </div>
     </div>

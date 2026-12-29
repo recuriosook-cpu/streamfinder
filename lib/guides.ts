@@ -4,8 +4,8 @@ import matter from 'gray-matter'
 import type { Idioma } from '@/lib/idioma'
 
 const GUIDES_DIR = path.join(process.cwd(), 'content', 'guides')
-/** Las guías en portugués: mismo nombre de archivo, mismo `slug` y mismas `movies`. */
-const GUIDES_DIR_PT = path.join(process.cwd(), 'content', 'guides', 'pt')
+/** Las guías traducidas (`pt/` y `en/`): mismo nombre de archivo, mismo `slug` y mismas `movies`. */
+const carpetaDe = (idioma: Idioma) => idioma === 'es' ? GUIDES_DIR : path.join(process.cwd(), 'content', 'guides', idioma)
 
 export interface GuideMovie {
   tmdbId: number
@@ -32,13 +32,13 @@ export interface GuideData extends GuideFrontmatter {
 
 /** La guía en el idioma pedido; si falta la traducción, la de castellano. */
 function leer(file: string, idioma: Idioma): { frontmatter: GuideFrontmatter; content: string } {
-  const traducida = path.join(GUIDES_DIR_PT, file)
-  const ruta = idioma === 'pt' && fs.existsSync(traducida) ? traducida : path.join(GUIDES_DIR, file)
+  const traducida = path.join(carpetaDe(idioma), file)
+  const ruta = idioma !== 'es' && fs.existsSync(traducida) ? traducida : path.join(GUIDES_DIR, file)
   const { data, content } = matter(fs.readFileSync(ruta, 'utf-8'))
   return { frontmatter: data as GuideFrontmatter, content }
 }
 
-/** Los .mdx de castellano: son la lista de guías en los dos idiomas (la carpeta `pt` queda afuera). */
+/** Los .mdx de castellano: son la lista de guías en los tres idiomas (las carpetas `pt` y `en` quedan afuera). */
 function archivos(): string[] {
   if (!fs.existsSync(GUIDES_DIR)) return []
   return fs.readdirSync(GUIDES_DIR).filter(f => f.endsWith('.mdx'))

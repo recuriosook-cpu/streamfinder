@@ -15,10 +15,12 @@ export const LEVELS = [
   { level: 5, name: 'Maestro',    emoji: '🏆',  min: 1500, max: null },
 ] as const
 
+const NOMBRES_EN: Record<string, string> = { Espectador: 'Viewer', Cinéfilo: 'Film Buff', Crítico: 'Critic', Experto: 'Expert', Maestro: 'Master', Nivel: 'Level' }
 const NOMBRES_PT: Record<string, string> = { Experto: 'Especialista', Maestro: 'Mestre' }
 
 /** El nombre de un nivel ("Experto", "Nivel 4: Experto") en el idioma de la página. */
 export function nombreNivel(nombre: string, idioma: Idioma): string {
+  if (idioma === 'en') return nombre.replace(/Nivel|Espectador|Cinéfilo|Crítico|Experto|Maestro/g, n => NOMBRES_EN[n])
   return idioma === 'pt' ? nombre.replace(/Experto|Maestro/, n => NOMBRES_PT[n]) : nombre
 }
 

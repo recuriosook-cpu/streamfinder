@@ -20,7 +20,7 @@ import SeasonReviewPanel from '@/components/SeasonReviewPanel'
 import { EpisodeRating, EpisodeRatingsProvider } from '@/components/EpisodeRatings'
 import Breadcrumb from '@/components/Breadcrumb'
 import CambiarIdioma from '@/components/CambiarIdioma'
-import { conIdioma, idiomaTmdb, rutaFicha, rutaTemporada, tr, type Idioma } from '@/lib/idioma'
+import { conIdioma, idiomaTmdb, rutaFicha, rutaTemporada, tr, localeOg, type Idioma } from '@/lib/idioma'
 import { alternativasTemporada } from '@/lib/ficha-idioma'
 import { EpisodiosVistosProvider, MarcarTemporada, ProgresoSerie, TildeVisto } from '@/components/EpisodiosVistos'
 import { createServerClient } from '@/lib/supabase-server'
@@ -145,7 +145,7 @@ export async function metadataTemporada(params: { id: string; n: string }, idiom
     ...(!indexable && { robots: { index: false, follow: true } }),
     title,
     description,
-    openGraph: { title, description, images: poster ? [{ url: poster, width: 500, height: 750 }] : [], ...(idioma === 'pt' && { locale: 'pt_BR' }) },
+    openGraph: { title, description, images: poster ? [{ url: poster, width: 500, height: 750 }] : [], ...localeOg(idioma) },
     // Cada versión con su canonical; hreflang sólo si son indexables (la regla
     // es la misma en los tres idiomas).
     alternates: {

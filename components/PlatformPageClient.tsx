@@ -9,7 +9,7 @@ import TopRankedCard from '@/components/TopRankedCard'
 import MediaCard from '@/components/MediaCard'
 import { useIdioma, useTr } from '@/components/useIdioma'
 import { nombreGenero } from '@/app/generos/[id]/genre-constants'
-import { countryName } from '@/lib/countries'
+import { countryName, enPaisEn } from '@/lib/countries'
 import { idiomaTmdb, paisDeFicha } from '@/lib/idioma'
 import { useCountry } from '@/context/CountryContext'
 import CountrySelector from '@/components/CountrySelector'
@@ -49,12 +49,12 @@ interface FilteredItem {
 
 // ── Static data ────────────────────────────────────────────────────────────
 
-const CONTENT_TYPES: { id: ContentType; label: string; labelPt: string }[] = [
-  { id: 'movies',     label: 'Películas',    labelPt: 'Filmes'        },
-  { id: 'series',     label: 'Series',       labelPt: 'Séries'        },
-  { id: 'miniseries', label: 'Miniseries',   labelPt: 'Minisséries'   },
-  { id: 'docs',       label: 'Documentales', labelPt: 'Documentários' },
-  { id: 'anime',      label: 'Anime',        labelPt: 'Anime'         },
+const CONTENT_TYPES: { id: ContentType; label: string; labelPt: string; labelEn: string }[] = [
+  { id: 'movies',     label: 'Películas',    labelPt: 'Filmes',        labelEn: 'Movies'        },
+  { id: 'series',     label: 'Series',       labelPt: 'Séries',        labelEn: 'Shows'         },
+  { id: 'miniseries', label: 'Miniseries',   labelPt: 'Minisséries',   labelEn: 'Miniseries'    },
+  { id: 'docs',       label: 'Documentales', labelPt: 'Documentários', labelEn: 'Documentaries' },
+  { id: 'anime',      label: 'Anime',        labelPt: 'Anime',         labelEn: 'Anime'         },
 ]
 
 const GENRES = [
@@ -286,7 +286,7 @@ export default function PlatformPageClient({
             href="/"
             className="inline-flex items-center gap-2 text-[#A0A0B0] hover:text-white text-sm mb-5 transition-colors"
           >
-            <ArrowLeft size={15} /> {t('Inicio', 'Início')}
+            <ArrowLeft size={15} /> {t('Inicio', 'Início', 'Home')}
           </Link>
           <div className="flex items-center gap-4">
             {logoDelPais ? (
@@ -308,7 +308,7 @@ export default function PlatformPageClient({
             <div>
               <h1 className="text-3xl font-bold text-white">{nombreDelPais}</h1>
               <div className="flex items-center gap-1.5 mt-1">
-                <span className="text-[#A0A0B0] text-sm">{t('Disponible en', 'Disponível:')}</span>
+                <span className="text-[#A0A0B0] text-sm">{t('Disponible en', 'Disponível:', 'Available in')}</span>
                 <CountrySelector variant="compact" align="left" />
               </div>
             </div>
@@ -331,7 +331,7 @@ export default function PlatformPageClient({
                       : 'bg-[#1C1C27] text-zinc-300 hover:bg-zinc-700 hover:text-white'
                   }`}
                 >
-                  {t(ct.label, ct.labelPt)}
+                  {t(ct.label, ct.labelPt, ct.labelEn)}
                 </button>
               ))}
               {isFiltered && (
@@ -339,7 +339,7 @@ export default function PlatformPageClient({
                   onClick={clearFilters}
                   className="px-3 py-1.5 text-xs text-[#A0A0B0] hover:text-zinc-300 transition-colors underline"
                 >
-                  {t('Limpiar', 'Limpar')}
+                  {t('Limpiar', 'Limpar', 'Clear')}
                 </button>
               )}
             </div>
@@ -356,7 +356,7 @@ export default function PlatformPageClient({
                       : 'bg-[#1C1C27] text-[#A0A0B0] hover:bg-zinc-700 hover:text-zinc-200'
                   }`}
                 >
-                  {idioma === 'pt' ? nombreGenero(g.id, idioma) : g.name}
+                  {idioma !== 'es' ? nombreGenero(g.id, idioma) : g.name}
                 </button>
               ))}
             </div>
@@ -375,12 +375,12 @@ export default function PlatformPageClient({
                 className="w-1 h-6 rounded-full inline-block"
                 style={{ backgroundColor: platform.color }}
               />
-              {t('Resultados filtrados', 'Resultados filtrados')}
+              {t('Resultados filtrados', 'Resultados filtrados', 'Filtered results')}
             </h2>
 
             {filteredItems.length === 0 && !filtLoading && (
               <p className="text-[#A0A0B0] text-sm py-10 text-center">
-                {t('Sin resultados para los filtros seleccionados.', 'Não há resultados com os filtros selecionados.')}
+                {t('Sin resultados para los filtros seleccionados.', 'Não há resultados com os filtros selecionados.', 'No results for the selected filters.')}
               </p>
             )}
 
@@ -432,7 +432,7 @@ export default function PlatformPageClient({
 
             <div ref={sentinelRef} className="h-4 mt-4" />
             {!filtHasMore && filteredItems.length > 0 && (
-              <p className="text-zinc-700 text-xs text-center mt-6">{t('— Fin de los resultados —', '— Fim dos resultados —')}</p>
+              <p className="text-zinc-700 text-xs text-center mt-6">{t('— Fin de los resultados —', '— Fim dos resultados —', '— End of results —')}</p>
             )}
           </section>
 
@@ -440,7 +440,7 @@ export default function PlatformPageClient({
           /* ── Default layout: Top 10s + Catalog ── */
           <>
             {cargandoPais && (
-              <div className="flex justify-center py-16" role="status" aria-label={`${t('Buscando en', 'Buscando:')} ${nombrePais}`}>
+              <div className="flex justify-center py-16" role="status" aria-label={`${t('Buscando en', 'Buscando:', 'Searching in')} ${nombrePais}`}>
                 <div className="w-10 h-10 border-2 border-[#FFFD02] border-t-transparent rounded-full animate-spin" />
               </div>
             )}
@@ -449,7 +449,7 @@ export default function PlatformPageClient({
               <section>
                 <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-3">
                   <span className="w-1 h-6 rounded-full inline-block" style={{ backgroundColor: platform.color }} />
-                  {t('Top 10 Películas', 'Top 10 filmes')}
+                  {t('Top 10 Películas', 'Top 10 filmes', 'Top 10 Movies')}
                 </h2>
                 <div className="flex gap-1 overflow-x-auto no-scrollbar pb-3">
                   {vista.topMovies.map((movie, i) => (
@@ -470,7 +470,7 @@ export default function PlatformPageClient({
               <section>
                 <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-3">
                   <span className="w-1 h-6 rounded-full inline-block" style={{ backgroundColor: platform.color }} />
-                  {t('Top 10 Series', 'Top 10 séries')}
+                  {t('Top 10 Series', 'Top 10 séries', 'Top 10 Shows')}
                 </h2>
                 <div className="flex gap-1 overflow-x-auto no-scrollbar pb-3">
                   {vista.topTV.map((show, i) => (
@@ -490,8 +490,8 @@ export default function PlatformPageClient({
             {vista && <section>
               <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-3">
                 <span className="w-1 h-6 rounded-full inline-block" style={{ backgroundColor: platform.color }} />
-                {t('Catálogo completo', 'Catálogo completo')}
-                <span className="text-[#A0A0B0] text-sm font-normal">{t('· ordenado por fecha de estreno', '· ordenado por data de estreia')}</span>
+                {t('Catálogo completo', 'Catálogo completo', 'Full catalog')}
+                <span className="text-[#A0A0B0] text-sm font-normal">{t('· ordenado por fecha de estreno', '· ordenado por data de estreia', '· sorted by release date')}</span>
               </h2>
               {vista.catalog.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
@@ -509,7 +509,7 @@ export default function PlatformPageClient({
                 </div>
               ) : (
                 <p className="text-[#A0A0B0] text-sm">
-                  {t(`No se encontró contenido disponible en ${nombrePais} para esta plataforma.`, `Não há conteúdo desta plataforma disponível para ${nombrePais}.`)}
+                  {t(`No se encontró contenido disponible en ${nombrePais} para esta plataforma.`, `Não há conteúdo desta plataforma disponível para ${nombrePais}.`, `No content available ${enPaisEn(country)} for this service.`)}
                 </p>
               )}
             </section>}

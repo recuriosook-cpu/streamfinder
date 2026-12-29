@@ -8,6 +8,7 @@ import { getPosterUrl } from '@/lib/tmdb'
 import { useIdioma, useTr } from '@/components/useIdioma'
 import { localeDe } from '@/lib/idioma'
 import { GENRE_NAMES_PT } from '@/app/generos/[id]/genre-constants'
+import { GENEROS_EN } from '@/lib/generos-en'
 import { decimal } from '@/lib/decimal'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -45,24 +46,24 @@ const GENRE_MAP: Record<number, string> = {
   878: 'Ciencia ficción', 53: 'Thriller', 10752: 'Guerra', 37: 'Western',
 }
 
-const SORT_OPTIONS: { value: SortOption; label: string; pt: string }[] = [
-  { value: 'date_desc',       label: 'Más recientes',   pt: 'Mais recentes'   },
-  { value: 'date_asc',        label: 'Más antiguas',    pt: 'Mais antigos'    },
-  { value: 'rating_desc',     label: 'Mejor valoradas', pt: 'Melhores notas'  },
-  { value: 'popularity_desc', label: 'Más populares',   pt: 'Mais populares'  },
-  { value: 'alpha_asc',       label: 'Alfabético',      pt: 'Ordem alfabética' },
+const SORT_OPTIONS: { value: SortOption; label: string; pt: string; en: string }[] = [
+  { value: 'date_desc',       label: 'Más recientes',   pt: 'Mais recentes',   en: 'Newest'        },
+  { value: 'date_asc',        label: 'Más antiguas',    pt: 'Mais antigos',    en: 'Oldest'        },
+  { value: 'rating_desc',     label: 'Mejor valoradas', pt: 'Melhores notas',  en: 'Highest rated' },
+  { value: 'popularity_desc', label: 'Más populares',   pt: 'Mais populares',  en: 'Most popular'  },
+  { value: 'alpha_asc',       label: 'Alfabético',      pt: 'Ordem alfabética', en: 'A–Z'          },
 ]
 
-const DECADES: { value: DecadeKey; label: string; pt?: string }[] = [
-  { value: 'all',   label: 'Todas las décadas', pt: 'Todas as décadas' },
-  { value: '2020s', label: '2020s', pt: 'Anos 2020' },
-  { value: '2010s', label: '2010s', pt: 'Anos 2010' },
-  { value: '2000s', label: '2000s', pt: 'Anos 2000' },
-  { value: '1990s', label: '90s', pt: 'Anos 90' },
-  { value: '1980s', label: '80s', pt: 'Anos 80' },
-  { value: '1970s', label: '70s', pt: 'Anos 70' },
-  { value: '1960s', label: '60s', pt: 'Anos 60' },
-  { value: 'older', label: 'Anteriores', pt: 'Anteriores' },
+const DECADES: { value: DecadeKey; label: string; pt: string; en: string }[] = [
+  { value: 'all',   label: 'Todas las décadas', pt: 'Todas as décadas', en: 'All decades' },
+  { value: '2020s', label: '2020s', pt: 'Anos 2020', en: '2020s' },
+  { value: '2010s', label: '2010s', pt: 'Anos 2010', en: '2010s' },
+  { value: '2000s', label: '2000s', pt: 'Anos 2000', en: '2000s' },
+  { value: '1990s', label: '90s', pt: 'Anos 90', en: '90s' },
+  { value: '1980s', label: '80s', pt: 'Anos 80', en: '80s' },
+  { value: '1970s', label: '70s', pt: 'Anos 70', en: '70s' },
+  { value: '1960s', label: '60s', pt: 'Anos 60', en: '60s' },
+  { value: 'older', label: 'Anteriores', pt: 'Anteriores', en: 'Earlier' },
 ]
 
 const SELECT_CLS =
@@ -132,7 +133,7 @@ export default function FilmographyGrid({ credits, title }: Props) {
         }
         case 'popularity_desc': return (b.popularity ?? 0) - (a.popularity ?? 0)
         case 'alpha_asc':
-          return (a.title ?? a.name ?? '').localeCompare(b.title ?? b.name ?? '', idioma === 'pt' ? localeDe(idioma) : 'es')
+          return (a.title ?? a.name ?? '').localeCompare(b.title ?? b.name ?? '', idioma === 'es' ? 'es' : localeDe(idioma))
         default: return 0
       }
     })
@@ -144,9 +145,9 @@ export default function FilmographyGrid({ credits, title }: Props) {
   const isDirty = mediaFilter !== 'all' || sort !== 'date_desc' || decade !== 'all' || genreFilter !== null || onlyRated
 
   const tabs: { key: MediaFilter; label: string; count: number }[] = [
-    { key: 'all',   label: t('Todo', 'Tudo'),      count: total   },
-    { key: 'movie', label: t('Películas', 'Filmes'), count: movieCt },
-    { key: 'tv',    label: t('Series', 'Séries'),    count: tvCt    },
+    { key: 'all',   label: t('Todo', 'Tudo', 'All'),      count: total   },
+    { key: 'movie', label: t('Películas', 'Filmes', 'Movies'), count: movieCt },
+    { key: 'tv',    label: t('Series', 'Séries', 'Shows'),    count: tvCt    },
   ]
 
   function resetFilters() {
@@ -161,11 +162,11 @@ export default function FilmographyGrid({ credits, title }: Props) {
     <section className="mb-10">
       {/* Header */}
       <div className="flex items-center gap-2.5 mb-4 flex-wrap">
-        <h2 className="text-xl font-bold text-white">{title ?? t('Filmografía', 'Filmografia')}</h2>
+        <h2 className="text-xl font-bold text-white">{title ?? t('Filmografía', 'Filmografia', 'Filmography')}</h2>
         <span className="text-sm text-[#A0A0B0]">
           · {filtered.length}
-          {filtered.length < total && ` de ${total}`}
-          {' '}{t('títulos', filtered.length === 1 && total === 1 ? 'título' : 'títulos')}
+          {filtered.length < total && ` ${t('de', 'de', 'of')} ${total}`}
+          {' '}{t('títulos', filtered.length === 1 && total === 1 ? t('título', 'título', 'title') : t('títulos', 'títulos', 'titles'), 'titles')}
         </span>
       </div>
 
@@ -202,7 +203,7 @@ export default function FilmographyGrid({ credits, title }: Props) {
               onChange={e => setSort(e.target.value as SortOption)}
               className={SELECT_CLS}
             >
-              {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(o.label, o.pt)}</option>)}
+              {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(o.label, o.pt, o.en)}</option>)}
             </select>
             <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
           </div>
@@ -214,7 +215,7 @@ export default function FilmographyGrid({ credits, title }: Props) {
               onChange={e => setDecade(e.target.value as DecadeKey)}
               className={SELECT_CLS}
             >
-              {DECADES.map(d => <option key={d.value} value={d.value}>{t(d.label, d.pt ?? d.label)}</option>)}
+              {DECADES.map(d => <option key={d.value} value={d.value}>{t(d.label, d.pt ?? d.label, d.en)}</option>)}
             </select>
             <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
           </div>
@@ -227,9 +228,9 @@ export default function FilmographyGrid({ credits, title }: Props) {
                 onChange={e => setGenreFilter(e.target.value ? Number(e.target.value) : null)}
                 className={SELECT_CLS}
               >
-                <option value="">{t('Todos los géneros', 'Todos os gêneros')}</option>
+                <option value="">{t('Todos los géneros', 'Todos os gêneros', 'All genres')}</option>
                 {availableGenres.map(id => (
-                  <option key={id} value={id}>{t(GENRE_MAP[id], GENRE_NAMES_PT[id] ?? GENRE_MAP[id])}</option>
+                  <option key={id} value={id}>{t(GENRE_MAP[id], GENRE_NAMES_PT[id] ?? GENRE_MAP[id], GENEROS_EN[id] ?? GENRE_MAP[id])}</option>
                 ))}
               </select>
               <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
@@ -246,7 +247,7 @@ export default function FilmographyGrid({ credits, title }: Props) {
             }`}
           >
             <Star size={11} fill={onlyRated ? 'currentColor' : 'none'} />
-            {t('Con rating', 'Com nota')}
+            {t('Con rating', 'Com nota', 'Rated')}
           </button>
 
           {/* Reset */}
@@ -255,7 +256,7 @@ export default function FilmographyGrid({ credits, title }: Props) {
               onClick={resetFilters}
               className="text-xs text-[#A0A0B0] hover:text-zinc-300 underline transition-colors ml-auto shrink-0"
             >
-              {t('Limpiar', 'Limpar')}
+              {t('Limpiar', 'Limpar', 'Clear')}
             </button>
           )}
         </div>
@@ -264,12 +265,12 @@ export default function FilmographyGrid({ credits, title }: Props) {
       {/* Results */}
       {filtered.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-[#2A2A3A] rounded-xl">
-          <p className="text-[#A0A0B0] text-sm mb-3">{t('No hay títulos con esos criterios.', 'Nenhum título com esses filtros.')}</p>
+          <p className="text-[#A0A0B0] text-sm mb-3">{t('No hay títulos con esos criterios.', 'Nenhum título com esses filtros.', 'No titles match those filters.')}</p>
           <button
             onClick={resetFilters}
             className="text-xs text-[#FFFD02] hover:underline transition-colors"
           >
-            {t('Limpiar filtros', 'Limpar filtros')}
+            {t('Limpiar filtros', 'Limpar filtros', 'Clear filters')}
           </button>
         </div>
       ) : (
@@ -306,17 +307,17 @@ export default function FilmographyGrid({ credits, title }: Props) {
                   {/* TV badge */}
                   {credit.media_type === 'tv' && (
                     <span className="absolute top-1 left-1 text-[10px] bg-purple-700 text-white px-1 py-0.5 rounded font-medium">
-                      {t('Serie', 'Série')}
+                      {t('Serie', 'Série', 'Show')}
                     </span>
                   )}
 
                   {/* Desktop-only action overlay */}
                   <div className="absolute inset-0 bg-black/60 opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-end pb-2 gap-1">
                     <span className="w-4/5 flex items-center justify-center bg-white/20 hover:bg-white/30 text-white text-[10px] font-medium py-1 rounded-full transition-colors">
-                      {t('+ Para ver', '+ Ver depois')}
+                      {t('+ Para ver', '+ Ver depois', '+ Watchlist')}
                     </span>
                     <span className="w-4/5 flex items-center justify-center bg-white/20 hover:bg-white/30 text-white text-[10px] font-medium py-1 rounded-full transition-colors">
-                      {t('♥ Me gusta', '♥ Curtir')}
+                      {t('♥ Me gusta', '♥ Curtir', '♥ Like')}
                     </span>
                   </div>
                 </div>

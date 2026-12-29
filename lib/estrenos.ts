@@ -5,7 +5,7 @@ import { diaArgentina } from './cron-tmdb'
 import { PAGINAS_ESTRENOS, type PaginaEstrenos } from './estrenos-paginas'
 import { getAdminClient } from './service-role'
 import { localeDe, tr, type Idioma } from './idioma'
-import { titulosPt } from './titulos-pt'
+import { titulosEn } from './titulos-idioma'
 
 /**
  * Los datos de `/estrenos` y `/estrenos/[plataforma]/[pais]`: lo que llegó a
@@ -76,12 +76,12 @@ export const semanaDe = cache(async (plataforma: string, codigoPais: string, idi
   const { data, error } = await getAdminClient().rpc('estrenos_pagina', { p_plataforma: plataforma, p_pais: codigoPais }, { get: true })
   if (error) throw new Error(`estrenos_pagina: ${error.message}`)
   const d = data as Estado & { titulos: TituloEstreno[] }
-  if (idioma === 'pt') {
+  if (idioma !== 'es') {
     // La foto del catálogo guarda los títulos en castellano.
     const esperada = d.titulos.reduce<TituloEstreno[]>((max, t) => (t.ver_despues > (max[0]?.ver_despues ?? 0) ? [t] : max), [])
-    const pt = await titulosPt([...d.titulos.slice(0, MAXIMO_EN_LISTA), ...esperada])
+    const tmdb = await titulosEn([...d.titulos.slice(0, MAXIMO_EN_LISTA), ...esperada], idioma)
     d.titulos = d.titulos.map(t => {
-      const x = pt[`${t.tipo}/${t.id}`]
+      const x = tmdb[`${t.tipo}/${t.id}`]
       return x ? { ...t, titulo: x.titulo, poster: x.poster ?? t.poster } : t
     })
   }
@@ -113,17 +113,19 @@ export const indiceEstrenos = cache(async (): Promise<PaginaConEstado[]> => {
 const enTexto = (dia: string, idioma: Idioma, o: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(localeDe(idioma), { ...o, timeZone: 'UTC' }).format(new Date(`${dia}T12:00:00Z`))
 
-/** "2 al 8 de enero", "28 de diciembre al 3 de enero" ("2 a 8 de janeiro" en portugués). */
+/** "2 al 8 de enero", "28 de diciembre al 3 de enero" ("2 a 8 de janeiro" en portugués, "January 2–8" en inglés). */
 export function rangoSemana(desde: string, hasta: string, idioma: Idioma = 'es'): string {
-  const al = tr(idioma, 'al', 'a')
   const mes = (d: string) => enTexto(d, idioma, { month: 'long' })
   const n = (d: string) => Number(d.slice(8))
+  if (idioma === 'en') return `${mes(desde)} ${n(desde)}–${mes(desde) === mes(hasta) ? '' : `${mes(hasta)} `}${n(hasta)}`
+  const al = tr(idioma, 'al', 'a')
   return mes(desde) === mes(hasta)
     ? `${n(desde)} ${al} ${n(hasta)} de ${mes(hasta)}`
     : `${n(desde)} de ${mes(desde)} ${al} ${n(hasta)} de ${mes(hasta)}`
 }
 
-/** "lunes 4 de enero" ("segunda-feira, 4 de janeiro" en portugués). */
+/** "lunes 4 de enero" ("segunda-feira, 4 de janeiro" en portugués, "Monday, January 4" en inglés). */
 export function diaLargo(dia: string, idioma: Idioma = 'es'): string {
+  if (idioma === 'en') return enTexto(dia, idioma, { weekday: 'long', month: 'long', day: 'numeric' })
   return `${enTexto(dia, idioma, { weekday: 'long' })}${tr(idioma, '', ',')} ${Number(dia.slice(8))} de ${enTexto(dia, idioma, { month: 'long' })}`
 }

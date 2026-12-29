@@ -99,9 +99,9 @@ function AwardModal({ group, onClose }: { group: AwardGroup; onClose: () => void
             <div>
               <h3 className="text-lg font-bold text-white">{group.name}</h3>
               <p className="text-xs text-[#A0A0B0]">
-                {group.wins > 0 && `${group.wins} ${group.wins === 1 ? t('victoria', 'vitória') : t('victorias', 'vitórias')}`}
+                {group.wins > 0 && `${group.wins} ${group.wins === 1 ? t('victoria', 'vitória', 'win') : t('victorias', 'vitórias', 'wins')}`}
                 {group.wins > 0 && group.noms > 0 && ' · '}
-                {group.noms > 0 && `${group.noms} ${group.noms === 1 ? t('nominación', 'indicação') : t('nominaciones', 'indicações')}`}
+                {group.noms > 0 && `${group.noms} ${group.noms === 1 ? t('nominación', 'indicação', 'nomination') : t('nominaciones', 'indicações', 'nominations')}`}
               </p>
             </div>
           </div>
@@ -146,7 +146,7 @@ function AwardModal({ group, onClose }: { group: AwardGroup; onClose: () => void
                   ? { backgroundColor: '#FFFD02', color: '#000' }
                   : { backgroundColor: '#2A2A3A', color: '#A0A0B0' }}
               >
-                {e.won ? t('Ganó', 'Ganhou') : t('Nom.', 'Ind.')}
+                {e.won ? t('Ganó', 'Ganhou', 'Won') : t('Nom.', 'Ind.', 'Nom.')}
               </span>
             </div>
           ))}
@@ -193,7 +193,7 @@ export default function ActorAwards({ tmdbId }: { tmdbId: number }) {
   return (
     <>
       <section className="mb-10">
-        <h2 className="text-xl font-bold mb-4">{t('Premios y reconocimientos', 'Prêmios e reconhecimentos')}</h2>
+        <h2 className="text-xl font-bold mb-4">{t('Premios y reconocimientos', 'Prêmios e reconhecimentos', 'Awards and recognition')}</h2>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {groups.map(g => (
@@ -215,7 +215,7 @@ export default function ActorAwards({ tmdbId }: { tmdbId: number }) {
               <p className="text-xs font-semibold mt-0.5">
                 {g.wins > 0 && (
                   <span style={{ color: '#FFFD02' }}>
-                    {g.wins} {g.wins === 1 ? t('victoria', 'vitória') : t('victorias', 'vitórias')}
+                    {g.wins} {g.wins === 1 ? t('victoria', 'vitória', 'win') : t('victorias', 'vitórias', 'wins')}
                   </span>
                 )}
                 {g.wins > 0 && g.noms > 0 && (
@@ -223,7 +223,7 @@ export default function ActorAwards({ tmdbId }: { tmdbId: number }) {
                 )}
                 {g.noms > 0 && (
                   <span className="text-[#A0A0B0]">
-                    {t(<>{g.noms} nom.</>, <>{g.noms} {g.noms === 1 ? 'indicação' : 'indicações'}</>)}
+                    {t(<>{g.noms} nom.</>, <>{g.noms} {g.noms === 1 ? 'indicação' : 'indicações'}</>, <>{g.noms} nom.</>)}
                   </span>
                 )}
               </p>
@@ -234,7 +234,7 @@ export default function ActorAwards({ tmdbId }: { tmdbId: number }) {
                 </p>
               )}
 
-              <p className="text-[10px] text-zinc-700 mt-0.5">{t('Ver detalles →', 'Ver detalhes →')}</p>
+              <p className="text-[10px] text-zinc-700 mt-0.5">{t('Ver detalles →', 'Ver detalhes →', 'See details →')}</p>
             </button>
           ))}
         </div>

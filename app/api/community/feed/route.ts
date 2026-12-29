@@ -15,7 +15,7 @@ import {
 } from '@/lib/community-api'
 import { enforceRateLimit } from '@/lib/rate-limit'
 import { detectarPaisEnSegundoPlano } from '@/lib/pais-perfil'
-import { idiomaTmdb, normalizarIdioma, type Idioma } from '@/lib/idioma'
+import { idiomaTmdb, normalizarIdioma, tr, type Idioma } from '@/lib/idioma'
 import { nivelEn } from '@/lib/notification-content'
 import {
   POCOS_SEGUIDOS,
@@ -554,9 +554,7 @@ async function loadLevelUps(
     sortTime: row.created_at,
     // La web guarda el nombre del nivel en `review_title`, que es la columna
     // genérica de texto de `notifications`.
-    levelName: idioma === 'pt'
-      ? nivelEn(row.review_title ?? 'um novo nível', idioma)
-      : row.review_title ?? 'un nuevo nivel',
+    levelName: nivelEn(row.review_title ?? tr(idioma, 'un nuevo nivel', 'um novo nível', 'a new level'), idioma),
   }))
 }
 

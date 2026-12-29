@@ -2,7 +2,7 @@ import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
 import { FERLAGE_ID, textoDeResena } from '@/lib/ferlage'
 import { getAllGuides, type GuideFrontmatter } from '@/lib/guides'
 import { tr, type Idioma } from '@/lib/idioma'
-import { titulosPt } from '@/lib/titulos-pt'
+import { titulosEn } from '@/lib/titulos-idioma'
 
 /**
  * Lo propio de Glynbox que la portada pública manda ya escrito en el HTML:
@@ -133,30 +133,30 @@ export async function resenasDestacadas(cuantas = 6, idioma: Idioma = 'es'): Pro
     })
     if (elegidas.length >= cuantas) break
   }
-  return idioma === 'pt' ? resenasEnPortugues(elegidas, new Map(candidatas.map(f => [f.id, f.user_id]))) : elegidas
+  return idioma === 'es' ? elegidas : resenasTraducidas(elegidas, new Map(candidatas.map(f => [f.id, f.user_id])), idioma)
 }
 
 /**
- * Con los títulos de TMDB en portugués y, en las de Ferlage, su traducción. El
- * texto de los demás queda como lo escribieron. `body_pt` va en un pedido
+ * Con los títulos de TMDB en portugués o en inglés y, en las de Ferlage, su traducción. El
+ * texto de los demás queda como lo escribieron. La traducción va en un pedido
  * aparte: si no se puede leer, quedan las reseñas con su texto original.
  */
-async function resenasEnPortugues(resenas: ResenaPortada[], autorDe: Map<string, string>): Promise<ResenaPortada[]> {
+async function resenasTraducidas(resenas: ResenaPortada[], autorDe: Map<string, string>, idioma: Idioma): Promise<ResenaPortada[]> {
   const deFerlage = resenas.filter(r => autorDe.get(r.id) === FERLAGE_ID).map(r => r.id)
   const [titulos, traducidas] = await Promise.all([
-    titulosPt(resenas.map(r => ({ tipo: r.mediaType, id: r.mediaId }))),
+    titulosEn(resenas.map(r => ({ tipo: r.mediaType, id: r.mediaId })), idioma),
     deFerlage.length
-      ? supabaseRest<{ id: string; body_pt: string | null }[]>(`reviews?select=id,body_pt&id=in.(${deFerlage.join(',')})`, RESENAS_SEGUNDOS)
+      ? supabaseRest<{ id: string; body_pt: string | null; body_en: string | null }[]>(`reviews?select=id,body_pt,body_en&id=in.(${deFerlage.join(',')})`, RESENAS_SEGUNDOS)
       : null,
   ])
   return resenas.map(r => {
     const x = titulos[`${r.mediaType}/${r.mediaId}`]
-    const body_pt = traducidas?.find(f => f.id === r.id)?.body_pt
+    const traducida = traducidas?.find(f => f.id === r.id)
     return {
       ...r,
       titulo: x?.titulo ?? r.titulo,
       posterPath: x?.poster ?? r.posterPath,
-      texto: textoDeResena({ user_id: autorDe.get(r.id) ?? '', body: r.texto, body_pt }, 'pt')?.trim() ?? r.texto,
+      texto: textoDeResena({ user_id: autorDe.get(r.id) ?? '', body: r.texto, body_pt: traducida?.body_pt, body_en: traducida?.body_en }, idioma)?.trim() ?? r.texto,
     }
   })
 }
@@ -173,7 +173,7 @@ export async function ultimasRecomendaciones(cuantas = 8, idioma: Idioma = 'es')
   )
   if (!filas?.length) return []
 
-  const language = tr(idioma, undefined, 'pt-BR')
+  const language = tr(idioma, undefined, 'pt-BR', 'en-US')
   const conDatos = await Promise.all(
     filas.map(async (f): Promise<RecomendacionPortada | null> => {
       try {

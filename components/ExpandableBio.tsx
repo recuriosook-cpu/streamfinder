@@ -19,7 +19,7 @@ export default function ExpandableBio({ bio, lang }: { bio: string; lang?: strin
           onClick={() => setExpanded(v => !v)}
           className="mt-2 text-xs text-[#A0A0B0] hover:text-white transition-colors flex items-center gap-1"
         >
-          {expanded ? t('Leer menos ↑', 'Ler menos ↑') : t('Leer más ↓', 'Ler mais ↓')}
+          {expanded ? t('Leer menos ↑', 'Ler menos ↑', 'Read less ↑') : t('Leer más ↓', 'Ler mais ↓', 'Read more ↓')}
         </button>
       )}
     </div>

@@ -43,7 +43,7 @@ export default function FollowButton({ targetUserId }: Props) {
         href="/auth"
         className="flex items-center gap-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm px-4 py-2 rounded-lg transition-colors"
       >
-        <UserPlus size={15} /> Seguir
+        <UserPlus size={15} /> {t('Seguir', 'Seguir', 'Follow')}
       </Link>
     )
   }
@@ -73,7 +73,7 @@ export default function FollowButton({ targetUserId }: Props) {
       }`}
     >
       {following ? <UserCheck size={15} /> : <UserPlus size={15} />}
-      {following ? t('Siguiendo', 'Seguindo') : 'Seguir'}
+      {following ? t('Siguiendo', 'Seguindo', 'Following') : t('Seguir', 'Seguir', 'Follow')}
     </button>
   )
 }

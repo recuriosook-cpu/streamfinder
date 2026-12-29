@@ -34,13 +34,13 @@ export default function NotFound() {
 
         {/* Title */}
         <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight">
-          {t('Esta página no existe', 'Esta página não existe')}
+          {t('Esta página no existe', 'Esta página não existe', "This page doesn't exist")}
         </h1>
 
         {/* Subtitle */}
         <p className="text-[#A0A0B0] text-sm sm:text-base leading-relaxed">
-          {t('La película que buscás no está en nuestra base de datos...', 'O filme que você procura não está na nossa base de dados...')}
-          <br />{t('o quizás nunca existió.', 'ou talvez nunca tenha existido.')}
+          {t('La película que buscás no está en nuestra base de datos...', 'O filme que você procura não está na nossa base de dados...', "The movie you're looking for isn't in our database...")}
+          <br />{t('o quizás nunca existió.', 'ou talvez nunca tenha existido.', 'or maybe it never existed.')}
         </p>
 
         {/* CTAs */}
@@ -52,13 +52,13 @@ export default function NotFound() {
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = '#E5EB00' }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = '#FFFD02' }}
           >
-            {t('Volver al inicio', 'Voltar ao início')}
+            {t('Volver al inicio', 'Voltar ao início', 'Back to home')}
           </Link>
           <Link
             href="/que-ver"
             className="px-6 py-3 rounded-xl text-sm font-semibold text-white border border-[#2A2A3A] hover:border-[#FFFD02] hover:text-[#FFFD02] transition-colors text-center"
           >
-            {t('Buscar algo', 'Buscar algo')}
+            {t('Buscar algo', 'Buscar algo', 'Search for something')}
           </Link>
         </div>
 

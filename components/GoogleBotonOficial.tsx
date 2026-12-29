@@ -147,7 +147,7 @@ export default function GoogleBotonOficial({ supabase, modo, onInicio, onError, 
           text: modo === 'register' ? 'signup_with' : 'continue_with',
           logo_alignment: 'center',
           width: ancho,
-          locale: idioma === 'pt' ? 'pt-BR' : 'es',
+          locale: idioma === 'pt' ? 'pt-BR' : idioma,
         })
         setEstado('listo')
       } catch (err) {

@@ -56,7 +56,7 @@ export default function Footer() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="Glynbox" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} className="mb-4" />
             <p className="text-[#A0A0B0] text-sm leading-relaxed mb-5">
-              {t('La comunidad de cine y series más activa de habla hispana.', 'A comunidade de quem ama filmes e séries.')}
+              {t('La comunidad de cine y series más activa de habla hispana.', 'A comunidade de quem ama filmes e séries.', 'The community for people who love movies and TV.')}
             </p>
             <div className="flex items-center gap-3">
               {[
@@ -100,13 +100,13 @@ export default function Footer() {
             <p className={COL_TITLE} style={{ color: '#FFFD02' }}>Glynbox</p>
             <ul className="space-y-2.5">
               {[
-                { label: t('Guías', 'Guias'),           href: '/guias'       },
-                { label: t('Listas', 'Listas'),          href: '/listas'      },
-                { label: t('Comunidad', 'Comunidade'),       href: '/comunidad'   },
-                { label: t('Qué ver', 'O que ver'),         href: '/que-ver'     },
-                { label: t('Estrenos de la semana', 'Estreias da semana'), href: '/estrenos' },
-                { label: t('Sobre Glynbox', 'Sobre o Glynbox'),   href: '/sobre'       },
-                { label: t('Anunciantes', 'Anunciantes'),     href: '/anunciantes' },
+                { label: t('Guías', 'Guias', 'Guides'),           href: '/guias'       },
+                { label: t('Listas', 'Listas', 'Lists'),          href: '/listas'      },
+                { label: t('Comunidad', 'Comunidade', 'Community'),       href: '/comunidad'   },
+                { label: t('Qué ver', 'O que ver', 'What to watch'),         href: '/que-ver'     },
+                { label: t('Estrenos de la semana', 'Estreias da semana', 'New this week'), href: '/estrenos' },
+                { label: t('Sobre Glynbox', 'Sobre o Glynbox', 'About Glynbox'),   href: '/sobre'       },
+                { label: t('Anunciantes', 'Anunciantes', 'Advertise'),     href: '/anunciantes' },
               ].map(l => (
                 <li key={l.href}>
                   <Link href={l.href} className={NAV_LINK}>{l.label}</Link>
@@ -121,7 +121,7 @@ export default function Footer() {
             llegaba a /platform desde el buscador, y a /generos desde las fichas).
           */}
           <div>
-            <p className={COL_TITLE} style={{ color: '#FFFD02' }}>{t('Plataformas', 'Plataformas')}</p>
+            <p className={COL_TITLE} style={{ color: '#FFFD02' }}>{t('Plataformas', 'Plataformas', 'Services')}</p>
             <ul className="space-y-2.5">
               {PLATAFORMAS_FOOTER.map(p => (
                 <li key={p.slug}>
@@ -132,7 +132,7 @@ export default function Footer() {
           </div>
 
           <div>
-            <p className={COL_TITLE} style={{ color: '#FFFD02' }}>{t('Géneros', 'Gêneros')}</p>
+            <p className={COL_TITLE} style={{ color: '#FFFD02' }}>{t('Géneros', 'Gêneros', 'Genres')}</p>
             <ul className="space-y-2.5">
               {GENEROS_FOOTER.map(id => (
                 <li key={id}>
@@ -144,13 +144,13 @@ export default function Footer() {
 
           {/* Col 3 — Support links */}
           <div>
-            <p className={COL_TITLE} style={{ color: '#FFFD02' }}>{t('Ayuda', 'Ajuda')}</p>
+            <p className={COL_TITLE} style={{ color: '#FFFD02' }}>{t('Ayuda', 'Ajuda', 'Help')}</p>
             <ul className="space-y-2.5">
               {[
-                { label: t('Soporte', 'Suporte'),    href: '/soporte'                     },
-                { label: t('Privacidad', 'Privacidade'), href: '/privacidad'                  },
-                { label: t('Términos', 'Termos'),   href: '/terminos'                    },
-                { label: t('Contacto', 'Contato'),   href: '/contacto'                    },
+                { label: t('Soporte', 'Suporte', 'Support'),    href: '/soporte'                     },
+                { label: t('Privacidad', 'Privacidade', 'Privacy'), href: '/privacidad'                  },
+                { label: t('Términos', 'Termos', 'Terms'),   href: '/terminos'                    },
+                { label: t('Contacto', 'Contato', 'Contact'),   href: '/contacto'                    },
               ].map(l => (
                 <li key={l.href}>
                   <Link href={l.href} className={NAV_LINK}>{l.label}</Link>
@@ -164,7 +164,7 @@ export default function Footer() {
         <div className="border-t border-[#2A2A3A] pt-6">
           <SelectorIdioma />
           <p className="text-center text-xs text-[#A0A0B0]">
-            {t('© 2026 Glynbox. Todos los derechos reservados.', '© 2026 Glynbox. Todos os direitos reservados.')}
+            {t('© 2026 Glynbox. Todos los derechos reservados.', '© 2026 Glynbox. Todos os direitos reservados.', '© 2026 Glynbox. All rights reserved.')}
           </p>
         </div>
       </div>

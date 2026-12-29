@@ -6,11 +6,11 @@ import { countryName } from '@/lib/countries'
 import { diaLargo, MAXIMO_EN_LISTA, rangoSemana, semanaDe, type SemanaEstrenos, type TituloEstreno } from '@/lib/estrenos'
 import { PAGINAS_ESTRENOS, paginaDe, type PaginaEstrenos } from '@/lib/estrenos-paginas'
 import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
-import { alternativasDe, localeDe, tr, type Idioma } from '@/lib/idioma'
+import { alternativasDe, localeDe, tr, localeOg, type Idioma } from '@/lib/idioma'
 import { itunesPara } from '@/lib/tiendas'
 import { getPosterUrl } from '@/lib/tmdb'
 
-/** Los estrenos de una plataforma en un país, en castellano o en portugués. */
+/** Los estrenos de una plataforma en un país, en castellano, en portugués o en inglés. */
 
 export interface Props { params: Promise<{ plataforma: string; pais: string }> }
 
@@ -26,6 +26,7 @@ const EN_PAIS_PT: Record<string, string> = {
 }
 function enPais(p: PaginaEstrenos, idioma: Idioma): string {
   const nombre = countryName(p.pais.codigo, idioma)
+  if (idioma === 'en') return p.pais.codigo === 'US' ? 'in the United States' : `in ${nombre}`
   return idioma === 'pt' ? EN_PAIS_PT[p.pais.codigo] ?? `em ${nombre}` : `en ${nombre}`
 }
 
@@ -40,6 +41,7 @@ function tituloDe(p: PaginaEstrenos, s: SemanaEstrenos, idioma: Idioma): string 
     idioma,
     `Estrenos de ${p.plataforma.nombre} esta semana en ${p.pais.nombre} (semana del ${rango})`,
     `Estreias ${conArticulo(p, 'do', 'da')} nesta semana ${enPais(p, idioma)} (semana de ${rango})`,
+    `New on ${p.plataforma.nombre} ${enPais(p, idioma)} This Week (${rango})`,
   )
 }
 
@@ -47,11 +49,11 @@ function tituloDe(p: PaginaEstrenos, s: SemanaEstrenos, idioma: Idioma): string 
 function cuantos(titulos: TituloEstreno[], idioma: Idioma): string {
   const pelis = titulos.filter(t => t.tipo === 'movie').length
   const series = titulos.length - pelis
-  const t = (es: string, pt: string) => tr(idioma, es, pt)
+  const t = (es: string, pt: string, en: string) => tr(idioma, es, pt, en)
   return [
-    pelis > 0 && plural(pelis, t('película', 'filme'), t('películas', 'filmes'), idioma),
-    series > 0 && plural(series, t('serie', 'série'), t('series', 'séries'), idioma),
-  ].filter(Boolean).join(t(' y ', ' e '))
+    pelis > 0 && plural(pelis, t('película', 'filme', 'movie'), t('películas', 'filmes', 'movies'), idioma),
+    series > 0 && plural(series, t('serie', 'série', 'show'), t('series', 'séries', 'shows'), idioma),
+  ].filter(Boolean).join(t(' y ', ' e ', ' and '))
 }
 
 export async function metadataEstrenosPlataforma({ params }: Props, idioma: Idioma): Promise<Metadata> {
@@ -60,18 +62,20 @@ export async function metadataEstrenosPlataforma({ params }: Props, idioma: Idio
   if (!p) notFound()
   const s = await semanaDe(p.plataforma.slug, p.pais.codigo, idioma)
   const titulo = tituloDe(p, s, idioma)
-  const url = `https://www.glynbox.com${tr(idioma, '', '/pt')}${p.ruta}`
+  const url = `https://www.glynbox.com${tr(idioma, '', '/pt', '/en')}${p.ruta}`
   const nombres = s.titulos.slice(0, 3).map(t => t.titulo).join(', ')
   const descripcion = s.titulos.length > 0
     ? tr(
         idioma,
         `Llegaron ${cuantos(s.titulos, idioma)} a ${p.plataforma.nombre} en ${p.pais.nombre}: ${nombres}${s.titulos.length > 3 ? ' y más' : ''}. Se actualiza todos los días.`,
         `${s.titulos.length === 1 ? 'Chegou' : 'Chegaram'} ${cuantos(s.titulos, idioma)} ${conArticulo(p, 'ao', 'à')} ${enPais(p, idioma)}: ${nombres}${s.titulos.length > 3 ? ' e mais' : ''}. Atualizado todos os dias.`,
+        `${cuantos(s.titulos, idioma)} ${s.titulos.length === 1 ? 'was' : 'were'} added to ${p.plataforma.nombre} ${enPais(p, idioma)}: ${nombres}${s.titulos.length > 3 ? ' and more' : ''}. Updated daily.`,
       )
     : tr(
         idioma,
         `Las películas y series que llegan cada semana a ${p.plataforma.nombre} en ${p.pais.nombre}. Se actualiza todos los días.`,
         `Os filmes e séries que chegam toda semana ${conArticulo(p, 'ao', 'à')} ${enPais(p, idioma)}. Atualizado todos os dias.`,
+        `The movies and shows added to ${p.plataforma.nombre} ${enPais(p, idioma)} every week. Updated daily.`,
       )
   return {
     title: { absolute: titulo },
@@ -79,7 +83,7 @@ export async function metadataEstrenosPlataforma({ params }: Props, idioma: Idio
     alternates: { canonical: url, languages: alternativasDe(p.ruta) },
     openGraph: {
       type: 'website', url, siteName: 'Glynbox', title: titulo, description: descripcion,
-      ...(idioma === 'pt' ? { locale: 'pt_BR' } : {}),
+      ...localeOg(idioma),
       ...(s.titulos[0] ? { images: [{ url: getPosterUrl(s.titulos[0].poster, 'w500') }] } : {}),
     },
     itunes: itunesPara(p.ruta),
@@ -88,7 +92,7 @@ export async function metadataEstrenosPlataforma({ params }: Props, idioma: Idio
 }
 
 function listaLD(p: PaginaEstrenos, s: SemanaEstrenos, lista: TituloEstreno[], idioma: Idioma) {
-  const base = `https://www.glynbox.com${tr(idioma, '', '/pt')}`
+  const base = `https://www.glynbox.com${tr(idioma, '', '/pt', '/en')}`
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
@@ -113,19 +117,19 @@ function Tarjeta({ t, idioma }: { t: TituloEstreno; idioma: Idioma }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={getPosterUrl(t.poster, 'w342')}
-            alt={`${tr(idioma, 'Póster de', 'Pôster de')} ${t.titulo}`}
+            alt={`${tr(idioma, 'Póster de', 'Pôster de', 'Poster for')} ${t.titulo}`}
             loading="lazy"
             decoding="async"
             className="h-full w-full object-cover transition-transform group-hover:scale-105"
           />
         </div>
         <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-white group-hover:text-[#FFFD02]">{t.titulo}</h3>
-        <p className="mt-1 text-xs text-zinc-400">{t.tipo === 'movie' ? tr(idioma, 'Película', 'Filme') : tr(idioma, 'Serie', 'Série')} · {t.fecha.slice(0, 4)}</p>
-        <p className="mt-0.5 text-xs text-zinc-400">{tr(idioma, 'Llegó el', 'Chegou:')} <time dateTime={t.dia}>{diaLargo(t.dia, idioma)}</time></p>
+        <p className="mt-1 text-xs text-zinc-400">{t.tipo === 'movie' ? tr(idioma, 'Película', 'Filme', 'Movie') : tr(idioma, 'Serie', 'Série', 'Show')} · {t.fecha.slice(0, 4)}</p>
+        <p className="mt-0.5 text-xs text-zinc-400">{tr(idioma, 'Llegó el', 'Chegou:', 'Added')} <time dateTime={t.dia}>{diaLargo(t.dia, idioma)}</time></p>
         {conNota && (
           <p className="mt-1 text-xs font-semibold text-[#FFFD02]">
             ★ {Number(t.promedio).toLocaleString(localeDe(idioma), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-            <span className="font-normal text-zinc-500">{tr(idioma, ' en Glynbox', ' no Glynbox')}</span>
+            <span className="font-normal text-zinc-500">{tr(idioma, ' en Glynbox', ' no Glynbox', ' on Glynbox')}</span>
           </p>
         )}
       </Link>
@@ -151,7 +155,7 @@ function Enlaces({ titulo, paginas, texto }: { titulo: string; paginas: PaginaEs
 }
 
 export default async function ContenidoEstrenosPlataforma({ params, idioma }: Props & { idioma: Idioma }) {
-  const t = (es: string, pt: string) => tr(idioma, es, pt)
+  const t = (es: string, pt: string, en: string) => tr(idioma, es, pt, en)
   const { plataforma, pais } = await params
   const p = paginaDe(plataforma, pais)
   if (!p) notFound()
@@ -161,7 +165,6 @@ export default async function ContenidoEstrenosPlataforma({ params, idioma }: Pr
   const esperada = s.titulos.reduce<TituloEstreno | null>((max, t) => (t.ver_despues > (max?.ver_despues ?? 0) ? t : max), null)
   const rango = rangoSemana(s.desde, s.fin, idioma)
   const { nombre } = p.plataforma
-  const pt = idioma === 'pt'
 
   return (
     <div className="min-h-screen bg-[#0A0A0F] text-white">
@@ -170,48 +173,53 @@ export default async function ContenidoEstrenosPlataforma({ params, idioma }: Pr
       )}
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <p className="text-sm text-zinc-400">
-          <Link href="/estrenos" prefetch={false} className="hover:text-white">{t('Estrenos de la semana', 'Estreias da semana')}</Link>
+          <Link href="/estrenos" prefetch={false} className="hover:text-white">{t('Estrenos de la semana', 'Estreias da semana', 'New this week')}</Link>
           <span aria-hidden="true"> / </span>{nombre}<span aria-hidden="true"> / </span>{countryName(p.pais.codigo, idioma)}
         </p>
         <h1 className="mt-3 text-2xl font-bold leading-tight sm:text-3xl">
-          {t(`Estrenos de ${nombre} esta semana en ${p.pais.nombre}`, `Estreias ${conArticulo(p, 'do', 'da')} nesta semana ${enPais(p, idioma)}`)}
-          <span className="mt-1 block text-base font-medium text-zinc-400 sm:text-lg">{t('Semana del', 'Semana de')} {rango}</span>
+          {t(`Estrenos de ${nombre} esta semana en ${p.pais.nombre}`, `Estreias ${conArticulo(p, 'do', 'da')} nesta semana ${enPais(p, idioma)}`, `New on ${nombre} ${enPais(p, idioma)} this week`)}
+          <span className="mt-1 block text-base font-medium text-zinc-400 sm:text-lg">{t('Semana del', 'Semana de', 'Week of')} {rango}</span>
         </h1>
 
         <p className="mt-4 max-w-3xl text-sm leading-relaxed text-zinc-300 sm:text-base">
           {lista.length > 0 ? (
             <>
-              {pt
-                ? `De ${rango}, ${s.titulos.length === 1 ? 'chegou' : 'chegaram'} ${conArticulo(p, 'ao', 'à')} ${enPais(p, idioma)}`
-                : `Entre el ${rango.replace(' al ', ' y el ')} ${s.titulos.length === 1 ? 'llegó' : 'llegaron'} a ${nombre} en ${p.pais.nombre}`}{' '}
+              {t(
+                `Entre el ${rango.replace(' al ', ' y el ')} ${s.titulos.length === 1 ? 'llegó' : 'llegaron'} a ${nombre} en ${p.pais.nombre}`,
+                `De ${rango}, ${s.titulos.length === 1 ? 'chegou' : 'chegaram'} ${conArticulo(p, 'ao', 'à')} ${enPais(p, idioma)}`,
+                `This week (${rango}), ${nombre} ${enPais(p, idioma)} added`,
+              )}{' '}
               <strong className="text-white">{cuantos(s.titulos, idioma)}</strong>.
               {esperada && (
                 <>
-                  {' '}{esperada.tipo === 'movie' ? t('La película más esperada', 'O filme mais esperado') : t('La serie más esperada', 'A série mais esperada')} {t('en Glynbox es', 'no Glynbox é')}{' '}
+                  {' '}{esperada.tipo === 'movie' ? t('La película más esperada', 'O filme mais esperado', 'The most anticipated movie') : t('La serie más esperada', 'A série mais esperada', 'The most anticipated show')} {t('en Glynbox es', 'no Glynbox é', 'on Glynbox is')}{' '}
                   <Link href={`/${esperada.tipo}/${esperada.id}`} prefetch={false} className="font-semibold text-white underline decoration-[#FFFD02]/60 underline-offset-4">{esperada.titulo}</Link>
-                  {pt
-                    ? `, que ${plural(esperada.ver_despues, 'pessoa tem', 'pessoas têm', idioma)} em “Ver depois”.`
-                    : `, que ${plural(esperada.ver_despues, 'persona tiene', 'personas tienen', idioma)} en “Ver después”.`}
+                  {t(
+                    `, que ${plural(esperada.ver_despues, 'persona tiene', 'personas tienen', idioma)} en “Ver después”.`,
+                    `, que ${plural(esperada.ver_despues, 'pessoa tem', 'pessoas têm', idioma)} em “Ver depois”.`,
+                    `, which ${plural(esperada.ver_despues, 'person has', 'people have', idioma)} on their Watchlist.`,
+                  )}
                 </>
               )}
-              {s.titulos.length > lista.length && <> {t(`Acá van los ${MAXIMO_EN_LISTA} más nuevos.`, `Aqui estão os ${MAXIMO_EN_LISTA} mais novos.`)}</>}
+              {s.titulos.length > lista.length && <> {t(`Acá van los ${MAXIMO_EN_LISTA} más nuevos.`, `Aqui estão os ${MAXIMO_EN_LISTA} mais novos.`, `Here are the ${MAXIMO_EN_LISTA} newest.`)}</>}
             </>
           ) : (
             t(
               `Todavía no vimos títulos nuevos en ${nombre} en ${p.pais.nombre} esta semana.`,
               `Ainda não vimos títulos novos ${conArticulo(p, 'no', 'na')} ${enPais(p, idioma)} nesta semana.`,
+              `We haven't seen any new titles on ${nombre} ${enPais(p, idioma)} yet this week.`,
             )
           )}
-          {!s.completa && <> {t('Empezamos a seguir este catálogo hace pocos días: la primera semana todavía no está completa.', 'Começamos a acompanhar este catálogo há poucos dias: a primeira semana ainda não está completa.')}</>}
+          {!s.completa && <> {t('Empezamos a seguir este catálogo hace pocos días: la primera semana todavía no está completa.', 'Começamos a acompanhar este catálogo há poucos dias: a primeira semana ainda não está completa.', "We started tracking this catalog just a few days ago, so the first week isn't complete yet.")}</>}
         </p>
 
         <div className="mt-6">
-          <BotonAppEstrenos lugar="arriba" texto={t('Bajar la app', 'Baixar o app')} detalle={t(`Guardá lo que querés ver y te avisamos cuando llegue a ${nombre}. Gratis, en iPhone y Android.`, `Salve o que você quer ver e avisamos quando chegar ${conArticulo(p, 'ao', 'à')}. Grátis, no iPhone e no Android.`)} />
+          <BotonAppEstrenos lugar="arriba" texto={t('Bajar la app', 'Baixar o app', 'Get the app')} detalle={t(`Guardá lo que querés ver y te avisamos cuando llegue a ${nombre}. Gratis, en iPhone y Android.`, `Salve o que você quer ver e avisamos quando chegar ${conArticulo(p, 'ao', 'à')}. Grátis, no iPhone e no Android.`, `Save what you want to watch and we'll let you know when it arrives on ${nombre}. Free on iPhone and Android.`)} />
         </div>
 
         {lista.length > 0 && (
           <section aria-labelledby="lista" className="mt-8">
-            <h2 id="lista" className="mb-4 text-lg font-bold">{t(`Qué llegó a ${nombre}`, `O que chegou ${conArticulo(p, 'ao', 'à')}`)}</h2>
+            <h2 id="lista" className="mb-4 text-lg font-bold">{t(`Qué llegó a ${nombre}`, `O que chegou ${conArticulo(p, 'ao', 'à')}`, `What's new on ${nombre}`)}</h2>
             <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {lista.map(t => <Tarjeta key={`${t.tipo}-${t.id}`} t={t} idioma={idioma} />)}
             </ul>
@@ -220,12 +228,12 @@ export default async function ContenidoEstrenosPlataforma({ params, idioma }: Pr
 
         <div className="mt-10 space-y-8 border-t border-[#2A2A3A] pt-8">
           <Enlaces
-            titulo={t(`Estrenos de otras plataformas en ${p.pais.nombre}`, `Estreias de outras plataformas ${enPais(p, idioma)}`)}
+            titulo={t(`Estrenos de otras plataformas en ${p.pais.nombre}`, `Estreias de outras plataformas ${enPais(p, idioma)}`, `New on other services ${enPais(p, idioma)}`)}
             paginas={PAGINAS_ESTRENOS.filter(x => x.pais.slug === p.pais.slug && x !== p)}
             texto={x => x.plataforma.nombre}
           />
           <Enlaces
-            titulo={t(`Estrenos de ${nombre} en otros países`, `Estreias ${conArticulo(p, 'do', 'da')} em outros países`)}
+            titulo={t(`Estrenos de ${nombre} en otros países`, `Estreias ${conArticulo(p, 'do', 'da')} em outros países`, `New on ${nombre} in other countries`)}
             paginas={PAGINAS_ESTRENOS.filter(x => x.plataforma.slug === p.plataforma.slug && x !== p)}
             texto={x => `${x.pais.bandera} ${countryName(x.pais.codigo, idioma)}`}
           />
@@ -235,6 +243,7 @@ export default async function ContenidoEstrenosPlataforma({ params, idioma }: Pr
           {t(
             `Comparamos el catálogo de ${nombre} en ${p.pais.nombre} todos los días: el día de llegada es el primero en que lo vimos y puede tener un día de diferencia. Incluye títulos de otros años que se sumaron esta semana. Datos de disponibilidad de JustWatch, a través de TMDB.`,
             `Comparamos o catálogo ${conArticulo(p, 'do', 'da')} ${enPais(p, idioma)} todos os dias: o dia de chegada é o primeiro em que vimos o título e pode ter um dia de diferença. Inclui títulos de outros anos que entraram nesta semana. Dados de disponibilidade da JustWatch, via TMDB.`,
+            `We compare the ${nombre} catalog ${enPais(p, idioma)} every day: the date added is the first day we saw the title and may be off by a day. Includes titles from other years that were added this week. Availability data from JustWatch, via TMDB.`,
           )}
         </p>
       </div>

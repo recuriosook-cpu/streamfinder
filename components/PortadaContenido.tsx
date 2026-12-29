@@ -17,7 +17,7 @@ function Estrellas({ nota, idioma }: { nota: number; idioma: Idioma }) {
   const llenas = Math.floor(nota)
   const media = nota - llenas >= 0.5
   return (
-    <span className="text-[13px] tracking-tight text-[#FFFD02]" aria-label={`${nota} de 5 ${tr(idioma, 'estrellas', 'estrelas')}`}>
+    <span className="text-[13px] tracking-tight text-[#FFFD02]" aria-label={`${nota} ${tr(idioma, 'de 5 estrellas', 'de 5 estrelas', 'out of 5 stars')}`}>
       {'★'.repeat(llenas)}{media ? '½' : ''}
       <span className="text-zinc-700">{'★'.repeat(5 - llenas - (media ? 1 : 0))}</span>
     </span>
@@ -40,26 +40,29 @@ function Encabezado({ id, titulo, bajada, href, link }: { id: string; titulo: st
   )
 }
 
-const PASOS: { titulo: [es: string, pt: string]; texto: [es: string, pt: string] }[] = [
+const PASOS: { titulo: [es: string, pt: string, en: string]; texto: [es: string, pt: string, en: string] }[] = [
   {
-    titulo: ['Elegí tus plataformas', 'Escolha suas plataformas'],
+    titulo: ['Elegí tus plataformas', 'Escolha suas plataformas', 'Choose your services'],
     texto: [
       'Marcás qué servicios tenés y Glynbox te muestra sólo lo que podés ver hoy en tu país, sin buscar título por título.',
       'Você marca os serviços que tem e o Glynbox mostra só o que dá para ver hoje no seu país, sem buscar título por título.',
+      'Tell us which services you have and Glynbox shows only what you can watch today in your country, no more searching title by title.',
     ],
   },
   {
-    titulo: ['Calificá lo que viste', 'Dê nota ao que você viu'],
+    titulo: ['Calificá lo que viste', 'Dê nota ao que você viu', "Rate what you've seen"],
     texto: [
       'Cada estrella y cada reseña afina tus recomendaciones. Tus listas, tu historial y lo que querés ver quedan en un solo lugar.',
       'Cada estrela e cada resenha afinam suas recomendações. Suas listas, seu histórico e o que você quer ver ficam em um só lugar.',
+      'Every star and every review sharpens your recommendations. Your lists, your history, and what you want to watch, all in one place.',
     ],
   },
   {
-    titulo: ['Seguí a gente con tu gusto', 'Siga quem tem o seu gosto'],
+    titulo: ['Seguí a gente con tu gusto', 'Siga quem tem o seu gosto', 'Follow people with your taste'],
     texto: [
       'Leé reseñas de otros cinéfilos, compartí listas y recibí las recomendaciones en video de Fer Lage.',
       'Leia resenhas de outros cinéfilos, compartilhe listas e receba as recomendações em vídeo de Fer Lage.',
+      'Read reviews from other movie lovers, share lists, and get video recommendations from Fer Lage.',
     ],
   },
 ]
@@ -75,11 +78,11 @@ export default function PortadaContenido({
   guias: GuideFrontmatter[]
   idioma: Idioma
 }) {
-  const t = (es: string, pt: string) => tr(idioma, es, pt)
+  const t = (es: string, pt: string, en: string) => tr(idioma, es, pt, en)
   return (
     <div className="relative z-10 mx-auto w-full max-w-5xl space-y-14 px-4 pb-6 pt-12 sm:px-6">
       <section aria-labelledby="como-funciona">
-        <h2 id="como-funciona" className="mb-5 text-xl font-bold text-white sm:text-2xl">{t('Cómo funciona Glynbox', 'Como o Glynbox funciona')}</h2>
+        <h2 id="como-funciona" className="mb-5 text-xl font-bold text-white sm:text-2xl">{t('Cómo funciona Glynbox', 'Como o Glynbox funciona', 'How Glynbox works')}</h2>
         <ol className="grid gap-4 sm:grid-cols-3">
           {PASOS.map((p, i) => (
             <li key={p.titulo[0]} className="rounded-xl border border-[#2A2A3A] bg-[#13131A] p-5">
@@ -94,10 +97,10 @@ export default function PortadaContenido({
       <section aria-labelledby="estrenos-portada">
         <Encabezado
           id="estrenos-portada"
-          titulo={t('Estrenos de la semana', 'Estreias da semana')}
-          bajada={t('Lo que llegó a cada plataforma en los últimos 7 días, por país.', 'O que chegou a cada plataforma nos últimos 7 dias, por país.')}
+          titulo={t('Estrenos de la semana', 'Estreias da semana', 'New this week')}
+          bajada={t('Lo que llegó a cada plataforma en los últimos 7 días, por país.', 'O que chegou a cada plataforma nos últimos 7 dias, por país.', 'What arrived on each service in the last 7 days, by country.')}
           href="/estrenos"
-          link={t('Ver todos →', 'Ver todas →')}
+          link={t('Ver todos →', 'Ver todas →', 'See all →')}
         />
         <ul className="flex flex-wrap gap-2">
           {PLATAFORMAS_ESTRENOS.map(p => (
@@ -115,8 +118,8 @@ export default function PortadaContenido({
         <section aria-labelledby="recomendaciones-fer">
           <Encabezado
             id="recomendaciones-fer"
-            titulo={t('Lo último que recomendó Fer Lage', 'As últimas recomendações de Fer Lage')}
-            bajada={t('Películas y series que Fer reseña en video en Instagram (@ferlageok). En cada ficha está su video.', 'Filmes e séries que Fer comenta em vídeo no Instagram (@ferlageok), em espanhol. O vídeo está na página de cada título.')}
+            titulo={t('Lo último que recomendó Fer Lage', 'As últimas recomendações de Fer Lage', "Fer Lage's latest recommendations")}
+            bajada={t('Películas y series que Fer reseña en video en Instagram (@ferlageok). En cada ficha está su video.', 'Filmes e séries que Fer comenta em vídeo no Instagram (@ferlageok), em espanhol. O vídeo está na página de cada título.', "Movies and shows that Fer reviews on video on Instagram (@ferlageok), in Spanish. You'll find each video on the title's page.")}
           />
           <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-8">
             {recomendaciones.map(r => (
@@ -147,10 +150,10 @@ export default function PortadaContenido({
         <section aria-labelledby="resenas-comunidad">
           <Encabezado
             id="resenas-comunidad"
-            titulo={t('Reseñas de la comunidad', 'Resenhas da comunidade')}
-            bajada={t('Lo que escriben quienes usan Glynbox sobre lo que acaban de ver.', 'O que quem usa o Glynbox escreve sobre o que acabou de ver, cada um no seu idioma.')}
+            titulo={t('Reseñas de la comunidad', 'Resenhas da comunidade', 'Community reviews')}
+            bajada={t('Lo que escriben quienes usan Glynbox sobre lo que acaban de ver.', 'O que quem usa o Glynbox escreve sobre o que acabou de ver, cada um no seu idioma.', "What Glynbox users write about what they've just watched.")}
             href="/comunidad"
-            link={t('Ver más →', 'Ver mais →')}
+            link={t('Ver más →', 'Ver mais →', 'See more →')}
           />
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {resenas.map(r => (
@@ -174,7 +177,7 @@ export default function PortadaContenido({
                   <p className="mt-2 text-xs text-zinc-500">
                     <Link href={`/usuario/${r.username}`} prefetch={false} className="hover:text-white">{r.autor}</Link>
                     {' · '}
-                    <Link href={`/review/${r.id}`} prefetch={false} className="hover:text-white">{t('Ver reseña', 'Ver resenha')}</Link>
+                    <Link href={`/review/${r.id}`} prefetch={false} className="hover:text-white">{t('Ver reseña', 'Ver resenha', 'See review')}</Link>
                   </p>
                 </div>
               </li>
@@ -187,13 +190,13 @@ export default function PortadaContenido({
         <section aria-labelledby="guias-portada">
           <Encabezado
             id="guias-portada"
-            titulo={t('Guías de cine y series', 'Guias de filmes e séries')}
-            bajada={t('Recorridos escritos por Fer Lage: por dónde empezar, en qué orden y qué no perderse.', 'Roteiros escritos por Fer Lage: por onde começar, em que ordem e o que não perder.')}
+            titulo={t('Guías de cine y series', 'Guias de filmes e séries', 'Movie and TV guides')}
+            bajada={t('Recorridos escritos por Fer Lage: por dónde empezar, en qué orden y qué no perderse.', 'Roteiros escritos por Fer Lage: por onde começar, em que ordem e o que não perder.', 'Guides written by Fer Lage: where to start, what order to watch in, and what not to miss.')}
             href="/guias"
-            link={t('Ver todas →', 'Ver todos →')}
+            link={t('Ver todas →', 'Ver todos →', 'See all →')}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {guias.map(g => <GuiaTarjeta key={g.slug} guia={g} />)}
+            {guias.map(g => <GuiaTarjeta key={g.slug} guia={g} idioma={idioma} />)}
           </div>
         </section>
       )}

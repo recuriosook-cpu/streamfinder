@@ -3,6 +3,7 @@ import { ALL_PLATFORMS } from '@/lib/providers'
 import { GENRE_NAMES } from '@/app/generos/[id]/genre-constants'
 import { esResenaIndexable, filtroIndexable, MIN_ITEMS_LISTA } from '@/lib/ficha-indexable'
 import { indiceEstrenos } from '@/lib/estrenos'
+import { conIdioma } from '@/lib/idioma'
 
 /**
  * Los sitemaps de glynbox.com. `/sitemap.xml` es un índice con cuatro:
@@ -101,24 +102,25 @@ const masReciente = (a: string | undefined, b: string | null | undefined) => (!a
 // ── Páginas ──────────────────────────────────────────────────────────────────
 
 // Sin /que-ver: es `noindex` (app/que-ver/page.tsx).
-const FIJAS = ['', '/comunidad', '/listas', '/guias', '/sobre', '/contacto', '/descargar', '/ruleta', '/privacidad', '/terminos', '/soporte', '/anunciantes', '/eliminar-cuenta', '/en/privacy', '/en/terms', '/en/support', '/en/delete-account']
+const FIJAS = ['', '/comunidad', '/listas', '/guias', '/sobre', '/contacto', '/descargar', '/ruleta', '/privacidad', '/terminos', '/soporte', '/anunciantes', '/eliminar-cuenta']
 
-/** Las mismas en portugués, sin comunidad ni listas: ahí el texto es de los usuarios, en castellano, y van `noindex`. */
-const FIJAS_PT = FIJAS.filter(r => !r.startsWith('/en/') && r !== '/comunidad' && r !== '/listas').map(r => `/pt${r}`)
+/** Las mismas en portugués y en inglés, sin comunidad ni listas: ahí el texto es de los usuarios, en castellano, y van `noindex`. */
+const FIJAS_TRADUCIDAS = (['pt', 'en'] as const).flatMap(idioma =>
+  FIJAS.filter(r => r !== '/comunidad' && r !== '/listas').map(r => conIdioma(idioma, r || '/')))
 
 /** Perfiles con al menos estas reseñas: los demás son casi vacíos. */
 const MIN_RESENAS_PERFIL = 3
 
 export async function paginas(): Promise<Entrada[]> {
-  const entradas: Entrada[] = [...FIJAS, ...FIJAS_PT].map(r => ({ url: `${BASE}${r}` }))
+  const entradas: Entrada[] = [...FIJAS, ...FIJAS_TRADUCIDAS].map(r => ({ url: `${BASE}${r}` }))
 
   try {
     for (const g of getAllGuides()) {
-      for (const pre of ['', '/pt']) entradas.push({ url: `${BASE}${pre}/guias/${g.slug}`, lastmod: g.updatedAt })
+      for (const pre of ['', '/pt', '/en']) entradas.push({ url: `${BASE}${pre}/guias/${g.slug}`, lastmod: g.updatedAt })
     }
   } catch { /* sin guías: sigue lo demás */ }
 
-  for (const pre of ['', '/pt']) {
+  for (const pre of ['', '/pt', '/en']) {
     for (const id of Object.keys(GENRE_NAMES)) entradas.push({ url: `${BASE}${pre}/generos/${id}` })
     for (const p of ALL_PLATFORMS) entradas.push({ url: `${BASE}${pre}/platform/${p.slug}` })
   }
@@ -128,7 +130,7 @@ export async function paginas(): Promise<Entrada[]> {
   try {
     const estrenos = (await indiceEstrenos()).filter(e => e.indexable)
     const ultima = estrenos.reduce((max, e) => (e.hasta! > max ? e.hasta! : max), '')
-    for (const pre of ['', '/pt']) {
+    for (const pre of ['', '/pt', '/en']) {
       if (ultima) entradas.push({ url: `${BASE}${pre}/estrenos`, lastmod: ultima })
       for (const e of estrenos) entradas.push({ url: `${BASE}${pre}${e.pagina.ruta}`, lastmod: e.hasta! })
     }

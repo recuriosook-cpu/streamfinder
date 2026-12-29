@@ -79,8 +79,8 @@ import { propsDeEntrada } from '@/lib/referencia'
  */
 type Destino = 'app_store' | 'play_store' | 'glynbox_web'
 
-/** Un texto en castellano y en portugués. */
-type Texto = [es: string, pt: string]
+/** Un texto en castellano, en portugués y en inglés. */
+type Texto = [es: string, pt: string, en: string]
 
 
 /**
@@ -122,18 +122,18 @@ const VARIANTES: Record<Dispositivo, Variante> = {
   // pone App Store en iPhone y Google Play en Android.
   android: {
     principal:  { tipo: 'badges', tamano: 'grande' },
-    secundario: { tipo: 'link', texto: ['O usala desde el navegador', 'Ou use pelo navegador'], href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
+    secundario: { tipo: 'link', texto: ['O usala desde el navegador', 'Ou use pelo navegador', 'Or use it in your browser'], href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
   },
 
   ios: {
     principal:  { tipo: 'badges', tamano: 'grande' },
-    secundario: { tipo: 'link', texto: ['O usala desde el navegador', 'Ou use pelo navegador'], href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
+    secundario: { tipo: 'link', texto: ['O usala desde el navegador', 'Ou use pelo navegador', 'Or use it in your browser'], href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
   },
 
   // En escritorio no se puede instalar nada, pero los badges igual sirven: es
   // gente que después agarra el teléfono, y no sabemos cuál tiene.
   desktop: {
-    principal:  { tipo: 'boton', texto: ['Entrar a Glynbox', 'Entrar no Glynbox'], href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
+    principal:  { tipo: 'boton', texto: ['Entrar a Glynbox', 'Entrar no Glynbox', 'Open Glynbox'], href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
     secundario: { tipo: 'badges', tamano: 'normal' },
   },
 }
@@ -430,11 +430,11 @@ export default function DescargarClient({
         <div className="w-full max-w-sm text-center sm:max-w-lg">
 
           <h1 className="text-[2rem] font-bold leading-[1.1] tracking-tight text-white sm:text-[2.6rem]">
-            {t('¿No sabés qué ver hoy?', 'Não sabe o que ver hoje?')}
+            {t('¿No sabés qué ver hoy?', 'Não sabe o que ver hoje?', 'Not sure what to watch today?')}
           </h1>
 
           <p className="mx-auto mt-4 max-w-[19rem] text-[0.975rem] leading-relaxed text-[#A0A0B0] sm:max-w-none sm:text-base">
-            {t('Encontrá dónde ver cualquier peli o serie en tu país. Gratis.', 'Encontre onde assistir qualquer filme ou série no seu país. Grátis.')}
+            {t('Encontrá dónde ver cualquier peli o serie en tu país. Gratis.', 'Encontre onde assistir qualquer filme ou série no seu país. Grátis.', 'Find where to watch any movie or show in your country. Free.')}
           </p>
 
           <div className="mx-auto mt-9 w-full max-w-sm sm:mt-10">

@@ -1,7 +1,7 @@
 import { getPersonCredits, getPosterUrl } from '@/lib/tmdb'
 import { notFound } from 'next/navigation'
 import { idDeFicha } from '@/lib/ficha-id'
-import { conIdioma, idiomaTmdb, tr, type Idioma } from '@/lib/idioma'
+import { conIdioma, idiomaTmdb, tr, localeOg, type Idioma } from '@/lib/idioma'
 import { datosDePersona, fechaDePersona } from '@/lib/persona-idioma'
 import { nombreGenero } from '@/app/generos/[id]/genre-constants'
 
@@ -73,20 +73,20 @@ export async function metadataActor(rawId: string, idioma: Idioma): Promise<Meta
     const photoUrl = person.profile_path
       ? `https://image.tmdb.org/t/p/w500${person.profile_path}`
       : 'https://www.glynbox.com/logo.png'
-    const description = (idioma === 'pt' ? (!person.bioEnIngles && person.biography?.slice(0, 160)) || `Filmografia, prêmios e curiosidades de ${person.name} no Glynbox` : null)
+    const description = (idioma !== 'es' ? (!person.bioEnIngles && person.biography?.slice(0, 160)) || tr(idioma, '', `Filmografia, prêmios e curiosidades de ${person.name} no Glynbox`, `Filmography, awards, and trivia for ${person.name} on Glynbox`) : null)
       ?? person.biography?.slice(0, 160) ?? `Filmografía completa de ${person.name} en Glynbox`
     return {
       // Por ahora sólo datos de TMDB: fuera del índice (Google sigue los links a
       // las fichas). No está en ningún sitemap. Ver lib/ficha-indexable.ts.
       robots: { index: false, follow: true },
-      title:       tr(idioma, `${person.name} — Filmografía y premios — Glynbox`, `${person.name} — Filmografia e prêmios — Glynbox`),
+      title:       tr(idioma, `${person.name} — Filmografía y premios — Glynbox`, `${person.name} — Filmografia e prêmios — Glynbox`, `${person.name} — Filmography and Awards — Glynbox`),
       description,
       openGraph: {
         title:       person.name,
         description,
         images:      [{ url: photoUrl, width: 500, height: 750, alt: person.name }],
         siteName:    'Glynbox',
-        ...(idioma === 'pt' && { locale: 'pt_BR' }),
+        ...localeOg(idioma),
       },
       twitter: {
         card:        'summary_large_image',
@@ -103,9 +103,9 @@ export async function metadataActor(rawId: string, idioma: Idioma): Promise<Meta
 /** La página de un actor o una actriz: `/actor/[id]` y `/pt/actor/[id]` son envoltorios de esto. */
 export default async function FichaActor({ rawId, idioma }: { rawId: string; idioma: Idioma }) {
   const id = String(idDeFicha(rawId, n => conIdioma(idioma, `/actor/${n}`)))
-  const t = (es: string, pt: string) => tr(idioma, es, pt)
+  const t = (es: string, pt: string, en: string) => tr(idioma, es, pt, en)
   /** "1990s" ("Anos 1990" en portugués). */
-  const decada = (d: string) => t(d, `Anos ${d.slice(0, -1)}`)
+  const decada = (d: string) => t(d, `Anos ${d.slice(0, -1)}`, d)
   const nota = (n: number) => decimal(n, idioma, 1)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -219,7 +219,7 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
   const topGenres = Object.entries(genreCountsActor)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
-    .map(([id, count]) => ({ id: Number(id), name: (idioma === 'pt' && nombreGenero(id, 'pt')) || (GENRE_MAP[Number(id)] ?? ''), count }))
+    .map(([id, count]) => ({ id: Number(id), name: (idioma !== 'es' && nombreGenero(id, idioma)) || (GENRE_MAP[Number(id)] ?? ''), count }))
     .filter(g => g.name)
   const genreMax = topGenres[0]?.count ?? 1
 
@@ -229,11 +229,11 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
     : null
 
   const knownFor = person.known_for_department === 'Acting'
-    ? t('Actuación', 'Atuação')
+    ? t('Actuación', 'Atuação', 'Acting')
     : person.known_for_department === 'Directing'
-    ? t('Dirección', 'Direção')
+    ? t('Dirección', 'Direção', 'Directing')
     : person.known_for_department === 'Writing'
-    ? t('Guion', 'Roteiro')
+    ? t('Guion', 'Roteiro', 'Writing')
     : (idioma === 'pt' && OFICIOS_PT[person.known_for_department]) || (person.known_for_department ?? '')
 
   return (
@@ -286,7 +286,7 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
                   {fechaDePersona(person.birthday, idioma)}
                   {personAge !== null && (
                     <span className="text-[#A0A0B0]">
-                      ({person.deathday ? `† ${personAge} ${t('años', 'anos')}` : `${personAge} ${t('años', 'anos')}`})
+                      ({person.deathday ? `† ${personAge} ${t('años', 'anos', 'years old')}` : `${personAge} ${t('años', 'anos', 'years old')}`})
                     </span>
                   )}
                 </span>
@@ -301,7 +301,7 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
 
             {person.biography && (
               <div>
-                <h2 className="text-base font-semibold mb-2 text-white">{t('Biografía', 'Biografia')}</h2>
+                <h2 className="text-base font-semibold mb-2 text-white">{t('Biografía', 'Biografia', 'Biography')}</h2>
                 {person.bioEnIngles && (
                   <p className="mb-1 text-xs text-[#A0A0B0]">Biografia em inglês: o TMDB não tem a tradução.</p>
                 )}
@@ -314,7 +314,7 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
         {/* Más valorado */}
         {topRated.length > 0 && (
           <section className="mb-10">
-            <h2 className="text-xl font-bold mb-4">{t('Más valorado', 'Melhores notas')}</h2>
+            <h2 className="text-xl font-bold mb-4">{t('Más valorado', 'Melhores notas', 'Highest rated')}</h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {topRated.map(credit => {
                 const title = credit.title ?? credit.name ?? ''
@@ -331,7 +331,7 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
                       />
                       {credit.media_type === 'tv' && (
                         <span className="absolute top-1.5 left-1.5 text-[10px] bg-[#13131A]/80 text-zinc-300 px-1.5 py-0.5 rounded">
-                          {t('Serie', 'Série')}
+                          {t('Serie', 'Série', 'Show')}
                         </span>
                       )}
                       {/* Score badge */}
@@ -356,33 +356,33 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
         {/* ── Datos destacados ─────────────────────────────────────────────── */}
         {(careerStartAge !== null || topDecadeEntry || topGenres.length > 0) && (
           <section className="mb-10">
-            <h2 className="text-xl font-bold mb-4">{t('Datos destacados', 'Destaques')}</h2>
+            <h2 className="text-xl font-bold mb-4">{t('Datos destacados', 'Destaques', 'Highlights')}</h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {careerStartAge !== null && careerStartAge >= 0 && careerStartAge < 90 && (
                 <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4">
-                  <p className="text-xs text-[#A0A0B0] uppercase tracking-wider mb-2">{t('Debut', 'Estreia')}</p>
-                  <p className="text-2xl font-bold text-white">{careerStartAge}{t(' años', ' anos')}</p>
-                  {firstYear && <p className="text-xs text-zinc-600 mt-0.5">{t('en ', 'em ')}{firstYear}</p>}
+                  <p className="text-xs text-[#A0A0B0] uppercase tracking-wider mb-2">{t('Debut', 'Estreia', 'Debut')}</p>
+                  <p className="text-2xl font-bold text-white">{careerStartAge}{t(' años', ' anos', ' years old')}</p>
+                  {firstYear && <p className="text-xs text-zinc-600 mt-0.5">{t('en ', 'em ', 'in ')}{firstYear}</p>}
                 </div>
               )}
               {topDecadeEntry && (
                 <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4">
-                  <p className="text-xs text-[#A0A0B0] uppercase tracking-wider mb-2">{t('Década más activa', 'Década mais ativa')}</p>
+                  <p className="text-xs text-[#A0A0B0] uppercase tracking-wider mb-2">{t('Década más activa', 'Década mais ativa', 'Most active decade')}</p>
                   <p className="text-2xl font-bold text-white">{decada(topDecadeEntry[0])}</p>
-                  <p className="text-xs text-zinc-600 mt-0.5">{topDecadeEntry[1]}{t(' títulos', topDecadeEntry[1] === 1 ? ' título' : ' títulos')}</p>
+                  <p className="text-xs text-zinc-600 mt-0.5">{topDecadeEntry[1]}{t(' títulos', topDecadeEntry[1] === 1 ? ' título' : ' títulos', topDecadeEntry[1] === 1 ? ' title' : ' titles')}</p>
                 </div>
               )}
               {topGenres[0] && (
                 <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4">
-                  <p className="text-xs text-[#A0A0B0] uppercase tracking-wider mb-2">{t('Género frecuente', 'Gênero frequente')}</p>
+                  <p className="text-xs text-[#A0A0B0] uppercase tracking-wider mb-2">{t('Género frecuente', 'Gênero frequente', 'Most common genre')}</p>
                   <p className="text-xl font-bold text-white leading-tight">{topGenres[0].name}</p>
-                  <p className="text-xs text-zinc-600 mt-0.5">{topGenres[0].count}{t(' títulos', topGenres[0].count === 1 ? ' título' : ' títulos')}</p>
+                  <p className="text-xs text-zinc-600 mt-0.5">{topGenres[0].count}{t(' títulos', topGenres[0].count === 1 ? ' título' : ' títulos', topGenres[0].count === 1 ? ' title' : ' titles')}</p>
                 </div>
               )}
               <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4">
-                <p className="text-xs text-[#A0A0B0] uppercase tracking-wider mb-2">{t('Carrera', 'Carreira')}</p>
+                <p className="text-xs text-[#A0A0B0] uppercase tracking-wider mb-2">{t('Carrera', 'Carreira', 'Career')}</p>
                 <p className="text-2xl font-bold text-white">{allCredits.length}</p>
-                <p className="text-xs text-zinc-600 mt-0.5">{movieCount}{t(' pelis · ', movieCount === 1 ? ' filme · ' : ' filmes · ')}{tvCount}{t(' series', tvCount === 1 ? ' série' : ' séries')}</p>
+                <p className="text-xs text-zinc-600 mt-0.5">{movieCount}{t(' pelis · ', movieCount === 1 ? ' filme · ' : ' filmes · ', movieCount === 1 ? ' movie · ' : ' movies · ')}{tvCount}{t(' series', tvCount === 1 ? ' série' : ' séries', tvCount === 1 ? ' show' : ' shows')}</p>
               </div>
             </div>
           </section>
@@ -391,14 +391,14 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
         {/* ── Stats visuales ───────────────────────────────────────────────── */}
         {(topGenres.length > 0 || Object.keys(decadeCounts).length > 0) && (
           <section className="mb-10">
-            <h2 className="text-xl font-bold mb-4">{t('Estadísticas', 'Estatísticas')}</h2>
+            <h2 className="text-xl font-bold mb-4">{t('Estadísticas', 'Estatísticas', 'Stats')}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
 
               {/* Genres */}
               {topGenres.length > 0 && (
                 <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-5">
                   <p className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider mb-4">
-                    {t('Géneros más frecuentes', 'Gêneros mais frequentes')}
+                    {t('Géneros más frecuentes', 'Gêneros mais frequentes', 'Most common genres')}
                   </p>
                   <div className="space-y-3">
                     {topGenres.map(g => (
@@ -423,7 +423,7 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
               {Object.keys(decadeCounts).length > 0 && (
                 <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-5">
                   <p className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider mb-4">
-                    {t('Títulos por década', 'Títulos por década')}
+                    {t('Títulos por década', 'Títulos por década', 'Titles by decade')}
                   </p>
                   <div className="space-y-3">
                     {Object.entries(decadeCounts)
@@ -454,7 +454,7 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
 
         {/* Filmografía completa */}
         {filmography.length > 0 && (
-          <FilmographyGrid credits={filmography} title={t('Filmografía', 'Filmografia')} />
+          <FilmographyGrid credits={filmography} title={t('Filmografía', 'Filmografia', 'Filmography')} />
         )}
       </div>
     </div>

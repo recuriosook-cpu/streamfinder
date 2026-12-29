@@ -6,9 +6,9 @@ import { useIdioma } from './useIdioma'
 import { conIdioma } from '@/lib/idioma'
 
 /**
- * El `Link` de Next, con el idioma de la página: en `/pt/...` los links a otras
- * páginas del sitio llevan `/pt` adelante. En castellano y en inglés es el
- * `Link` de siempre. Usar éste en vez de `next/link` en todo lo que no sea
+ * El `Link` de Next, con el idioma de la página: en `/pt/...` y `/en/...` los
+ * links a otras páginas del sitio llevan `/pt` o `/en` adelante. En castellano
+ * es el `Link` de siempre. Usar éste en vez de `next/link` en todo lo que no sea
  * `/admin`; los `href` se escriben siempre sin idioma (`/comunidad`).
  */
 export default function Enlace({ href, ...resto }: ComponentProps<typeof Link>) {

@@ -10,7 +10,7 @@ const CLAVE = 'glynbox_idioma_cuenta'
 /** La cuenta cuyo idioma ya se leyó en esta pestaña: se lee una vez por visita. */
 const CLAVE_LEIDO = 'glynbox_idioma_leido'
 /** Mientras se entra o se arma la cuenta no se cambia de página: queda para la siguiente. */
-const NO_INTERRUMPIR = /^(?:\/pt)?\/(?:auth|onboarding)(?:\/|$)/
+const NO_INTERRUMPIR = /^(?:\/(?:pt|en))?\/(?:auth|onboarding)(?:\/|$)/
 
 /** Lo elegido a mano se guarda en la cuenta. */
 async function guardarElegido(userId: string, elegido: Idioma) {
@@ -47,10 +47,10 @@ async function usarElDeLaCuenta(userId: string) {
   const actual = idiomaDeRuta(pathname)
   if (!perfil.idioma) {
     recordarIdiomaDeCuenta(null)
-    // Usa el sitio en portugués porque su navegador está en portugués (no por
-    // haber abierto un link): sirve para las notificaciones y los mails.
+    // Usa el sitio en portugués o en inglés porque su navegador está en ese
+    // idioma (no por haber abierto un link): sirve para las notificaciones y los mails.
     const delNavegador = normalizarIdioma(navigator.languages?.[0] ?? navigator.language)
-    if (actual === 'pt' && delNavegador === 'pt') await guardarEnCuenta(userId, 'pt', false)
+    if (actual !== 'es' && actual === delNavegador) await guardarEnCuenta(userId, actual, false)
     return
   }
 

@@ -4,7 +4,7 @@ import { useRef, useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from '@/components/Enlace'
 import { useIdioma, useTr } from '@/components/useIdioma'
-import { countryName } from '@/lib/countries'
+import { countryName, enPaisEn } from '@/lib/countries'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCountry } from '@/context/CountryContext'
 import CountrySelector from '@/components/CountrySelector'
@@ -91,7 +91,7 @@ export default function PlatformLogoStrip({ platforms }: Props) {
           {/* Como en la app: el país al lado del título. Lo guarda en el perfil. */}
           <div className="flex items-center gap-3 min-w-0">
             <p className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-widest">
-              {t(`Plataformas disponibles en ${countryData.name}`, `Plataformas disponíveis · ${countryName(country, idioma)}`)}
+              {t(`Plataformas disponibles en ${countryData.name}`, `Plataformas disponíveis · ${countryName(country, idioma)}`, `Services available ${enPaisEn(countryData.code)}`)}
             </p>
             <CountrySelector variant="compact" align="left" />
           </div>
@@ -102,7 +102,7 @@ export default function PlatformLogoStrip({ platforms }: Props) {
               onClick={() => scroll('left')}
               disabled={!puedeIzquierda}
               className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors disabled:opacity-40 disabled:hover:bg-[#1C1C27] disabled:cursor-default"
-              aria-label={t('Plataformas anteriores', 'Plataformas anteriores')}
+              aria-label={t('Plataformas anteriores', 'Plataformas anteriores', 'Previous services')}
             >
               <ChevronLeft size={16} />
             </button>
@@ -111,7 +111,7 @@ export default function PlatformLogoStrip({ platforms }: Props) {
               onClick={() => scroll('right')}
               disabled={!puedeDerecha}
               className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors disabled:opacity-40 disabled:hover:bg-[#1C1C27] disabled:cursor-default"
-              aria-label={t('Plataformas siguientes', 'Próximas plataformas')}
+              aria-label={t('Plataformas siguientes', 'Próximas plataformas', 'More services')}
             >
               <ChevronRight size={16} />
             </button>

@@ -88,7 +88,7 @@ export function SeccionPotion({ dispositivo }: { dispositivo: Dispositivo }) {
           id="potion-titulo"
           className="mb-5 text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-[#6B6B7B]"
         >
-          {t('Probá nuestro juego', 'Experimente nosso jogo')}
+          {t('Probá nuestro juego', 'Experimente nosso jogo', 'Try our game')}
         </p>
 
         {urlDirecta ? (
@@ -96,14 +96,14 @@ export function SeccionPotion({ dispositivo }: { dispositivo: Dispositivo }) {
             <a
               href={urlDirecta}
               onClick={() => registrar(destinoDirecto, 'banner')}
-              aria-label={t('Jugar a Potion Bottle', 'Jogar Potion Bottle')}
+              aria-label={t('Jugar a Potion Bottle', 'Jogar Potion Bottle', 'Play Potion Bottle')}
               className="group block"
             >
               {banner}
             </a>
             <div className="mx-auto mt-6 w-full max-w-sm">
               <a href={urlDirecta} onClick={() => registrar(destinoDirecto, 'boton')} className={claseBoton}>
-                {t('Jugar', 'Jogar')}
+                {t('Jugar', 'Jogar', 'Play')}
               </a>
             </div>
           </>
@@ -112,7 +112,7 @@ export function SeccionPotion({ dispositivo }: { dispositivo: Dispositivo }) {
             <button
               type="button"
               onClick={() => { setEligiendo(true); registrar('elegir', 'banner') }}
-              aria-label={t('Jugar a Potion Bottle', 'Jogar Potion Bottle')}
+              aria-label={t('Jugar a Potion Bottle', 'Jogar Potion Bottle', 'Play Potion Bottle')}
               aria-expanded={eligiendo}
               aria-controls="potion-tiendas"
               className="group block w-full cursor-pointer"
@@ -127,7 +127,7 @@ export function SeccionPotion({ dispositivo }: { dispositivo: Dispositivo }) {
                 aria-controls="potion-tiendas"
                 className={`${claseBoton} cursor-pointer`}
               >
-                {t('Jugar', 'Jogar')}
+                {t('Jugar', 'Jogar', 'Play')}
               </button>
             </div>
             <div id="potion-tiendas" hidden={!eligiendo} className="mt-5">

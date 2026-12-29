@@ -36,12 +36,12 @@ export default function GlobalError({ reset }: Props) {
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight">
-          {t('Algo salió mal', 'Algo deu errado')}
+          {t('Algo salió mal', 'Algo deu errado', 'Something went wrong')}
         </h1>
 
         <p className="text-[#A0A0B0] text-sm sm:text-base leading-relaxed">
-          {t('Ocurrió un error inesperado.', 'Aconteceu um erro inesperado.')}
-          <br />{t('Podés intentar de nuevo o volver al inicio.', 'Você pode tentar de novo ou voltar ao início.')}
+          {t('Ocurrió un error inesperado.', 'Aconteceu um erro inesperado.', 'An unexpected error occurred.')}
+          <br />{t('Podés intentar de nuevo o volver al inicio.', 'Você pode tentar de novo ou voltar ao início.', 'You can try again or go back home.')}
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto mt-2">
@@ -52,13 +52,13 @@ export default function GlobalError({ reset }: Props) {
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = '#E5EB00' }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = '#FFFD02' }}
           >
-            {t('Intentar de nuevo', 'Tentar de novo')}
+            {t('Intentar de nuevo', 'Tentar de novo', 'Try again')}
           </button>
           <Link
             href="/"
             className="px-6 py-3 rounded-xl text-sm font-semibold text-white border border-[#2A2A3A] hover:border-[#FFFD02] hover:text-[#FFFD02] transition-colors text-center"
           >
-            {t('Volver al inicio', 'Voltar ao início')}
+            {t('Volver al inicio', 'Voltar ao início', 'Back to home')}
           </Link>
         </div>
 

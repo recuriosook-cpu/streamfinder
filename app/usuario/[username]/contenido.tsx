@@ -5,7 +5,7 @@ import { createServerClient } from '@/lib/supabase-server'
 import { getAdminClient } from '@/lib/service-role'
 import UserProfileClient from '@/components/UserProfileClient'
 import Breadcrumb from '@/components/Breadcrumb'
-import { conIdioma, tr, type Idioma } from '@/lib/idioma'
+import { conIdioma, tr, localeOg, type Idioma } from '@/lib/idioma'
 
 /**
  * El perfil público en los dos idiomas: `/usuario/[username]` y
@@ -62,7 +62,7 @@ export async function metadataPerfil(username: string, idioma: Idioma): Promise<
     ? profile.bio.slice(0, 160)
     : tr(idioma,
       `Perfil de ${displayName} en Glynbox — reseñas, listas y recomendaciones de películas y series.`,
-      `Perfil de ${displayName} no Glynbox — resenhas, listas e recomendações de filmes e séries.`)
+      `Perfil de ${displayName} no Glynbox — resenhas, listas e recomendações de filmes e séries.`, `${displayName}'s profile on Glynbox — movie and TV reviews, lists, and recommendations.`)
   const imageUrl = profile?.avatar_url ?? 'https://www.glynbox.com/logo.png'
   const title = `${displayName} (@${username}) — Glynbox`
   const url = `https://www.glynbox.com${conIdioma(idioma, `/usuario/${username}`)}`
@@ -74,7 +74,7 @@ export async function metadataPerfil(username: string, idioma: Idioma): Promise<
       title,
       description,
       url,
-      ...(idioma === 'pt' && { locale: 'pt_BR' }),
+      ...localeOg(idioma),
       images: [{ url: imageUrl, width: 400, height: 400, alt: displayName }],
     },
     twitter: {
@@ -84,7 +84,7 @@ export async function metadataPerfil(username: string, idioma: Idioma): Promise<
       images:      [imageUrl],
     },
     alternates: { canonical: url },
-    ...(idioma === 'pt' && { robots: { index: false, follow: true } }),
+    ...(idioma !== 'es' && { robots: { index: false, follow: true } }),
     itunes: itunesPara(`/usuario/${encodeURIComponent(username)}`),
   }
 }

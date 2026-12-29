@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from '@/components/Enlace'
 import { notFound } from 'next/navigation'
-import type { Idioma } from '@/lib/idioma'
+import { localeOg, type Idioma } from '@/lib/idioma'
 import { cargarWrapped } from '@/lib/wrapped-datos'
 import {
   anioDeRuta, armarPantallas, rutaImagenWrapped, rutaWrapped, textosWrapped, wrappedAbierto,
@@ -71,7 +71,7 @@ export async function metadataWrapped(params: Params, idioma: Idioma): Promise<M
     robots,
     openGraph: {
       title, description, url, type: 'website',
-      ...(idioma === 'pt' && { locale: 'pt_BR' }),
+      ...localeOg(idioma),
       images: [{ url: imagen, width: 1200, height: 630, alt: title }],
     },
     twitter: { card: 'summary_large_image', title, description, images: [imagen] },

@@ -58,7 +58,7 @@ export default function DirectorCollaborators({ films }: { films: FilmRef[] }) {
   if (data === null) {
     return (
       <section className="mb-10">
-        <h2 className="text-xl font-bold mb-4">{t('Actores frecuentes', 'Atores frequentes')}</h2>
+        <h2 className="text-xl font-bold mb-4">{t('Actores frecuentes', 'Atores frequentes', 'Frequent actors')}</h2>
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-4 animate-pulse">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="flex flex-col items-center gap-2">
@@ -76,7 +76,7 @@ export default function DirectorCollaborators({ films }: { films: FilmRef[] }) {
 
   return (
     <section className="mb-10">
-      <h2 className="text-xl font-bold mb-4">{t('Actores frecuentes', 'Atores frequentes')}</h2>
+      <h2 className="text-xl font-bold mb-4">{t('Actores frecuentes', 'Atores frequentes', 'Frequent actors')}</h2>
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
         {data.map(actor => (
           <Link prefetch={false}
@@ -102,7 +102,7 @@ export default function DirectorCollaborators({ films }: { films: FilmRef[] }) {
             <p className="text-xs font-semibold text-white leading-tight line-clamp-2 group-hover:text-[#FFFD02] transition-colors">
               {actor.name}
             </p>
-            <p className="text-[10px] text-[#A0A0B0] mt-0.5">{actor.count} {t('proyectos', 'projetos')}</p>
+            <p className="text-[10px] text-[#A0A0B0] mt-0.5">{actor.count} {t('proyectos', 'projetos', 'projects')}</p>
           </Link>
         ))}
       </div>

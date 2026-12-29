@@ -39,7 +39,7 @@ export default function TopRankedCard({ id, title, posterPath, mediaType, rank }
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-zinc-600 text-xs text-center px-2">
-            {t('Sin imagen', 'Sem imagem')}
+            {t('Sin imagen', 'Sem imagem', 'No image')}
           </div>
         )}
       </div>

@@ -12,7 +12,7 @@ export const SHARE_ORIGIN = 'https://www.glynbox.com'
 
 /** Las imágenes que tienen textos propios en portugués: `lang=pt` en la URL, que es también la clave de la caché. */
 type IdiomaImagen = 'es' | 'en' | 'pt'
-const lang = (idioma?: IdiomaImagen) => (idioma === 'pt' ? '&lang=pt' : '')
+const lang = (idioma?: IdiomaImagen) => (idioma === 'pt' || idioma === 'en' ? `&lang=${idioma}` : '')
 
 export type ReviewFormato = 'historia' | 'publicacion' | 'destacada' | 'link'
 export type MediaFormato = 'historia' | 'link'

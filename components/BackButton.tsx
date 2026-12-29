@@ -12,7 +12,7 @@ export default function BackButton() {
       onClick={() => router.back()}
       className="inline-flex items-center gap-2 text-[#A0A0B0] hover:text-white mb-6 transition-colors"
     >
-      <ArrowLeft size={16} />{t(' Volver', ' Voltar')}
+      <ArrowLeft size={16} />{t(' Volver', ' Voltar', ' Back')}
     </button>
   )
 }

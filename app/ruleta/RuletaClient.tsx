@@ -187,7 +187,7 @@ export default function RuletaClient({ peliculas }: { peliculas: PeliculaRuleta[
   function reiniciar() {
     escribir(CLAVE_SALIDAS, null)
     setGanador(null)
-    toast.success(t('Listo: pueden volver a salir las 250', 'Pronto: os 250 podem sair de novo'))
+    toast.success(t('Listo: pueden volver a salir las 250', 'Pronto: os 250 podem sair de novo', 'Done: all 250 can come up again'))
   }
 
   const peli = resultado !== null ? peliculas[resultado] : null
@@ -196,22 +196,22 @@ export default function RuletaClient({ peliculas }: { peliculas: PeliculaRuleta[
     <div className={`${s.fondo} min-h-[100dvh] overflow-x-clip flex flex-col items-center px-4 pt-5 pb-8`}>
       <header className="relative w-full max-w-md flex flex-col items-center text-center">
         <button type="button" onClick={() => escribir(CLAVE_SILENCIO, silencio ? null : '1')}
-          aria-label={silencio ? t('Activar el sonido', 'Ativar o som') : t('Silenciar', 'Silenciar')} aria-pressed={silencio}
+          aria-label={silencio ? t('Activar el sonido', 'Ativar o som', 'Turn sound on') : t('Silenciar', 'Silenciar', 'Mute')} aria-pressed={silencio}
           className="absolute right-0 top-0 w-9 h-9 -mt-1 flex items-center justify-center rounded-full text-[#A0A0B0] hover:text-white hover:bg-white/10">
           {silencio ? <VolumeX size={19} /> : <Volume2 size={19} />}
         </button>
-        <Link href="/" aria-label={t('Glynbox, ir al inicio', 'Glynbox, ir para o início')}>
+        <Link href="/" aria-label={t('Glynbox, ir al inicio', 'Glynbox, ir para o início', 'Glynbox, go to home')}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="Glynbox" width={2098} height={437} className="h-7 w-auto" />
         </Link>
-        <h1 className={`${s.titulo} mt-5 text-[2rem] leading-tight font-bold tracking-tight`}>{t('La Ruleta de Glynbox', 'A Roleta do Glynbox')}</h1>
+        <h1 className={`${s.titulo} mt-5 text-[2rem] leading-tight font-bold tracking-tight`}>{t('La Ruleta de Glynbox', 'A Roleta do Glynbox', 'The Glynbox Roulette')}</h1>
         <p className="mt-1.5 text-sm text-[#A0A0B0]">
-          {t('Girá y descubrí cuál de las', 'Gire e descubra qual dos')} <span className="text-white font-medium">{t('250 mejores películas', '250 melhores filmes')}</span> {t('te toca ver hoy', 'você vai ver hoje')}
+          {t('Girá y descubrí cuál de las', 'Gire e descubra qual dos', 'Spin to find out which of the')} <span className="text-white font-medium">{t('250 mejores películas', '250 melhores filmes', '250 best movies')}</span> {t('te toca ver hoy', 'você vai ver hoje', 'you should watch today')}
         </p>
       </header>
 
       {total === 0 ? (
-        <p className="mt-16 text-center text-[#A0A0B0]">{t('No pudimos cargar la ruleta. Probá de nuevo en un rato.', 'Não conseguimos carregar a roleta. Tente de novo daqui a pouco.')}</p>
+        <p className="mt-16 text-center text-[#A0A0B0]">{t('No pudimos cargar la ruleta. Probá de nuevo en un rato.', 'Não conseguimos carregar a roleta. Tente de novo daqui a pouco.', "We couldn't load the roulette. Please try again in a little while.")}</p>
       ) : (
         <>
           <div
@@ -222,7 +222,7 @@ export default function RuletaClient({ peliculas }: { peliculas: PeliculaRuleta[
             <div className="absolute inset-0 rounded-full overflow-hidden">
             <svg ref={rueda} viewBox="-200 -200 400 400" className={`${s.rueda} absolute inset-0 w-full h-full`}
               style={{ transform: `rotate(${rotacion}deg)`, transition: girando ? `transform ${duracion}ms cubic-bezier(0.12, 0.75, 0.15, 1)` : 'none' }}
-              role="img" aria-label={t(`Ruleta con las ${total} mejores películas`, `Roleta com os ${total} melhores filmes`)}>
+              role="img" aria-label={t(`Ruleta con las ${total} mejores películas`, `Roleta com os ${total} melhores filmes`, `Roulette with the ${total} best movies`)}>
               <defs>
                 <linearGradient id="ruleta-aro" x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0" stopColor="#FFF3C4" />
@@ -304,17 +304,17 @@ export default function RuletaClient({ peliculas }: { peliculas: PeliculaRuleta[
                 flex items-center justify-center text-[#0A0A0F] font-extrabold tracking-wider text-[clamp(0.95rem,4.6vw,1.45rem)]
                 transition-[scale] disabled:cursor-default disabled:saturate-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FFFD02]`}
             >
-              GIRAR
+              {t('GIRAR', 'GIRAR', 'SPIN')}
             </button>
           </div>
 
           <p className="sr-only" aria-live="polite">
-            {peli ? t(`Salió el puesto ${peli.puesto}: ${peli.titulo}`, `Saiu o número ${peli.puesto}: ${peli.titulo}`) : girando ? t('Girando…', 'Girando…') : ''}
+            {peli ? t(`Salió el puesto ${peli.puesto}: ${peli.titulo}`, `Saiu o número ${peli.puesto}: ${peli.titulo}`, `You got number ${peli.puesto}: ${peli.titulo}`) : girando ? t('Girando…', 'Girando…', 'Spinning…') : ''}
           </p>
 
           <div className="mt-8 w-full max-w-sm flex flex-col items-center gap-3">
             {agotadas && (
-              <p className="text-center text-sm text-[#F2C94C]">{t(`Ya salieron las ${total}. Reiniciá para volver a girar.`, `Todos os ${total} já saíram. Reinicie para girar de novo.`)}</p>
+              <p className="text-center text-sm text-[#F2C94C]">{t(`Ya salieron las ${total}. Reiniciá para volver a girar.`, `Todos os ${total} já saíram. Reinicie para girar de novo.`, `All ${total} have come up. Reset to spin again.`)}</p>
             )}
             <label className="flex items-center gap-3 cursor-pointer select-none">
               <input
@@ -326,27 +326,27 @@ export default function RuletaClient({ peliculas }: { peliculas: PeliculaRuleta[
               <span className="relative w-11 h-6 rounded-full bg-[#2A2A3A] peer-checked:bg-[#D4A537] transition-colors
                 after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition-transform
                 peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#FFFD02]" />
-              <span className="text-sm text-white">{t('No repetir las que ya salieron', 'Não repetir os que já saíram')}</span>
+              <span className="text-sm text-white">{t('No repetir las que ya salieron', 'Não repetir os que já saíram', "Don't repeat movies that already came up")}</span>
             </label>
             <div className="flex items-center gap-2 text-xs text-[#A0A0B0]">
-              <span>{t(`Salieron ${cuantasSalieron} de ${total}`, `Já saíram ${cuantasSalieron} de ${total}`)}</span>
+              <span>{t(`Salieron ${cuantasSalieron} de ${total}`, `Já saíram ${cuantasSalieron} de ${total}`, `${cuantasSalieron} of ${total} have come up`)}</span>
               <span aria-hidden="true">·</span>
               <button type="button" onClick={reiniciar} disabled={cuantasSalieron === 0 || girando}
                 className="inline-flex items-center gap-1 text-[#F2C94C] hover:text-[#FFFD02] disabled:text-[#5A5A6A] disabled:cursor-default">
-                <RotateCcw size={12} /> {t('Reiniciar', 'Reiniciar')}
+                <RotateCcw size={12} /> {t('Reiniciar', 'Reiniciar', 'Reset')}
               </button>
             </div>
             <Link href={LISTA_URL} prefetch={false} className="mt-2 text-xs text-[#A0A0B0] underline underline-offset-2 hover:text-white">
-              {t('Ver las 250 películas', 'Ver os 250 filmes')}
+              {t('Ver las 250 películas', 'Ver os 250 filmes', 'See all 250 movies')}
             </Link>
           </div>
         </>
       )}
 
       <footer className="mt-auto pt-10 text-center text-sm text-[#A0A0B0]">
-        {t('¿Querés más recomendaciones como esta?', 'Quer mais recomendações como esta?')}{' '}
+        {t('¿Querés más recomendaciones como esta?', 'Quer mais recomendações como esta?', 'Want more recommendations like this one?')}{' '}
         <Link href={DESCARGAR_URL} prefetch={false} className="font-semibold text-[#F2C94C] hover:text-[#FFFD02] underline underline-offset-2">
-          {t('Descargá Glynbox', 'Baixe o Glynbox')}
+          {t('Descargá Glynbox', 'Baixe o Glynbox', 'Get Glynbox')}
         </Link>
       </footer>
 
@@ -392,10 +392,11 @@ function Resultado({ peli, total, onCerrar, onGirar, puedeGirar }: {
     const texto = t(
       `Me salió "${peli.titulo}" (puesto ${peli.puesto} del Top ${total}) en La Ruleta de Glynbox. ¿Qué te toca a vos?`,
       `Saiu "${peli.titulo}" para mim (número ${peli.puesto} do Top ${total}) na Roleta do Glynbox. E para você, qual sai?`,
+      `I got "${peli.titulo}" (number ${peli.puesto} in the Top ${total}) on The Glynbox Roulette. What will you get?`,
     )
     if (navigator.share) {
       try {
-        await navigator.share({ title: t('La Ruleta de Glynbox', 'A Roleta do Glynbox'), text: texto, url: marcarLink(url, 'menu', quien.current) })
+        await navigator.share({ title: t('La Ruleta de Glynbox', 'A Roleta do Glynbox', 'The Glynbox Roulette'), text: texto, url: marcarLink(url, 'menu', quien.current) })
         toque.eligio('menu')
         return
       } catch (e) {
@@ -405,9 +406,9 @@ function Resultado({ peli, total, onCerrar, onGirar, puedeGirar }: {
     try {
       await navigator.clipboard.writeText(marcarLink(url, 'link', quien.current))
       toque.eligio('link')
-      toast.success(t('Link copiado', 'Link copiado'))
+      toast.success(t('Link copiado', 'Link copiado', 'Link copied'))
     } catch {
-      toast.error(t('No se pudo copiar el link', 'Não foi possível copiar o link'))
+      toast.error(t('No se pudo copiar el link', 'Não foi possível copiar o link', "Couldn't copy the link"))
     }
   }
 
@@ -417,11 +418,11 @@ function Resultado({ peli, total, onCerrar, onGirar, puedeGirar }: {
       <div className="min-h-full flex flex-col items-center px-5 pt-5 pb-8">
         <div className="w-full max-w-md flex items-center justify-between">
           <span className="w-9" />
-          <Link href="/" aria-label={t('Glynbox, ir al inicio', 'Glynbox, ir para o início')}>
+          <Link href="/" aria-label={t('Glynbox, ir al inicio', 'Glynbox, ir para o início', 'Glynbox, go to home')}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="Glynbox" width={2098} height={437} className="h-7 w-auto" />
           </Link>
-          <button type="button" onClick={onCerrar} aria-label={t('Cerrar', 'Fechar')}
+          <button type="button" onClick={onCerrar} aria-label={t('Cerrar', 'Fechar', 'Close')}
             className="w-9 h-9 flex items-center justify-center rounded-full text-[#A0A0B0] hover:text-white hover:bg-white/10">
             <X size={20} />
           </button>
@@ -435,7 +436,7 @@ function Resultado({ peli, total, onCerrar, onGirar, puedeGirar }: {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={poster(peli.poster)}
-          alt={`${t('Póster de', 'Pôster de')} ${peli.titulo}`}
+          alt={`${t('Póster de', 'Pôster de', 'Poster for')} ${peli.titulo}`}
           width={500}
           height={750}
           className={`${s.resultadoPoster} mt-4 w-auto h-[min(46dvh,30rem)] max-w-[80vw] aspect-[2/3] object-cover rounded-xl
@@ -445,26 +446,26 @@ function Resultado({ peli, total, onCerrar, onGirar, puedeGirar }: {
         <h2 id="ruleta-resultado-titulo" className="mt-5 max-w-md text-center text-2xl font-bold leading-tight text-white">
           {peli.titulo}
         </h2>
-        <p className="mt-1.5 text-sm text-[#F2C94C]">{t(`Puesto ${peli.puesto} del Top ${total} de Glynbox`, `Número ${peli.puesto} do Top ${total} do Glynbox`)}</p>
+        <p className="mt-1.5 text-sm text-[#F2C94C]">{t(`Puesto ${peli.puesto} del Top ${total} de Glynbox`, `Número ${peli.puesto} do Top ${total} do Glynbox`, `Number ${peli.puesto} in the Glynbox Top ${total}`)}</p>
 
         <div className="mt-6 w-full max-w-sm flex flex-col gap-2.5">
           <Link ref={verFicha} href={`/movie/${peli.id}`} prefetch={false}
             onClick={e => { if (abrirFichaEnApp(peli.id, idioma)) e.preventDefault() }}
             className="h-12 rounded-full bg-[#FFFD02] text-[#0A0A0F] font-semibold flex items-center justify-center gap-2 hover:brightness-95">
-            <Film size={18} /> {t('Ver ficha', 'Ver página')}
+            <Film size={18} /> {t('Ver ficha', 'Ver página', 'View details')}
           </Link>
           <Link href={DESCARGAR_URL} prefetch={false}
             className="h-12 rounded-full border border-[#FFFD02]/60 text-[#FFFD02] font-medium flex items-center justify-center gap-2 hover:bg-[#FFFD02]/10">
-            <Download size={17} /> {t('Descargar la app', 'Baixar o app')}
+            <Download size={17} /> {t('Descargar la app', 'Baixar o app', 'Get the app')}
           </Link>
           <div className="grid grid-cols-2 gap-2.5">
             <button type="button" onClick={compartir}
               className="h-12 rounded-full border border-[#2A2A3A] bg-[#13131A] text-white font-medium flex items-center justify-center gap-2 hover:bg-[#1C1C27]">
-              <Share2 size={17} /> {t('Compartir', 'Compartilhar')}
+              <Share2 size={17} /> {t('Compartir', 'Compartilhar', 'Share')}
             </button>
             <button type="button" onClick={onGirar} disabled={!puedeGirar}
               className="h-12 rounded-full border border-[#D4A537] text-[#F2C94C] font-medium flex items-center justify-center gap-2 hover:bg-[#D4A537]/10 disabled:opacity-40">
-              <RotateCcw size={17} /> {t('Girar de nuevo', 'Girar de novo')}
+              <RotateCcw size={17} /> {t('Girar de nuevo', 'Girar de novo', 'Spin again')}
             </button>
           </div>
         </div>

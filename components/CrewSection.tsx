@@ -60,7 +60,7 @@ interface Props {
   idioma?: Idioma
 }
 
-export default function CrewSection({ crew, idioma = 'es', title = tr(idioma, 'Dirección y guion', 'Direção e roteiro') }: Props) {
+export default function CrewSection({ crew, idioma = 'es', title = tr(idioma, 'Dirección y guion', 'Direção e roteiro', 'Directing and writing') }: Props) {
   if (crew.length === 0) return null
 
   return (

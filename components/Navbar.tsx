@@ -12,6 +12,7 @@ import { getLevelInfo, nombreNivel } from '@/lib/points'
 import type { User } from '@supabase/supabase-js'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { useIdioma, useTr } from '@/components/useIdioma'
+import { tr, type Idioma } from '@/lib/idioma'
 
 
 interface SearchResult {
@@ -45,7 +46,7 @@ interface NotifItem {
   entity_id: string | null
   entity_type: string | null
   entity_title: string | null
-  datos?: { lecturas?: number; titulo_es?: string; persona?: string; plataforma?: string } | null
+  datos?: { lecturas?: number; titulo_es?: string; titulo_en?: string | null; persona?: string; plataforma?: string } | null
   // Populated from the reviews table for review_like / review_comment / comment_reply
   media_id?: number
   media_type?: string
@@ -60,15 +61,16 @@ const OFICIOS_PT: Record<string, string> = {
 }
 
 /**
- * Los avisos de estrenos y disponibilidad en portugués: `entity_title` es la
+ * Los avisos de estrenos y disponibilidad en portugués y en inglés: `entity_title` es la
  * frase entera en castellano, así que se arma de nuevo con `datos`.
  */
-function avisoPt(n: NotifItem): string | null {
+function avisoTraducido(n: NotifItem, idioma: Idioma): string | null {
   const d = n.datos
   if (!d?.titulo_es) return n.entity_title
-  if (n.type === 'new_release') return `Estreia: ${d.titulo_es}`
-  if (n.type === 'famoso_proyecto') return `Novo projeto de ${d.persona ?? 'alguém que você segue'}: ${d.titulo_es}`
-  return `Já está em ${d.plataforma ?? 'suas plataformas'}: ${d.titulo_es}`
+  const enIngles = d.titulo_en ?? d.titulo_es
+  if (n.type === 'new_release') return tr(idioma, '', `Estreia: ${d.titulo_es}`, `Out now: ${enIngles}`)
+  if (n.type === 'famoso_proyecto') return tr(idioma, '', `Novo projeto de ${d.persona ?? 'alguém que você segue'}: ${d.titulo_es}`, `New project from ${d.persona ?? 'someone you follow'}: ${enIngles}`)
+  return tr(idioma, '', `Já está em ${d.plataforma ?? 'suas plataformas'}: ${d.titulo_es}`, `Now on ${d.plataforma ?? 'your services'}: ${enIngles}`)
 }
 
 export default function Navbar() {
@@ -310,7 +312,7 @@ export default function Navbar() {
     const termino = q.trim().toLowerCase()
     try {
       const [mediaRes, usersRes] = await Promise.all([
-        fetch(`/api/search?type=all&q=${encodeURIComponent(termino)}${idioma === 'pt' ? '&lang=pt' : ''}`)
+        fetch(`/api/search?type=all&q=${encodeURIComponent(termino)}${t('', '&lang=pt', '&lang=en')}`)
           .then(r => r.ok ? r.json() : { results: [], correction: null }) as Promise<{
             results: Array<{ media_type: string } & Record<string, unknown>>
             correction: string | null
@@ -424,7 +426,7 @@ export default function Navbar() {
                 if (searchResults) setSearchOpen(true)
                 if (!query.trim()) setShowRecent(true)
               }}
-              placeholder="Buscar..."
+              placeholder={t('Buscar...', 'Buscar...', 'Search...')}
               className="bg-transparent text-sm outline-none text-white placeholder-zinc-500 flex-1 min-w-0"
             />
             {searchLoading && (
@@ -436,12 +438,12 @@ export default function Navbar() {
           {showRecent && !query && recentSearches.length > 0 && (
             <div className="absolute left-0 right-0 top-full mt-1 bg-[#13131A] border border-[#2A2A3A] rounded-xl shadow-2xl z-50 overflow-hidden">
               <div className="flex items-center justify-between px-4 pt-3 pb-1">
-                <p className="text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Búsquedas recientes', 'Buscas recentes')}</p>
+                <p className="text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Búsquedas recientes', 'Buscas recentes', 'Recent searches')}</p>
                 <button
                   onClick={clearSearches}
                   className="text-[11px] text-[#A0A0B0] hover:text-white transition-colors"
                 >
-                  {t('Borrar todo', 'Limpar tudo')}
+                  {t('Borrar todo', 'Limpar tudo', 'Clear all')}
                 </button>
               </div>
               {recentSearches.map(term => (
@@ -456,7 +458,7 @@ export default function Navbar() {
                   <button
                     onClick={() => removeSearch(term)}
                     className="text-[#A0A0B0] hover:text-white transition-colors p-1.5 ml-1 shrink-0"
-                    aria-label={`${t('Eliminar', 'Excluir')} "${term}"`}
+                    aria-label={`${t('Eliminar', 'Excluir', 'Remove')} "${term}"`}
                   >
                     <X size={13} />
                   </button>
@@ -471,14 +473,14 @@ export default function Navbar() {
 
               {searchResults.correction && (
                 <p className="px-4 pt-3 text-xs text-[#A0A0B0]">
-                  {t('Mostrando resultados para', 'Mostrando resultados para')} <span className="text-white font-medium">{searchResults.correction}</span>
+                  {t('Mostrando resultados para', 'Mostrando resultados para', 'Showing results for')} <span className="text-white font-medium">{searchResults.correction}</span>
                 </p>
               )}
 
               {/* ── Users ───────────────────────────────────── */}
               {searchResults.users.length > 0 && (
                 <div>
-                  <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Usuarios', 'Usuários')}</p>
+                  <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Usuarios', 'Usuários', 'Users')}</p>
                   {searchResults.users.map(u => (
                     <Link
                       key={u.id}
@@ -515,7 +517,7 @@ export default function Navbar() {
               {/* ── People ──────────────────────────────────── */}
               {searchResults.people.length > 0 && (
                 <div>
-                  <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Personas', 'Pessoas')}</p>
+                  <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Personas', 'Pessoas', 'People')}</p>
                   {searchResults.people.map(p => (
                     <Link prefetch={false}
                       key={p.id}
@@ -551,7 +553,7 @@ export default function Navbar() {
               {/* ── Movies ──────────────────────────────────── */}
               {searchResults.movies.length > 0 && (
                 <div>
-                  <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Películas', 'Filmes')}</p>
+                  <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Películas', 'Filmes', 'Movies')}</p>
                   {searchResults.movies.map(m => (
                     <Link prefetch={false}
                       key={m.id}
@@ -587,7 +589,7 @@ export default function Navbar() {
               {/* ── TV ──────────────────────────────────────── */}
               {searchResults.tv.length > 0 && (
                 <div>
-                  <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Series', 'Séries')}</p>
+                  <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider">{t('Series', 'Séries', 'Shows')}</p>
                   {searchResults.tv.map(t => (
                     <Link prefetch={false}
                       key={t.id}
@@ -622,7 +624,7 @@ export default function Navbar() {
 
               {/* No results */}
               {searchResults.movies.length === 0 && searchResults.tv.length === 0 && searchResults.people.length === 0 && searchResults.users.length === 0 && (
-                <p className="text-[#A0A0B0] text-sm text-center py-6">{t('Sin resultados', 'Sem resultados')}</p>
+                <p className="text-[#A0A0B0] text-sm text-center py-6">{t('Sin resultados', 'Sem resultados', 'No results')}</p>
               )}
 
               {/* Ver todos los resultados */}
@@ -635,7 +637,7 @@ export default function Navbar() {
                   }}
                   className="text-xs text-[#FFFD02] hover:text-[#FFF84D] transition-colors w-full text-center"
                 >
-                  {t('Ver todos los resultados →', 'Ver todos os resultados →')}
+                  {t('Ver todos los resultados →', 'Ver todos os resultados →', 'See all results →')}
                 </button>
               </div>
             </div>
@@ -648,20 +650,20 @@ export default function Navbar() {
             onClick={() => { setSearchFocused(false); setQuery(''); closeSearch() }}
             className="sm:hidden text-sm text-[#A0A0B0] hover:text-white transition-colors shrink-0 whitespace-nowrap"
           >
-            {t('Cancelar', 'Cancelar')}
+            {t('Cancelar', 'Cancelar', 'Cancel')}
           </button>
         )}
 
         <div className="hidden md:flex items-center gap-3">
           <Link href="/que-ver" className="flex items-center gap-1.5 text-sm text-zinc-300 hover:text-white transition-colors">
             <Compass size={16} />
-            {t('Qué ver', 'O que ver')}
+            {t('Qué ver', 'O que ver', 'What to watch')}
           </Link>
           {user ? (
             <>
               <Link href="/comunidad" className="flex items-center gap-1.5 text-sm text-zinc-300 hover:text-white transition-colors">
                 <Users size={16} />
-                {t('Comunidad', 'Comunidade')}
+                {t('Comunidad', 'Comunidade', 'Community')}
               </Link>
 
               {/* Level badge */}
@@ -677,7 +679,7 @@ export default function Navbar() {
                       <div className="h-full rounded-full" style={{ width: `${userLevel.pct}%`, backgroundColor: '#FFFD02' }} />
                     </div>
                     <p className="text-[11px] text-zinc-500 tabular-nums">
-                      {userLevel.pts} pts{userLevel.nextMin > 0 ? ` · ${userLevel.nextMin - userLevel.pts} ${t('para el siguiente', 'para o próximo')}` : t(' · Nivel máximo', ' · Nível máximo')}
+                      {userLevel.pts} pts{userLevel.nextMin > 0 ? ` · ${userLevel.nextMin - userLevel.pts} ${t('para el siguiente', 'para o próximo', 'to the next level')}` : t(' · Nivel máximo', ' · Nível máximo', ' · Top level')}
                     </p>
                   </div>
                 </div>
@@ -685,10 +687,10 @@ export default function Navbar() {
 
               <Link href="/profile" className="flex items-center gap-1.5 text-sm text-zinc-300 hover:text-white transition-colors">
                 <UserCircle size={16} />
-                {t('Mi perfil', 'Meu perfil')}
+                {t('Mi perfil', 'Meu perfil', 'My profile')}
               </Link>
 
-              <Link href="/ajustes" className="flex items-center gap-1.5 text-sm text-zinc-300 hover:text-white transition-colors" title={t('Ajustes', 'Ajustes')}>
+              <Link href="/ajustes" className="flex items-center gap-1.5 text-sm text-zinc-300 hover:text-white transition-colors" title={t('Ajustes', 'Ajustes', 'Settings')}>
                 <Settings size={16} />
               </Link>
 
@@ -697,7 +699,7 @@ export default function Navbar() {
                 <button
                   onClick={notifOpen ? () => setNotifOpen(false) : openNotifications}
                   className="relative flex items-center text-zinc-300 hover:text-white transition-colors p-1"
-                  title={t('Notificaciones', 'Notificações')}
+                  title={t('Notificaciones', 'Notificações', 'Notifications')}
                 >
                   <Bell size={18} />
                   {unreadCount > 0 && (
@@ -710,7 +712,7 @@ export default function Navbar() {
                 {notifOpen && (
                   <div className="absolute right-0 top-full mt-2 w-80 bg-[#1C1C27] border border-[#2A2A3A] rounded-xl shadow-2xl overflow-hidden z-50">
                     <div className="px-4 py-3 border-b border-[#2A2A3A] flex items-center justify-between">
-                      <p className="text-sm font-semibold text-white">{t('Notificaciones', 'Notificações')}</p>
+                      <p className="text-sm font-semibold text-white">{t('Notificaciones', 'Notificações', 'Notifications')}</p>
                       <button onClick={() => setNotifOpen(false)} className="text-[#A0A0B0] hover:text-white transition-colors">
                         <X size={14} />
                       </button>
@@ -722,14 +724,14 @@ export default function Navbar() {
                         </div>
                       ) : notifError ? (
                         <div className="px-4 py-6 text-center">
-                          <p className="text-[#FFFD02] text-xs font-medium mb-1">{t('Error al cargar notificaciones', 'Erro ao carregar as notificações')}</p>
+                          <p className="text-[#FFFD02] text-xs font-medium mb-1">{t('Error al cargar notificaciones', 'Erro ao carregar as notificações', "Couldn't load notifications")}</p>
                           <p className="text-zinc-600 text-[11px] font-mono break-all">{notifError}</p>
                         </div>
                       ) : notifs.length === 0 ? (
-                        <p className="text-[#A0A0B0] text-sm text-center py-8">{t('Sin notificaciones.', 'Nenhuma notificação.')}</p>
+                        <p className="text-[#A0A0B0] text-sm text-center py-8">{t('Sin notificaciones.', 'Nenhuma notificação.', 'No notifications.')}</p>
                       ) : (
                         notifs.map(n => {
-                          const actor    = n.actor?.display_name ?? n.actor?.username ?? t('Alguien', 'Alguém')
+                          const actor    = n.actor?.display_name ?? n.actor?.username ?? t('Alguien', 'Alguém', 'Someone')
                           const time     = formatNotifTime(n.created_at, idioma)
                           const initials = (n.actor?.display_name ?? n.actor?.username ?? '?')[0]?.toUpperCase()
                           // El nombre del que hizo algo, con su tilde si es verificado.
@@ -762,42 +764,42 @@ export default function Navbar() {
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm text-zinc-200 leading-snug">
                                   {n.type === 'follow' && (
-                                    <>{actorEl} {t('te empezó a seguir', 'começou a seguir você')}</>
+                                    <>{actorEl} {t('te empezó a seguir', 'começou a seguir você', 'started following you')}</>
                                   )}
                                   {n.type === 'review_like' && (
-                                    <>{actorEl} {t('le dio me gusta a tu reseña de', 'curtiu sua resenha de')} <span className="text-[#FFFD02]">{n.review_title}</span></>
+                                    <>{actorEl} {t('le dio me gusta a tu reseña de', 'curtiu sua resenha de', 'liked your review of')} <span className="text-[#FFFD02]">{n.review_title}</span></>
                                   )}
                                   {n.type === 'review_comment' && (
-                                    <>{actorEl} {t('comentó tu reseña de', 'comentou sua resenha de')} <span className="text-[#FFFD02]">{n.review_title}</span></>
+                                    <>{actorEl} {t('comentó tu reseña de', 'comentou sua resenha de', 'commented on your review of')} <span className="text-[#FFFD02]">{n.review_title}</span></>
                                   )}
                                   {n.type === 'comment_reply' && (
                                     // En reseñas el título viene en `review_title`; en listas y guías, en `entity_title`.
-                                    <>{actorEl} {t('respondió tu comentario en', 'respondeu seu comentário em')} <span className="text-[#FFFD02]">{n.review_title ?? n.entity_title}</span></>
+                                    <>{actorEl} {t('respondió tu comentario en', 'respondeu seu comentário em', 'replied to your comment on')} <span className="text-[#FFFD02]">{n.review_title ?? n.entity_title}</span></>
                                   )}
                                   {n.type === 'mention' && (
-                                    <>{actorEl} {t('te mencionó en su reseña de', 'mencionou você na resenha de')} <span className="text-[#FFFD02]">{n.review_title}</span></>
+                                    <>{actorEl} {t('te mencionó en su reseña de', 'mencionou você na resenha de', 'mentioned you in their review of')} <span className="text-[#FFFD02]">{n.review_title}</span></>
                                   )}
                                   {n.type === 'resena_leida' && (
-                                    <>{t('Tu reseña de', 'Sua resenha de')} <span className="text-[#FFFD02]">{n.review_title}</span> {t(`la leyeron ${n.datos?.lecturas ?? 0} personas esta semana`, `foi lida por ${n.datos?.lecturas ?? 0} pessoas nesta semana`)}</>
+                                    <>{t('Tu reseña de', 'Sua resenha de', 'Your review of')} <span className="text-[#FFFD02]">{n.review_title}</span> {t(`la leyeron ${n.datos?.lecturas ?? 0} personas esta semana`, `foi lida por ${n.datos?.lecturas ?? 0} pessoas nesta semana`, `was read by ${n.datos?.lecturas ?? 0} people this week`)}</>
                                   )}
                                   {n.type === 'resena_destacada' && (
-                                    <>{t('Tu reseña de', 'Sua resenha de')} <span className="text-[#FFFD02]">{n.review_title}</span> {t('fue elegida como reseña destacada de Glynbox', 'foi escolhida como resenha em destaque do Glynbox')}</>
+                                    <>{t('Tu reseña de', 'Sua resenha de', 'Your review of')} <span className="text-[#FFFD02]">{n.review_title}</span> {t('fue elegida como reseña destacada de Glynbox', 'foi escolhida como resenha em destaque do Glynbox', 'was chosen as a featured review on Glynbox')}</>
                                   )}
                                   {n.type === 'level_up' && (
-                                    <>{t('🎉 ¡Subiste de nivel! Ahora sos', '🎉 Você subiu de nível! Agora você é')} <span className="text-[#FFFD02]">{n.review_title && nombreNivel(n.review_title, idioma)}</span></>
+                                    <>{t('🎉 ¡Subiste de nivel! Ahora sos', '🎉 Você subiu de nível! Agora você é', '🎉 You leveled up! New level:')} <span className="text-[#FFFD02]">{n.review_title && nombreNivel(n.review_title, idioma)}</span></>
                                   )}
                                   {n.type === 'list_like' && (
-                                    <>{actorEl} ❤️ {t('le dio like a tu lista', 'curtiu sua lista')} <span className="text-[#FFFD02]">{n.entity_title}</span></>
+                                    <>{actorEl} ❤️ {t('le dio like a tu lista', 'curtiu sua lista', 'liked your list')} <span className="text-[#FFFD02]">{n.entity_title}</span></>
                                   )}
                                   {n.type === 'list_comment' && (
-                                    <>{actorEl} 💬 {t('comentó en tu lista', 'comentou na sua lista')} <span className="text-[#FFFD02]">{n.entity_title}</span></>
+                                    <>{actorEl} 💬 {t('comentó en tu lista', 'comentou na sua lista', 'commented on your list')} <span className="text-[#FFFD02]">{n.entity_title}</span></>
                                   )}
                                   {n.type === 'actor_birthday' && (
-                                    <>🎂 <span className="text-[#FFFD02]">{n.entity_title}</span> {t('cumple años hoy', 'faz aniversário hoje')}</>
+                                    <>🎂 <span className="text-[#FFFD02]">{n.entity_title}</span> {t('cumple años hoy', 'faz aniversário hoje', 'has a birthday today')}</>
                                   )}
                                   {(n.type === 'new_release' || n.type === 'famoso_proyecto' || n.type === 'famoso_disponible' || n.type === 'watchlist_disponible') && (
                                     // Desde 2026-10 el cron deja en `entity_title` la frase entera en castellano.
-                                    <>🎬 <span className="text-[#FFFD02]">{idioma === 'pt' ? avisoPt(n) : n.entity_title}</span></>
+                                    <>🎬 <span className="text-[#FFFD02]">{idioma === 'es' ? n.entity_title : avisoTraducido(n, idioma)}</span></>
                                   )}
                                 </p>
                                 <p className="text-[11px] text-zinc-600 mt-0.5">{time}</p>
@@ -816,17 +818,17 @@ export default function Navbar() {
 
               <button onClick={handleLogout} className="flex items-center gap-1.5 text-sm text-zinc-300 hover:text-white transition-colors">
                 <LogOut size={16} />
-                {t('Salir', 'Sair')}
+                {t('Salir', 'Sair', 'Sign out')}
               </button>
             </>
           ) : (
             <div className="flex items-center gap-2">
               <Link href="/auth" className="flex items-center gap-1.5 text-sm border border-zinc-600 hover:border-zinc-400 text-zinc-300 hover:text-white px-3 py-1.5 rounded-lg transition-colors">
                 <LogIn size={16} />
-                {t('Iniciar sesión', 'Entrar')}
+                {t('Iniciar sesión', 'Entrar', 'Sign in')}
               </Link>
               <Link href="/auth?mode=register" className="flex items-center gap-1.5 text-sm bg-[#FFFD02] hover:bg-[#E5EB00] text-black font-semibold px-3 py-1.5 rounded-lg transition-colors">
-                {t('Registrarme', 'Criar conta')}
+                {t('Registrarme', 'Criar conta', 'Sign up')}
               </Link>
             </div>
           )}
@@ -840,16 +842,16 @@ export default function Navbar() {
       {menuOpen && (
         <div className="md:hidden bg-[#13131A] border-t border-[#2A2A3A] px-4 py-3 flex flex-col gap-3">
           <Link href="/que-ver" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 text-sm text-zinc-300">
-            <Compass size={16} /> {t('Qué ver', 'O que ver')}
+            <Compass size={16} /> {t('Qué ver', 'O que ver', 'What to watch')}
           </Link>
           {user ? (
             <>
               <div className="border-t border-[#2A2A3A]" />
               <Link href="/comunidad" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 text-sm text-zinc-300">
-                <Users size={16} /> {t('Comunidad', 'Comunidade')}
+                <Users size={16} /> {t('Comunidad', 'Comunidade', 'Community')}
               </Link>
               <Link href="/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 text-sm text-zinc-300">
-                <UserCircle size={16} /> {t('Mi perfil', 'Meu perfil')}
+                <UserCircle size={16} /> {t('Mi perfil', 'Meu perfil', 'My profile')}
               </Link>
               <button
                 onClick={() => { setMenuOpen(false); openNotifications() }}
@@ -863,24 +865,24 @@ export default function Navbar() {
                     </span>
                   )}
                 </span>
-                {t('Notificaciones', 'Notificações')} {unreadCount > 0 && <span className="text-[#FFFD02]">({unreadCount})</span>}
+                {t('Notificaciones', 'Notificações', 'Notifications')} {unreadCount > 0 && <span className="text-[#FFFD02]">({unreadCount})</span>}
               </button>
               <div className="border-t border-[#2A2A3A]" />
               <Link href="/ajustes" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 text-sm text-zinc-300">
-                <Settings size={16} /> {t('Ajustes', 'Ajustes')}
+                <Settings size={16} /> {t('Ajustes', 'Ajustes', 'Settings')}
               </Link>
               <button onClick={handleLogout} className="flex items-center gap-2 text-sm text-zinc-300 text-left">
-                <LogOut size={16} /> {t('Salir', 'Sair')}
+                <LogOut size={16} /> {t('Salir', 'Sair', 'Sign out')}
               </button>
             </>
           ) : (
             <>
               <div className="border-t border-[#2A2A3A]" />
               <Link href="/auth" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 text-sm border border-zinc-600 text-zinc-300 px-3 py-2 rounded-lg">
-                <LogIn size={16} /> {t('Iniciar sesión', 'Entrar')}
+                <LogIn size={16} /> {t('Iniciar sesión', 'Entrar', 'Sign in')}
               </Link>
               <Link href="/auth?mode=register" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 text-sm bg-[#FFFD02] text-black font-semibold px-3 py-2 rounded-lg">
-                {t('Registrarme', 'Criar conta')}
+                {t('Registrarme', 'Criar conta', 'Sign up')}
               </Link>
             </>
           )}

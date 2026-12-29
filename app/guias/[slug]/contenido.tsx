@@ -8,7 +8,7 @@ import CompartirHistoria from '@/components/CompartirHistoria'
 import ComentariosHilo from '@/components/comentarios/ComentariosHilo'
 import CantidadComentarios from '@/components/comentarios/CantidadComentarios'
 import { getGuideBySlug } from '@/lib/guides'
-import { alternativasDe, conIdioma, localeDe, tr, type Idioma } from '@/lib/idioma'
+import { alternativasDe, conIdioma, localeDe, tr, localeOg, type Idioma } from '@/lib/idioma'
 import { MovieGrid } from '@/components/guides/MovieGrid'
 import { MovieCard } from '@/components/guides/MovieCard'
 import { CalloutBox } from '@/components/guides/CalloutBox'
@@ -28,7 +28,7 @@ export async function metadataGuia(slug: string, idioma: Idioma): Promise<Metada
       title:       guide.title,
       description: guide.description,
       type:        'article',
-      ...(idioma === 'pt' && { locale: 'pt_BR' }),
+      ...localeOg(idioma),
       publishedTime: guide.publishedAt,
       modifiedTime:  guide.updatedAt,
       authors:       [guide.author],
@@ -57,16 +57,16 @@ const MDX_COMPONENTS = {
   CalloutBox,
 }
 
-/** En portugués, los recuadros con su etiqueta y los links internos con `/pt`. */
-const MDX_COMPONENTS_PT = {
+/** En portugués y en inglés, los recuadros con su etiqueta y los links internos con `/pt` o `/en`. */
+const mdxEn = (idioma: Idioma) => ({
   ...MDX_COMPONENTS,
-  CalloutBox: (props: ComponentProps<typeof CalloutBox>) => <CalloutBox {...props} idioma="pt" />,
-  a: ({ href, ...resto }: ComponentProps<'a'>) => <a href={href && conIdioma('pt', href)} {...resto} />,
-}
+  CalloutBox: (props: ComponentProps<typeof CalloutBox>) => <CalloutBox {...props} idioma={idioma} />,
+  a: ({ href, ...resto }: ComponentProps<'a'>) => <a href={href && conIdioma(idioma, href)} {...resto} />,
+})
 
 // ── Page ──────────────────────────────────────────────────────────────────
 
-/** Una guía, en castellano (`/guias/[slug]`) y en portugués (`/pt/guias/[slug]`). */
+/** Una guía, en castellano (`/guias/[slug]`), en portugués (`/pt/guias/[slug]`) o en inglés (`/en/guias/[slug]`). */
 export default async function ContenidoGuia({ slug, idioma }: { slug: string; idioma: Idioma }) {
   const guide = getGuideBySlug(slug, idioma)
   if (!guide) notFound()
@@ -87,7 +87,7 @@ export default async function ContenidoGuia({ slug, idioma }: { slug: string; id
     '@type':          'Article',
     headline:         guide.title,
     description:      guide.description,
-    ...(idioma === 'pt' && { inLanguage: 'pt-BR' }),
+    ...(idioma !== 'es' && { inLanguage: localeDe(idioma) }),
     datePublished:    guide.publishedAt,
     dateModified:     guide.updatedAt,
     author: { '@type': 'Person', name: guide.author },
@@ -128,7 +128,7 @@ export default async function ContenidoGuia({ slug, idioma }: { slug: string; id
               href="/guias"
               className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors mb-8"
             >
-              <ArrowLeft size={13} /> {tr(idioma, 'Todas las guías', 'Todos os guias')}
+              <ArrowLeft size={13} /> {tr(idioma, 'Todas las guías', 'Todos os guias', 'All guides')}
             </Link>
             <div className="flex items-center gap-2 mb-4">
               <span className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-widest">
@@ -142,11 +142,11 @@ export default async function ContenidoGuia({ slug, idioma }: { slug: string; id
               {guide.description}
             </p>
             <div className="flex items-center gap-3 text-xs text-zinc-500">
-              <span>por <strong className="text-zinc-300">{guide.author}</strong></span>
+              <span>{tr(idioma, 'por', 'por', 'by')} <strong className="text-zinc-300">{guide.author}</strong></span>
               <span>·</span>
               <span>{date}</span>
               <span>·</span>
-              <span>{guide.movies.length} {tr(idioma, 'películas', guide.movies.every(m => m.mediaType === 'tv') ? 'séries' : 'filmes')}</span>
+              <span>{guide.movies.length} {tr(idioma, 'películas', guide.movies.every(m => m.mediaType === 'tv') ? 'séries' : 'filmes', 'movies')}</span>
             </div>
             <div className="mt-5 flex items-center gap-5">
               <CompartirHistoria
@@ -154,9 +154,9 @@ export default async function ContenidoGuia({ slug, idioma }: { slug: string; id
                 contenido={guide.slug}
                 desde="guia"
                 // `v` cambia con cada edición: la imagen se cachea un día.
-                imagen={`/api/share/guia/${guide.slug}?jpg=1&v=${encodeURIComponent(guide.updatedAt)}${idioma === 'pt' ? '&lang=pt' : ''}`}
-                mensaje={tr(idioma, `Mirá la guía "${guide.title}" en Glynbox`, `Veja o guia "${guide.title}" no Glynbox`)}
-                etiqueta={tr(idioma, 'Compartir guía', 'Compartilhar guia')}
+                imagen={`/api/share/guia/${guide.slug}?jpg=1&v=${encodeURIComponent(guide.updatedAt)}${tr(idioma, '', '&lang=pt', '&lang=en')}`}
+                mensaje={tr(idioma, `Mirá la guía "${guide.title}" en Glynbox`, `Veja o guia "${guide.title}" no Glynbox`, `Check out the guide "${guide.title}" on Glynbox`)}
+                etiqueta={tr(idioma, 'Compartir guía', 'Compartilhar guia', 'Share guide')}
                 // Sin `/pt`: esos links no abren la app. A quien usa la web en portugués, la web lo pasa sola.
                 copiar={`https://www.glynbox.com/guias/${guide.slug}`}
               />
@@ -179,7 +179,7 @@ export default async function ContenidoGuia({ slug, idioma }: { slug: string; id
             prose-blockquote:border-l-[#FFFD02] prose-blockquote:text-zinc-400
             prose-ul:text-zinc-300 prose-li:my-1
           ">
-            <MDXContent components={(idioma === 'pt' ? MDX_COMPONENTS_PT : MDX_COMPONENTS) as Record<string, unknown>} />
+            <MDXContent components={(idioma === 'es' ? MDX_COMPONENTS : mdxEn(idioma)) as Record<string, unknown>} />
           </article>
 
           {/* Tags */}
@@ -195,12 +195,13 @@ export default async function ContenidoGuia({ slug, idioma }: { slug: string; id
             {/* CTA */}
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-6 flex flex-col sm:flex-row items-center gap-4">
               <div className="flex-1">
-                <p className="text-sm font-semibold text-white mb-1">{tr(idioma, '¿Te gustó esta guía?', 'Gostou deste guia?')}</p>
+                <p className="text-sm font-semibold text-white mb-1">{tr(idioma, '¿Te gustó esta guía?', 'Gostou deste guia?', 'Did you like this guide?')}</p>
                 <p className="text-xs text-zinc-500">
                   {tr(
                     idioma,
                     'Llevalas a tu perfil: marcá las que ya viste, ponelas en tu lista, escribí reseñas.',
                     'Leve os títulos para o seu perfil: marque os que já viu, coloque na sua lista, escreva resenhas.',
+                    "Take it to your profile: mark the ones you've seen, add them to your watchlist, write reviews.",
                   )}
                 </p>
               </div>
@@ -209,13 +210,13 @@ export default async function ContenidoGuia({ slug, idioma }: { slug: string; id
                   href="/auth"
                   className="text-sm font-semibold bg-[#FFFD02] hover:bg-[#E5EB00] text-black px-4 py-2 rounded-lg transition-colors"
                 >
-                  {tr(idioma, 'Crear cuenta gratis', 'Criar conta grátis')}
+                  {tr(idioma, 'Crear cuenta gratis', 'Criar conta grátis', 'Create a free account')}
                 </Link>
                 <Link
                   href="/importar"
                   className="text-sm font-medium bg-[#1C1C27] hover:bg-zinc-700 border border-[#2A2A3A] text-zinc-300 px-4 py-2 rounded-lg transition-colors"
                 >
-                  {tr(idioma, 'Importar de Letterboxd', 'Importar do Letterboxd')}
+                  {tr(idioma, 'Importar de Letterboxd', 'Importar do Letterboxd', 'Import from Letterboxd')}
                 </Link>
               </div>
             </div>

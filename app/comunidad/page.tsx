@@ -12,6 +12,7 @@ import VerifiedBadge from '@/components/VerifiedBadge'
 import type { User } from '@supabase/supabase-js'
 import GenteConTuGusto from '@/components/GenteConTuGusto'
 import { useIdioma, useTr } from '@/components/useIdioma'
+import { nombreNivel } from '@/lib/points'
 import { idiomaTmdb, localeDe, tr, type Idioma } from '@/lib/idioma'
 import { textoDeResena } from '@/lib/ferlage'
 import { ponerPortugues } from '@/lib/resenas-pt'
@@ -122,13 +123,13 @@ async function runConcurrently(tasks: (() => Promise<void>)[], limit: number) {
 function timeAgo(dateStr: string, idioma: Idioma): string {
   const diff = Date.now() - new Date(dateStr).getTime()
   const mins = Math.floor(diff / 60000)
-  if (mins < 2) return tr(idioma, 'ahora', 'agora')
-  if (mins < 60) return tr(idioma, `hace ${mins} min`, `há ${mins} min`)
+  if (mins < 2) return tr(idioma, 'ahora', 'agora', 'just now')
+  if (mins < 60) return tr(idioma, `hace ${mins} min`, `há ${mins} min`, `${mins} min ago`)
   const hours = Math.floor(mins / 60)
-  if (hours < 24) return tr(idioma, `hace ${hours}h`, `há ${hours}h`)
+  if (hours < 24) return tr(idioma, `hace ${hours}h`, `há ${hours}h`, `${hours}h ago`)
   const days = Math.floor(hours / 24)
-  if (days === 1) return tr(idioma, 'ayer', 'ontem')
-  if (days < 7) return tr(idioma, `hace ${days} días`, `há ${days} dias`)
+  if (days === 1) return tr(idioma, 'ayer', 'ontem', 'yesterday')
+  if (days < 7) return tr(idioma, `hace ${days} días`, `há ${days} dias`, `${days} days ago`)
   return new Date(dateStr).toLocaleDateString(localeDe(idioma), { day: 'numeric', month: 'short' })
 }
 
@@ -139,6 +140,20 @@ const NIVELES_PT: Record<string, string> = { Experto: 'Especialista', Maestro: '
  * Las estadísticas compartidas se guardan con el texto ya armado, en
  * castellano (`shareStatistic` del perfil): en portugués se traduce lo fijo.
  */
+function estadisticaEnEn(texto: string): string {
+  const genero = Object.entries(GENRE_NAMES).find(([, nombre]) => nombre === texto)
+  if (genero) return nombreGenero(genero[0], 'en')
+  return texto
+    .replace(/^Horas vistas en total por (.+)$/, "$1's total hours watched")
+    .replace(/^Género favorito de (.+)$/, "$1's favorite genre")
+    .replace(/^Actor favorito de (.+)$/, "$1's favorite actor")
+    .replace(/^Actriz favorita de (.+)$/, "$1's favorite actress")
+    .replace(/^Director favorito de (.+)$/, "$1's favorite director")
+    .replace(/^Esta semana: /, 'This week: ')
+    .replace(/^Visto en (\d+) títulos?$/, (_, n) => `Seen in ${n} ${n === '1' ? 'title' : 'titles'}`)
+    .replace(/^Apareció en (\d+) títulos? que viste$/, (_, n) => `Appears in ${n} ${n === '1' ? 'title' : 'titles'} they've seen`)
+}
+
 function estadisticaEnPt(texto: string): string {
   const genero = Object.entries(GENRE_NAMES).find(([, nombre]) => nombre === texto)
   if (genero) return nombreGenero(genero[0], 'pt')
@@ -252,7 +267,7 @@ function ReviewCard({ item, profiles, currentUserId, onLike }: {
   const t = useTr()
   const p = profiles.get(item.userId)
   if (!p) return null
-  const name = p.display_name ?? p.username ?? t('Usuario', 'Usuário')
+  const name = p.display_name ?? p.username ?? t('Usuario', 'Usuário', 'User')
   return (
     <div className="bg-[#13131A] border border-[#2A2A3A] hover:border-[#FFFD02]/30 rounded-2xl overflow-hidden transition-colors">
       {/* Backdrop / poster image area */}
@@ -309,11 +324,11 @@ function ReviewCard({ item, profiles, currentUserId, onLike }: {
             className={`flex items-center gap-1.5 text-sm transition-colors ${item.likedByMe ? 'text-red-400' : 'text-[#A0A0B0] hover:text-red-400'}`}
           >
             <Heart size={15} fill={item.likedByMe ? 'currentColor' : 'none'} />
-            <span className="text-xs">{item.likeCount > 0 ? item.likeCount : t('Me gusta', 'Curtir')}</span>
+            <span className="text-xs">{item.likeCount > 0 ? item.likeCount : t('Me gusta', 'Curtir', 'Like')}</span>
           </button>
           <Link href={`/review/${item.reviewId}`} className="flex items-center gap-1.5 text-sm text-[#A0A0B0] hover:text-zinc-300 transition-colors">
             <MessageCircle size={15} />
-            <span className="text-xs">{t('Comentar', 'Comentar')}</span>
+            <span className="text-xs">{t('Comentar', 'Comentar', 'Comment')}</span>
           </Link>
         </div>
       </div>
@@ -326,7 +341,7 @@ function RatingCard({ item, profiles }: { item: RatingFeed; profiles: Map<string
   const t = useTr()
   const p = profiles.get(item.userId)
   if (!p) return null
-  const name = p.display_name ?? p.username ?? t('Usuario', 'Usuário')
+  const name = p.display_name ?? p.username ?? t('Usuario', 'Usuário', 'User')
   return (
     <div className="bg-[#13131A] border border-[#2A2A3A] hover:border-[#FFFD02]/30 rounded-2xl p-4 transition-colors">
       <div className="flex gap-3">
@@ -349,7 +364,7 @@ function RatingCard({ item, profiles }: { item: RatingFeed; profiles: Map<string
               {name}
             </Link>
             <VerifiedBadge userId={p.id} size={13} />
-            <span className="text-xs text-[#A0A0B0]">{t('vio', 'viu')}</span>
+            <span className="text-xs text-[#A0A0B0]">{t('vio', 'viu', 'watched')}</span>
             <Link prefetch={false} href={`/${item.mediaType}/${item.mediaId}`} className="text-xs font-semibold line-clamp-1 hover:opacity-80 transition-opacity" style={{ color: '#FFFD02' }}>
               {item.mediaTitle}
             </Link>
@@ -372,7 +387,7 @@ function WatchlistCard({ item, profiles, currentUserId, onAdd }: {
   const [added, setAdded] = useState(false)
   const [adding, setAdding] = useState(false)
   if (!p) return null
-  const name = p.display_name ?? p.username ?? t('Usuario', 'Usuário')
+  const name = p.display_name ?? p.username ?? t('Usuario', 'Usuário', 'User')
   return (
     <div className="bg-[#13131A] border border-[#2A2A3A] hover:border-[#FFFD02]/30 rounded-2xl p-4 transition-colors">
       <div className="flex gap-3">
@@ -395,7 +410,7 @@ function WatchlistCard({ item, profiles, currentUserId, onAdd }: {
               {name}
             </Link>
             <VerifiedBadge userId={p.id} size={13} />
-            <span className="text-xs text-[#A0A0B0]">{t('quiere ver', 'quer ver')}</span>
+            <span className="text-xs text-[#A0A0B0]">{t('quiere ver', 'quer ver', 'wants to watch')}</span>
             <Link prefetch={false} href={`/${item.mediaType}/${item.mediaId}`} className="text-xs font-semibold line-clamp-1 hover:opacity-80 transition-opacity" style={{ color: '#FFFD02' }}>
               {item.mediaTitle}
             </Link>
@@ -421,7 +436,7 @@ function WatchlistCard({ item, profiles, currentUserId, onAdd }: {
                 }}
               >
                 {added ? <Check size={11} /> : <Plus size={11} />}
-                {added ? t('Agregado', 'Adicionado') : t('Yo también', 'Eu também')}
+                {added ? t('Agregado', 'Adicionado', 'Added') : t('Yo también', 'Eu também', 'Me too')}
               </button>
             )}
           </div>
@@ -438,7 +453,7 @@ function SharedStatCard({ item, profiles, currentUserId, onLike }: {
   const t = useTr()
   const p = profiles.get(item.userId)
   if (!p) return null
-  const textoStat = (s: string) => t(s, estadisticaEnPt(s))
+  const textoStat = (s: string) => t(s, estadisticaEnPt(s), estadisticaEnEn(s))
   return (
     <div className="bg-[#13131A] border border-[#2A2A3A] hover:border-[#FFFD02]/20 rounded-xl p-4 transition-colors">
       <div className="flex items-start gap-3">
@@ -449,7 +464,7 @@ function SharedStatCard({ item, profiles, currentUserId, onLike }: {
               {p.display_name ?? p.username}
             </Link>
             <VerifiedBadge userId={p.id} size={13} />
-            <Badge label={t('Estadística', 'Estatística')} color="purple" />
+            <Badge label={t('Estadística', 'Estatística', 'Stat')} color="purple" />
             <span className="text-[11px] text-[#A0A0B0] ml-auto shrink-0">{timeAgo(item.sortTime, idioma)}</span>
           </div>
           <div className="flex gap-3 items-center bg-[#1C1C27]/60 rounded-xl p-3 border border-[#2A2A3A]">
@@ -472,7 +487,7 @@ function SharedStatCard({ item, profiles, currentUserId, onLike }: {
             <button onClick={() => onLike(item.statId)}
               className={`flex items-center gap-1.5 text-xs transition-colors ${item.likedByMe ? 'text-red-400' : 'text-[#A0A0B0] hover:text-red-400'}`}>
               <Heart size={13} fill={item.likedByMe ? 'currentColor' : 'none'} />
-              {item.likeCount > 0 ? t(`${item.likeCount} me gusta`, `${item.likeCount} ${item.likeCount === 1 ? 'curtida' : 'curtidas'}`) : t('Me gusta', 'Curtir')}
+              {item.likeCount > 0 ? t(`${item.likeCount} me gusta`, `${item.likeCount} ${item.likeCount === 1 ? 'curtida' : 'curtidas'}`, `${item.likeCount} ${item.likeCount === 1 ? 'like' : 'likes'}`) : t('Me gusta', 'Curtir', 'Like')}
             </button>
           </div>
         </div>
@@ -496,12 +511,12 @@ function LevelUpCard({ item, profiles }: { item: LevelUpFeed; profiles: Map<stri
               {p.display_name ?? p.username}
             </Link>
             <VerifiedBadge userId={p.id} size={13} />
-            <Badge label={t('Logro', 'Conquista')} color="gold" />
+            <Badge label={t('Logro', 'Conquista', 'Achievement')} color="gold" />
             <span className="text-[11px] text-[#A0A0B0] ml-auto shrink-0">{timeAgo(item.sortTime, idioma)}</span>
           </div>
           <p className="text-sm text-[#A0A0B0] mt-1">
-            🎉 {t('Subió al nivel', 'Subiu para o nível')}{' '}
-            <span className="font-semibold" style={{ color: '#F5A623' }}>{t(item.levelName, NIVELES_PT[item.levelName] ?? item.levelName)}</span>
+            🎉 {t('Subió al nivel', 'Subiu para o nível', 'Reached level')}{' '}
+            <span className="font-semibold" style={{ color: '#F5A623' }}>{t(item.levelName, NIVELES_PT[item.levelName] ?? item.levelName, item.levelName === 'nuevo nivel' ? 'a new level' : nombreNivel(item.levelName, 'en'))}</span>
           </p>
         </div>
       </div>
@@ -524,7 +539,7 @@ function ListCard({ item, profiles }: { item: ListFeed; profiles: Map<string, Us
               {p.display_name ?? p.username}
             </Link>
             <VerifiedBadge userId={p.id} size={13} />
-            <Badge label="Lista" color="orange" />
+            <Badge label={t('Lista', 'Lista', 'List')} color="orange" />
             <span className="text-[11px] text-[#A0A0B0] ml-auto shrink-0">{timeAgo(item.sortTime, idioma)}</span>
           </div>
           {/* Preview posters */}
@@ -540,10 +555,10 @@ function ListCard({ item, profiles }: { item: ListFeed; profiles: Map<string, Us
           </div>
           <p className="text-sm font-semibold text-white mb-0.5 line-clamp-1">{item.listTitle}</p>
           {item.listDescription && <p className="text-xs text-[#A0A0B0] line-clamp-2 mb-2">{item.listDescription}</p>}
-          <p className="text-xs text-[#A0A0B0] mb-3">{item.itemCount} {item.itemCount === 1 ? 'título' : 'títulos'}</p>
+          <p className="text-xs text-[#A0A0B0] mb-3">{item.itemCount} {item.itemCount === 1 ? t('título', 'título', 'title') : t('títulos', 'títulos', 'titles')}</p>
           <Link href={`/listas/${item.listId}`}
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border border-[#FFFD02]/40 text-[#FFFD02] hover:bg-[#FFFD02]/10 transition-colors">
-            {t('Ver lista completa →', 'Ver lista completa →')}
+            {t('Ver lista completa →', 'Ver lista completa →', 'See full list →')}
           </Link>
         </div>
       </div>
@@ -608,7 +623,7 @@ function RecommendationCard({ item, currentUserId, supabase, onAuthRequired }: {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 mb-1">
               <Sparkles size={12} style={{ color: '#FFFD02' }} />
-              <span className="text-[10px] font-semibold" style={{ color: '#FFFD02' }}>{t('Recomendado para vos', 'Recomendado para você')}</span>
+              <span className="text-[10px] font-semibold" style={{ color: '#FFFD02' }}>{t('Recomendado para vos', 'Recomendado para você', 'Recommended for you')}</span>
             </div>
             <Link prefetch={false} href={`/movie/${item.movieId}`} className="text-sm font-semibold text-white hover:text-[#FFFD02] transition-colors line-clamp-1 block">
               {item.title}
@@ -616,9 +631,9 @@ function RecommendationCard({ item, currentUserId, supabase, onAuthRequired }: {
             {item.year && <p className="text-xs text-[#A0A0B0] mt-0.5">{item.year}</p>}
             <div className="flex gap-2 mt-2.5 flex-wrap">
               {[
-                { type: 'watched'   as const, label: watched   ? t('✓ Vista', '✓ Visto') : t('👁 Ya la vi', '👁 Já vi'),     active: watched,   color: '#22c55e' },
-                { type: 'liked'     as const, label: liked     ? t('♥ Gustó', '♥ Curtido') : t('♡ Me gusta', '♡ Curtir'),      active: liked,     color: '#ef4444' },
-                { type: 'watchlist' as const, label: watchlist ? t('✓ En lista', '✓ Na lista') : t('🔖 Ver después', '🔖 Ver depois'),  active: watchlist, color: '#60a5fa' },
+                { type: 'watched'   as const, label: watched   ? t('✓ Vista', '✓ Visto', '✓ Watched') : t('👁 Ya la vi', '👁 Já vi', '👁 Seen it'),     active: watched,   color: '#22c55e' },
+                { type: 'liked'     as const, label: liked     ? t('♥ Gustó', '♥ Curtido', '♥ Liked') : t('♡ Me gusta', '♡ Curtir', '♡ Like'),      active: liked,     color: '#ef4444' },
+                { type: 'watchlist' as const, label: watchlist ? t('✓ En lista', '✓ Na lista', '✓ On watchlist') : t('🔖 Ver después', '🔖 Ver depois', '🔖 Watchlist'),  active: watchlist, color: '#60a5fa' },
               ].map(btn => (
                 <button key={btn.type} onClick={() => act(btn.type)} disabled={busy}
                   className="text-[11px] font-medium px-2.5 py-1 rounded-full transition-all disabled:opacity-40 disabled:cursor-not-allowed"
@@ -646,7 +661,7 @@ function FriendReviewsCarousel({ reviews, profiles }: { reviews: FriendReview[];
     <section className="mb-5">
       <div className="flex items-center gap-2 mb-3">
         <Star size={14} fill="#F5A623" style={{ color: '#F5A623' }} />
-        <h3 className="text-sm font-semibold text-white">{t('Últimas reseñas de amigos', 'Últimas resenhas de amigos')}</h3>
+        <h3 className="text-sm font-semibold text-white">{t('Últimas reseñas de amigos', 'Últimas resenhas de amigos', 'Latest reviews from friends')}</h3>
       </div>
       <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar" style={{ WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
         {reviews.map(review => {
@@ -732,14 +747,15 @@ function FeedSkeleton() {
 function CompatCard({ item, profiles }: { item: CompatItem; profiles: Map<string, Profile> }) {
   const t = useTr()
   const profile = profiles.get(item.userId)
-  const username = profile?.username ?? t('Usuario', 'Usuário')
+  const username = profile?.username ?? t('Usuario', 'Usuário', 'User')
   const score = item.score ?? 0
   const color = compatColor(score)
   const label = item.score === null
-    ? t('Todavía no calificaron suficientes títulos en común', 'Vocês ainda não deram nota a títulos suficientes em comum')
+    ? t('Todavía no calificaron suficientes títulos en común', 'Vocês ainda não deram nota a títulos suficientes em comum', "You haven't rated enough titles in common yet")
     : t(
         `Calificaron ${item.sharedCount} título${item.sharedCount !== 1 ? 's' : ''} en común`,
         `Vocês deram nota a ${item.sharedCount} título${item.sharedCount !== 1 ? 's' : ''} em comum`,
+        `You've both rated ${item.sharedCount} ${item.sharedCount !== 1 ? 'titles' : 'title'}`,
       )
   return (
     <Link href={`/usuario/${username}`}
@@ -769,7 +785,7 @@ function AchievementCard({ a }: { a: Achievement }) {
   const faltan = a.target - a.current
   const pct = Math.min(Math.round((a.current / a.target) * 100), 100)
   const tooltip = !a.completed
-    ? t(`Te faltan ${faltan} para desbloquear "${a.name}"`, `${faltan === 1 ? 'Falta' : 'Faltam'} ${faltan} para desbloquear "${a.name}"`)
+    ? t(`Te faltan ${faltan} para desbloquear "${a.name}"`, `${faltan === 1 ? 'Falta' : 'Faltam'} ${faltan} para desbloquear "${a.name}"`, `${faltan} to go to unlock "${a.name}"`)
     : undefined
   return (
     <div
@@ -795,7 +811,7 @@ function AchievementCard({ a }: { a: Achievement }) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2 mb-0.5">
           <p className="font-semibold text-sm text-white leading-tight">{a.name}</p>
-          {a.completed && <span className="text-xs font-semibold text-[#F5A623] shrink-0">{t('¡Completado!', 'Concluída!')}</span>}
+          {a.completed && <span className="text-xs font-semibold text-[#F5A623] shrink-0">{t('¡Completado!', 'Concluída!', 'Completed!')}</span>}
         </div>
         <p className="text-xs text-[#A0A0B0] mb-2 leading-snug">{a.description}</p>
         <div className="w-full h-1.5 bg-zinc-700 rounded-full overflow-hidden mb-1.5">
@@ -804,8 +820,8 @@ function AchievementCard({ a }: { a: Achievement }) {
         </div>
         <p className="text-xs" style={{ color: a.completed ? '#F5A623' : '#71717a' }}>
           {a.completed
-            ? `✓ ${a.current} de ${a.target}`
-            : `${a.current} de ${a.target} · ${t('Faltan', faltan === 1 ? 'Falta' : 'Faltam')} ${faltan}`}
+            ? `✓ ${a.current} ${t('de', 'de', 'of')} ${a.target}`
+            : t(`${a.current} de ${a.target} · Faltan ${faltan}`, `${a.current} de ${a.target} · ${faltan === 1 ? 'Falta' : 'Faltam'} ${faltan}`, `${a.current} of ${a.target} · ${faltan} to go`)}
         </p>
       </div>
     </div>
@@ -842,12 +858,12 @@ function ActorBirthdayCard({ item }: { item: ActorBirthdayFeed }) {
           <span className="absolute -bottom-1 -right-1 text-base">🎂</span>
         </div>
         <div className="flex-1 min-w-0">
-          <Badge label={t('Cumpleaños', 'Aniversário')} color="gold" />
+          <Badge label={t('Cumpleaños', 'Aniversário', 'Birthday')} color="gold" />
           <p className="text-sm font-semibold text-white mt-1">
-            {t('Hoy es el cumpleaños de', 'Hoje é aniversário de')}{' '}
+            {t('Hoy es el cumpleaños de', 'Hoje é aniversário de', 'Happy birthday to')}{' '}
             <Link prefetch={false} href={`/actor/${item.actorId}`} className="text-[#FFFD02] hover:underline">{item.actorName}</Link>
           </p>
-          <p className="text-xs text-[#A0A0B0]">{t(<>¡{item.age} años!</>, <>{item.age} anos!</>)}</p>
+          <p className="text-xs text-[#A0A0B0]">{t(<>¡{item.age} años!</>, <>{item.age} anos!</>, <>Turning {item.age}!</>)}</p>
         </div>
       </div>
     </div>
@@ -876,7 +892,7 @@ function ActorReleaseCard({ item }: { item: ActorReleaseFeed }) {
             <Link prefetch={false} href={`/actor/${item.actorId}`} className="text-sm font-semibold text-white hover:text-[#FFFD02] transition-colors">
               {item.actorName}
             </Link>
-            <Badge label={t('Nuevo estreno', 'Estreia')} color="blue" />
+            <Badge label={t('Nuevo estreno', 'Estreia', 'New release')} color="blue" />
             <span className="text-[11px] text-[#A0A0B0] ml-auto shrink-0">{item.mediaYear}</span>
           </div>
           <div className="flex gap-3 mt-1">
@@ -890,6 +906,7 @@ function ActorReleaseCard({ item }: { item: ActorReleaseFeed }) {
                 {t(
                   <>{item.mediaType === 'movie' ? 'Película' : 'Serie'} nueva con {item.actorName}</>,
                   <>{item.mediaType === 'movie' ? 'Filme novo' : 'Série nova'} com {item.actorName}</>,
+                  <>New {item.mediaType === 'movie' ? 'movie' : 'show'} with {item.actorName}</>,
                 )}
               </p>
             </div>
@@ -1300,21 +1317,21 @@ export default function ComunidadPage() {
     let classics = 0
     for (const row of watchedRows.filter(r => r.media_type === 'movie')) { const rd = tmdbCache.get(`movie:${row.media_id}`)?.release_date; if (rd && rd < '1980-01-01') classics++ }
     const raw: Achievement[] = [
-      { id: 'first',      emoji: '🎬', name: t('Primera vez', 'Primeira vez'),           description: t('Marcá tu primera película o serie como vista', 'Marque seu primeiro filme ou série como visto'),  current: Math.min(totalWatched, 1),           target: 1   },
-      { id: 'ten',        emoji: '🍿', name: t('Cinéfilo en progreso', 'Cinéfilo em progresso'),   description: t('Ver 10 películas', 'Veja 10 filmes'),                               current: Math.min(totalMovies, 10),           target: 10  },
-      { id: 'hundred',    emoji: '🏆', name: t('Centenar de películas', 'Centena de filmes'),  description: t('Ver 100 películas', 'Veja 100 filmes'),                              current: Math.min(totalMovies, 100),          target: 100 },
-      { id: 'critic',     emoji: '⭐', name: t('Crítico nato', 'Crítico nato'),           description: t('Escribir 5 reseñas', 'Escreva 5 resenhas'),                            current: Math.min(totalReviews, 5),           target: 5   },
-      { id: 'tvfan',      emoji: '📺', name: t('Seriéfilo', 'Viciado em séries'),              description: t('Ver 5 series completas', 'Veja 5 séries completas'),                        current: Math.min(totalTV, 5),                target: 5   },
-      { id: 'world',      emoji: '🌍', name: t('Viajero del cine', 'Viajante do cinema'),       description: t('Ver películas de 5 idiomas/países distintos', 'Veja filmes de 5 idiomas/países diferentes'),   current: Math.min(langs.size, 5),             target: 5   },
-      { id: 'drama',      emoji: '🎭', name: t('Amante del drama', 'Amante do drama'),       description: t('Ver 20 dramas', 'Veja 20 dramas'),                                  current: Math.min(genreCounts[18] ?? 0, 20), target: 20  },
-      { id: 'comedy',     emoji: '😂', name: t('Rey de la comedia', 'Rei da comédia'),      description: t('Ver 20 comedias', 'Veja 20 comédias'),                               current: Math.min(genreCounts[35] ?? 0, 20), target: 20  },
-      { id: 'horror',     emoji: '👻', name: t('Valiente', 'Corajoso'),               description: t('Ver 10 películas de terror', 'Veja 10 filmes de terror'),                    current: Math.min(genreCounts[27] ?? 0, 10), target: 10  },
-      { id: 'scifi',      emoji: '🤖', name: t('Explorador del futuro', 'Explorador do futuro'),  description: t('Ver 10 películas de ciencia ficción', 'Veja 10 filmes de ficção científica'),           current: Math.min(genreCounts[878] ?? 0, 10), target: 10 },
-      { id: 'thriller',   emoji: '🕵️', name: t('Maestro del suspenso', 'Mestre do suspense'),  description: t('Ver 10 thrillers', 'Veja 10 suspenses'),                               current: Math.min(genreCounts[53] ?? 0, 10), target: 10  },
-      { id: 'classic',    emoji: '🎞️', name: t('Clásico imprescindible', 'Clássico imperdível'),description: t('Ver 5 películas anteriores a 1980', 'Veja 5 filmes anteriores a 1980'),              current: Math.min(classics, 5),               target: 5   },
-      { id: 'social',     emoji: '❤️', name: t('Social', 'Social'),                description: t('Seguir a 5 usuarios', 'Siga 5 usuários'),                           current: Math.min(totalFollowing, 5),          target: 5   },
-      { id: 'writer',     emoji: '✍️', name: t('Narrador', 'Narrador'),              description: t('Escribir una reseña de más de 200 caracteres', 'Escreva uma resenha de mais de 200 caracteres'),  current: Math.min(longReviews, 1),             target: 1   },
-      { id: 'influencer', emoji: '🌟', name: t('Influencer', 'Influencer'),            description: t('Conseguir 10 seguidores', 'Consiga 10 seguidores'),                       current: Math.min(totalFollowers, 10),         target: 10  },
+      { id: 'first',      emoji: '🎬', name: t('Primera vez', 'Primeira vez', 'First time'),           description: t('Marcá tu primera película o serie como vista', 'Marque seu primeiro filme ou série como visto', 'Mark your first movie or show as watched'),  current: Math.min(totalWatched, 1),           target: 1   },
+      { id: 'ten',        emoji: '🍿', name: t('Cinéfilo en progreso', 'Cinéfilo em progresso', 'Film buff in the making'),   description: t('Ver 10 películas', 'Veja 10 filmes', 'Watch 10 movies'),                               current: Math.min(totalMovies, 10),           target: 10  },
+      { id: 'hundred',    emoji: '🏆', name: t('Centenar de películas', 'Centena de filmes', 'Century club'),  description: t('Ver 100 películas', 'Veja 100 filmes', 'Watch 100 movies'),                              current: Math.min(totalMovies, 100),          target: 100 },
+      { id: 'critic',     emoji: '⭐', name: t('Crítico nato', 'Crítico nato', 'Born critic'),           description: t('Escribir 5 reseñas', 'Escreva 5 resenhas', 'Write 5 reviews'),                            current: Math.min(totalReviews, 5),           target: 5   },
+      { id: 'tvfan',      emoji: '📺', name: t('Seriéfilo', 'Viciado em séries', 'Binge-watcher'),              description: t('Ver 5 series completas', 'Veja 5 séries completas', 'Watch 5 complete series'),                        current: Math.min(totalTV, 5),                target: 5   },
+      { id: 'world',      emoji: '🌍', name: t('Viajero del cine', 'Viajante do cinema', 'World cinema traveler'),       description: t('Ver películas de 5 idiomas/países distintos', 'Veja filmes de 5 idiomas/países diferentes', 'Watch movies from 5 different languages/countries'),   current: Math.min(langs.size, 5),             target: 5   },
+      { id: 'drama',      emoji: '🎭', name: t('Amante del drama', 'Amante do drama', 'Drama lover'),       description: t('Ver 20 dramas', 'Veja 20 dramas', 'Watch 20 dramas'),                                  current: Math.min(genreCounts[18] ?? 0, 20), target: 20  },
+      { id: 'comedy',     emoji: '😂', name: t('Rey de la comedia', 'Rei da comédia', 'Comedy king'),      description: t('Ver 20 comedias', 'Veja 20 comédias', 'Watch 20 comedies'),                               current: Math.min(genreCounts[35] ?? 0, 20), target: 20  },
+      { id: 'horror',     emoji: '👻', name: t('Valiente', 'Corajoso', 'Fearless'),               description: t('Ver 10 películas de terror', 'Veja 10 filmes de terror', 'Watch 10 horror movies'),                    current: Math.min(genreCounts[27] ?? 0, 10), target: 10  },
+      { id: 'scifi',      emoji: '🤖', name: t('Explorador del futuro', 'Explorador do futuro', 'Future explorer'),  description: t('Ver 10 películas de ciencia ficción', 'Veja 10 filmes de ficção científica', 'Watch 10 sci-fi movies'),           current: Math.min(genreCounts[878] ?? 0, 10), target: 10 },
+      { id: 'thriller',   emoji: '🕵️', name: t('Maestro del suspenso', 'Mestre do suspense', 'Master of suspense'),  description: t('Ver 10 thrillers', 'Veja 10 suspenses', 'Watch 10 thrillers'),                               current: Math.min(genreCounts[53] ?? 0, 10), target: 10  },
+      { id: 'classic',    emoji: '🎞️', name: t('Clásico imprescindible', 'Clássico imperdível', 'Essential classics'),description: t('Ver 5 películas anteriores a 1980', 'Veja 5 filmes anteriores a 1980', 'Watch 5 movies made before 1980'),              current: Math.min(classics, 5),               target: 5   },
+      { id: 'social',     emoji: '❤️', name: t('Social', 'Social', 'Social butterfly'),                description: t('Seguir a 5 usuarios', 'Siga 5 usuários', 'Follow 5 users'),                           current: Math.min(totalFollowing, 5),          target: 5   },
+      { id: 'writer',     emoji: '✍️', name: t('Narrador', 'Narrador', 'Storyteller'),              description: t('Escribir una reseña de más de 200 caracteres', 'Escreva uma resenha de mais de 200 caracteres', 'Write a review longer than 200 characters'),  current: Math.min(longReviews, 1),             target: 1   },
+      { id: 'influencer', emoji: '🌟', name: t('Influencer', 'Influencer', 'Influencer'),            description: t('Conseguir 10 seguidores', 'Consiga 10 seguidores', 'Get 10 followers'),                       current: Math.min(totalFollowers, 10),         target: 10  },
     ].map(a => ({ ...a, completed: a.current >= a.target }))
     raw.sort((a, b) => a.completed !== b.completed ? (a.completed ? -1 : 1) : (b.current / b.target) - (a.current / a.target))
     setAchievements(raw)
@@ -1408,7 +1425,7 @@ export default function ComunidadPage() {
   if (loading) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold mb-6 flex items-center gap-2"><Users size={22} /> {t('Comunidad', 'Comunidade')}</h1>
+        <h1 className="text-2xl font-bold mb-6 flex items-center gap-2"><Users size={22} /> {t('Comunidad', 'Comunidade', 'Community')}</h1>
         <FeedSkeleton />
       </div>
     )
@@ -1421,12 +1438,12 @@ export default function ComunidadPage() {
       <div className="mb-6">
         <h1 className="text-3xl font-bold flex items-center gap-3 mb-1">
           <Users size={26} style={{ color: '#FFFD02' }} />
-          {t('Comunidad', 'Comunidade')}
+          {t('Comunidad', 'Comunidade', 'Community')}
         </h1>
         <p className="text-[#A0A0B0] text-sm">
           {user
-            ? t('Descubrí qué están viendo tus amigos', 'Descubra o que seus amigos estão vendo')
-            : t('Últimas reseñas y listas de la comunidad Glynbox', 'Últimas resenhas e listas da comunidade Glynbox')}
+            ? t('Descubrí qué están viendo tus amigos', 'Descubra o que seus amigos estão vendo', 'See what your friends are watching')
+            : t('Últimas reseñas y listas de la comunidad Glynbox', 'Últimas resenhas e listas da comunidade Glynbox', 'Latest reviews and lists from the Glynbox community')}
         </p>
       </div>
 
@@ -1435,14 +1452,14 @@ export default function ComunidadPage() {
         <div className="mb-6 bg-[#13131A] border border-[#FFFD02]/20 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
           <div className="text-3xl select-none">🎬</div>
           <div className="flex-1">
-            <p className="text-white font-semibold text-sm mb-1">{t('Uníte para ver la actividad de tu comunidad', 'Participe para ver a atividade da sua comunidade')}</p>
-            <p className="text-[#A0A0B0] text-xs">{t('Seguí usuarios, llevá tu historial de películas y compartí reseñas con otros cinéfilos.', 'Siga usuários, registre os filmes que você viu e compartilhe resenhas com outros cinéfilos.')}</p>
+            <p className="text-white font-semibold text-sm mb-1">{t('Uníte para ver la actividad de tu comunidad', 'Participe para ver a atividade da sua comunidade', 'Join to see what your community is up to')}</p>
+            <p className="text-[#A0A0B0] text-xs">{t('Seguí usuarios, llevá tu historial de películas y compartí reseñas con otros cinéfilos.', 'Siga usuários, registre os filmes que você viu e compartilhe resenhas com outros cinéfilos.', "Follow people, keep track of the movies you've seen, and share reviews with other movie lovers.")}</p>
           </div>
           <Link
             href="/auth"
             className="shrink-0 text-sm font-semibold text-black bg-[#FFFD02] hover:bg-[#E5EB00] px-4 py-2 rounded-full transition-colors"
           >
-            {t('Crear cuenta gratis →', 'Criar conta grátis →')}
+            {t('Crear cuenta gratis →', 'Criar conta grátis →', 'Create a free account →')}
           </Link>
         </div>
       )}
@@ -1450,9 +1467,9 @@ export default function ComunidadPage() {
       {/* Tabs */}
       <div className="flex gap-1 mb-6 bg-[#13131A] border border-[#2A2A3A] rounded-xl p-1 overflow-x-auto no-scrollbar">
         <TabButton active={tab === 'feed'}         onClick={() => setTab('feed')}         icon={<Zap size={15} />}    label="Feed" />
-        {user && <TabButton active={tab === 'compat'}       onClick={() => setTab('compat')}       icon={<Heart size={15} />}  label={t('Compatibilidad', 'Compatibilidade')} />}
-        {user && <TabButton active={tab === 'achievements'} onClick={() => setTab('achievements')} icon={<Trophy size={15} />} label={t('Logros', 'Conquistas')} />}
-        <TabButton active={tab === 'listas'}       onClick={() => setTab('listas')}       icon={<List size={15} />}   label="Listas" />
+        {user && <TabButton active={tab === 'compat'}       onClick={() => setTab('compat')}       icon={<Heart size={15} />}  label={t('Compatibilidad', 'Compatibilidade', 'Taste match')} />}
+        {user && <TabButton active={tab === 'achievements'} onClick={() => setTab('achievements')} icon={<Trophy size={15} />} label={t('Logros', 'Conquistas', 'Achievements')} />}
+        <TabButton active={tab === 'listas'}       onClick={() => setTab('listas')}       icon={<List size={15} />}   label={t('Listas', 'Listas', 'Lists')} />
       </div>
 
       {/* ── FEED ── */}
@@ -1470,14 +1487,14 @@ export default function ComunidadPage() {
             <div className="mb-6 bg-[#13131A] border border-[#FFFD02]/20 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
               <div className="text-3xl select-none">👥</div>
               <div className="flex-1">
-                <p className="text-white font-semibold text-sm mb-1">{t('Seguí a otros usuarios para ver su actividad acá', 'Siga outros usuários para ver a atividade deles aqui')}</p>
-                <p className="text-[#A0A0B0] text-xs">{t('Cuando sigas gente, verás sus reseñas, calificaciones y listas en este feed.', 'Quando você seguir pessoas, vai ver as resenhas, as notas e as listas delas neste feed.')}</p>
+                <p className="text-white font-semibold text-sm mb-1">{t('Seguí a otros usuarios para ver su actividad acá', 'Siga outros usuários para ver a atividade deles aqui', 'Follow other users to see their activity here')}</p>
+                <p className="text-[#A0A0B0] text-xs">{t('Cuando sigas gente, verás sus reseñas, calificaciones y listas en este feed.', 'Quando você seguir pessoas, vai ver as resenhas, as notas e as listas delas neste feed.', "Once you follow people, you'll see their reviews, ratings, and lists in this feed.")}</p>
               </div>
               <button
                 onClick={() => setTab('compat')}
                 className="shrink-0 text-sm font-semibold text-black bg-[#FFFD02] hover:bg-[#E5EB00] px-4 py-2 rounded-full transition-colors"
               >
-                {t('Descubrir usuarios →', 'Descobrir usuários →')}
+                {t('Descubrir usuarios →', 'Descobrir usuários →', 'Discover users →')}
               </button>
             </div>
           )}
@@ -1485,7 +1502,7 @@ export default function ComunidadPage() {
           {feedLoading ? <FeedSkeleton /> : displayFeed.length === 0 && followingIds.length > 0 ? (
             <div className="text-center py-20">
               <Sparkles size={40} className="mx-auto text-zinc-700 mb-3" />
-              <p className="text-[#A0A0B0]">{t('Todavía no hay actividad de tus seguidos.', 'Ainda não há atividade de quem você segue.')}</p>
+              <p className="text-[#A0A0B0]">{t('Todavía no hay actividad de tus seguidos.', 'Ainda não há atividade de quem você segue.', 'No activity yet from the people you follow.')}</p>
             </div>
           ) : (
             <>
@@ -1506,7 +1523,7 @@ export default function ComunidadPage() {
               {visibleCount < displayFeed.length && (
                 <button onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
                   className="mt-6 w-full py-3 rounded-xl border border-[#2A2A3A] text-[#A0A0B0] hover:border-[#FFFD02] hover:text-white text-sm font-medium transition-colors">
-                  {t('Ver más', 'Ver mais')} ({displayFeed.length - visibleCount} restantes)
+                  {t('Ver más', 'Ver mais', 'See more')} ({displayFeed.length - visibleCount} {t('restantes', 'restantes', 'more')})
                 </button>
               )}
             </>
@@ -1514,7 +1531,7 @@ export default function ComunidadPage() {
 
           {(!user || followingIds.length === 0) && recommendations.length > 0 && (
             <div className="mt-6 space-y-4">
-              <p className="text-xs text-[#A0A0B0] uppercase tracking-widest font-semibold">{t('Recomendado para vos', 'Recomendado para você')}</p>
+              <p className="text-xs text-[#A0A0B0] uppercase tracking-widest font-semibold">{t('Recomendado para vos', 'Recomendado para você', 'Recommended for you')}</p>
               {recommendations.slice(0, 4).map(rec => <RecommendationCard key={rec.key} item={rec} currentUserId={currentUserId} supabase={supabase} onAuthRequired={() => router.push('/auth')} />)}
             </div>
           )}
@@ -1540,11 +1557,11 @@ export default function ComunidadPage() {
           ) : followingIds.length === 0 ? (
             <div className="text-center py-20">
               <Heart size={40} className="mx-auto text-zinc-700 mb-3" />
-              <p className="text-[#A0A0B0]">{t('Seguí usuarios para ver tu compatibilidad con ellos.', 'Siga usuários para ver sua compatibilidade com eles.')}</p>
+              <p className="text-[#A0A0B0]">{t('Seguí usuarios para ver tu compatibilidad con ellos.', 'Siga usuários para ver sua compatibilidade com eles.', 'Follow users to see how your tastes match.')}</p>
             </div>
           ) : (
             <>
-              <p className="text-xs text-[#A0A0B0] mb-4">{t('Calculado según los géneros más vistos por vos y cada usuario.', 'Calculado com base nos gêneros mais vistos por você e por cada usuário.')}</p>
+              <p className="text-xs text-[#A0A0B0] mb-4">{t('Calculado según los géneros más vistos por vos y cada usuario.', 'Calculado com base nos gêneros mais vistos por você e por cada usuário.', 'Based on the genres you and each user watch most.')}</p>
               <div className="space-y-3">
                 {compatItems.map(item => <CompatCard key={item.userId} item={item} profiles={profiles} />)}
               </div>
@@ -1573,12 +1590,12 @@ export default function ComunidadPage() {
           ) : (
             <>
               <div className="flex items-center justify-between mb-4">
-                <p className="text-xs text-[#A0A0B0]">{achievements.filter(a => a.completed).length} de {achievements.length} {t('logros completados', 'conquistas concluídas')}</p>
+                <p className="text-xs text-[#A0A0B0]">{achievements.filter(a => a.completed).length} {t('de', 'de', 'of')} {achievements.length} {t('logros completados', 'conquistas concluídas', 'achievements completed')}</p>
                 <span className="text-xs font-semibold text-[#FFFD02]">{achievements.filter(a => a.completed).length}/{achievements.length}</span>
               </div>
-              {achievements.filter(a => a.completed).length > 0 && <p className="text-xs text-zinc-600 uppercase tracking-wider font-semibold mb-2">{t('Completados', 'Concluídas')}</p>}
+              {achievements.filter(a => a.completed).length > 0 && <p className="text-xs text-zinc-600 uppercase tracking-wider font-semibold mb-2">{t('Completados', 'Concluídas', 'Completed')}</p>}
               <div className="space-y-3">{achievements.filter(a => a.completed).map(a => <AchievementCard key={a.id} a={a} />)}</div>
-              {achievements.filter(a => !a.completed).length > 0 && <p className="text-xs text-zinc-600 uppercase tracking-wider font-semibold mt-5 mb-2">{t('En progreso', 'Em progresso')}</p>}
+              {achievements.filter(a => !a.completed).length > 0 && <p className="text-xs text-zinc-600 uppercase tracking-wider font-semibold mt-5 mb-2">{t('En progreso', 'Em progresso', 'In progress')}</p>}
               <div className="space-y-3">{achievements.filter(a => !a.completed).map(a => <AchievementCard key={a.id} a={a} />)}</div>
             </>
           )}
@@ -1589,11 +1606,11 @@ export default function ComunidadPage() {
       {tab === 'listas' && (
         <>
           <div className="flex items-center justify-between mb-5">
-            <p className="text-xs text-[#A0A0B0]">{t('Listas públicas, ordenadas por popularidad', 'Listas públicas, ordenadas por popularidade')}</p>
+            <p className="text-xs text-[#A0A0B0]">{t('Listas públicas, ordenadas por popularidad', 'Listas públicas, ordenadas por popularidade', 'Public lists, sorted by popularity')}</p>
             <div className="flex items-center gap-3">
-              <Link href="/listas" className="text-xs text-[#A0A0B0] hover:text-white transition-colors shrink-0">{t('Ver todas →', 'Ver todas →')}</Link>
+              <Link href="/listas" className="text-xs text-[#A0A0B0] hover:text-white transition-colors shrink-0">{t('Ver todas →', 'Ver todas →', 'See all →')}</Link>
               <Link href={user ? '/listas/nueva' : '/auth'} className="flex items-center gap-1.5 text-xs font-semibold text-black bg-[#FFFD02] hover:bg-[#E5EB00] px-3 py-1.5 rounded-full transition-colors shrink-0">
-                <Plus size={12} /> {t('Crear lista', 'Criar lista')}
+                <Plus size={12} /> {t('Crear lista', 'Criar lista', 'Create list')}
               </Link>
             </div>
           </div>
@@ -1605,9 +1622,9 @@ export default function ComunidadPage() {
             </div>
           ) : communityLists.length === 0 ? (
             <div className="text-center py-16 text-[#A0A0B0]">
-              <p>{t('No hay listas públicas todavía.', 'Ainda não há listas públicas.')}</p>
+              <p>{t('No hay listas públicas todavía.', 'Ainda não há listas públicas.', 'No public lists yet.')}</p>
               <Link href={user ? '/listas/nueva' : '/auth'} className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-black bg-[#FFFD02] hover:bg-[#E5EB00] transition-colors">
-                <Plus size={14} /> {t('Crear la primera', 'Criar a primeira')}
+                <Plus size={14} /> {t('Crear la primera', 'Criar a primeira', 'Create the first one')}
               </Link>
             </div>
           ) : (
@@ -1629,10 +1646,10 @@ export default function ComunidadPage() {
                     <p className="font-semibold text-white group-hover:text-[#FFFD02] transition-colors line-clamp-1 mb-1 text-sm">{l.title}</p>
                     {l.description && <p className="text-xs text-[#A0A0B0] line-clamp-1 mb-1">{l.description}</p>}
                     <div className="flex items-center justify-between text-xs text-[#A0A0B0] mt-1">
-                      <span>{l.itemCount} {l.itemCount === 1 ? 'título' : 'títulos'}</span>
+                      <span>{l.itemCount} {l.itemCount === 1 ? t('título', 'título', 'title') : t('títulos', 'títulos', 'titles')}</span>
                       <span className="flex items-center gap-2">
                         <span className="flex items-center gap-1"><Heart size={10} /> {l.likeCount}</span>
-                        <span className="inline-flex items-center gap-1">@{l.author?.username ?? t('usuario', 'usuário')}<VerifiedBadge userId={l.author?.id} size={11} /></span>
+                        <span className="inline-flex items-center gap-1">@{l.author?.username ?? t('usuario', 'usuário', 'user')}<VerifiedBadge userId={l.author?.id} size={11} /></span>
                       </span>
                     </div>
                   </Link>
@@ -1641,7 +1658,7 @@ export default function ComunidadPage() {
               <div className="text-center">
                 <Link href="/listas"
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold border border-[#FFFD02]/40 text-[#FFFD02] hover:bg-[#FFFD02]/10 transition-colors">
-                  {t('Ver todas las listas →', 'Ver todas as listas →')}
+                  {t('Ver todas las listas →', 'Ver todas as listas →', 'See all lists →')}
                 </Link>
               </div>
             </>

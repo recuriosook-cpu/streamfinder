@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { itunesPara } from '@/lib/tiendas'
 import { notFound } from 'next/navigation'
 import GenreClient, { type InicialGenero, type MediaItem } from './client'
-import { alternativasDe, idiomaTmdb, paisDeFicha, tr, type Idioma } from '@/lib/idioma'
+import { alternativasDe, idiomaTmdb, paisDeFicha, tr, localeOg, type Idioma } from '@/lib/idioma'
 import { GENRE_NAMES, nombreGenero } from './genre-constants'
 
 /** La página de un género en castellano (`/generos/[id]`) o en portugués (`/pt/generos/[id]`). */
@@ -13,21 +13,22 @@ export interface Props {
 export async function metadataGenero({ params }: Props, idioma: Idioma): Promise<Metadata> {
   const { id } = await params
   const ruta = `/generos/${id}`
-  const url = `https://www.glynbox.com${tr(idioma, '', '/pt')}${ruta}`
-  const name = nombreGenero(id, idioma) || tr(idioma, 'Género', 'Gênero')
-  const titulo = tr(idioma, `${name} — Películas y Series | Glynbox`, `${name} — Filmes e séries | Glynbox`)
+  const url = `https://www.glynbox.com${tr(idioma, '', '/pt', '/en')}${ruta}`
+  const name = nombreGenero(id, idioma) || tr(idioma, 'Género', 'Gênero', 'Genre')
+  const titulo = tr(idioma, `${name} — Películas y Series | Glynbox`, `${name} — Filmes e séries | Glynbox`, `${name} — Movies and TV Shows | Glynbox`)
   return {
     title: titulo,
     description: tr(
       idioma,
       `Explorá las mejores películas y series de ${name} disponibles en streaming. Descubrí títulos recomendados en Glynbox.`,
       `Explore os melhores filmes e séries de ${name} disponíveis no streaming. Descubra títulos recomendados no Glynbox.`,
+      `Browse the best ${name} movies and shows available to stream. Find recommended titles on Glynbox.`,
     ),
     openGraph: {
       title: titulo,
-      description: tr(idioma, `Las mejores películas y series de ${name} en Glynbox.`, `Os melhores filmes e séries de ${name} no Glynbox.`),
+      description: tr(idioma, `Las mejores películas y series de ${name} en Glynbox.`, `Os melhores filmes e séries de ${name} no Glynbox.`, `The best ${name} movies and shows on Glynbox.`),
       url,
-      ...(idioma === 'pt' ? { locale: 'pt_BR' } : {}),
+      ...localeOg(idioma),
     },
     alternates: { canonical: url, ...(GENRE_NAMES[Number(id)] ? { languages: alternativasDe(ruta) } : {}) },
     itunes: itunesPara(ruta),

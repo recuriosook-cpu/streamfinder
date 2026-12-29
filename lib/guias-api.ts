@@ -321,8 +321,7 @@ async function resolveRefs(refs: PendingRef[], idioma: Idioma): Promise<Map<stri
   const unique = new Map<string, PendingRef>()
   for (const ref of refs) unique.set(`${ref.mediaType}:${ref.id}`, ref)
 
-  // Las guías están en castellano y en portugués; en inglés, las de castellano.
-  const language = idiomaTmdb(idioma === 'pt' ? 'pt' : 'es')
+  const language = idiomaTmdb(idioma)
 
   await Promise.all(
     [...unique.entries()].map(async ([key, ref]) => {

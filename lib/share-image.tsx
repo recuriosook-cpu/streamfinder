@@ -384,7 +384,7 @@ function Quote({ review, max, fontSize, idioma }: { review: ShareReview; max: nu
   if (review.hasSpoiler) {
     return (
       <div style={{ display: 'flex', fontSize: fontSize * 0.85, color: C.muted, fontFamily: 'Manrope', fontWeight: 600 }}>
-        {tr(idioma ?? 'es', 'Contiene spoilers · leela completa en Glynbox', 'Contém spoilers · leia completa no Glynbox')}
+        {tr(idioma ?? 'es', 'Contiene spoilers · leela completa en Glynbox', 'Contém spoilers · leia completa no Glynbox', 'Contains spoilers · read the full review on Glynbox')}
       </div>
     )
   }
@@ -544,7 +544,7 @@ export function DestacadaPost({ review, logo, idioma }: { review: ShareReview; l
             <svg width={32} height={32} viewBox="0 0 24 24">
               <path d="M12 1.8l3.09 6.26 6.91 1-5 4.87 1.18 6.88L12 17.56l-6.18 3.25L7 13.93l-5-4.87 6.91-1z" fill={C.bg} />
             </svg>
-            {tr(idioma ?? 'es', 'Reseña destacada', 'Resenha em destaque')}
+            {tr(idioma ?? 'es', 'Reseña destacada', 'Resenha em destaque', 'Featured review')}
           </div>
           <Logo src={logo} height={50} />
         </div>
@@ -586,7 +586,7 @@ export function DestacadaPost({ review, logo, idioma }: { review: ShareReview; l
 }
 
 function nombreTipo(kind: 'movie' | 'tv', idioma: Idioma = 'es'): string {
-  return kind === 'tv' ? tr(idioma, 'Serie', 'Série') : tr(idioma, 'Película', 'Filme')
+  return kind === 'tv' ? tr(idioma, 'Serie', 'Série', 'Show') : tr(idioma, 'Película', 'Filme', 'Movie')
 }
 
 function Score({ score, size, idioma }: { score: number; size: number; idioma?: Idioma }) {
@@ -670,7 +670,7 @@ export function MediaStory({ media: m, logo, idioma }: { media: ShareMedia; logo
             fontWeight: 800,
           }}
         >
-          {tr(idioma ?? 'es', 'Mirala en glynbox.com', 'Veja em glynbox.com')}
+          {tr(idioma ?? 'es', 'Mirala en glynbox.com', 'Veja em glynbox.com', 'See it on glynbox.com')}
         </div>
       </div>
     </div>
@@ -889,7 +889,7 @@ export function CalificacionStory({ c, logo, idioma }: { c: ShareCalificacion; l
           </div>
         )}
         <div style={{ display: 'flex', flexGrow: 1 }} />
-        <PieMarca logo={logo} texto={tr(idioma ?? 'es', 'Descubrí qué ver en Glynbox', 'Descubra o que ver no Glynbox')} />
+        <PieMarca logo={logo} texto={tr(idioma ?? 'es', 'Descubrí qué ver en Glynbox', 'Descubra o que ver no Glynbox', 'Find what to watch on Glynbox')} />
       </div>
     </div>
   )
@@ -1286,7 +1286,7 @@ export function ListaStory({ l, logo, logoOscuro, idioma }: { l: ShareLista; log
               fontWeight: 800,
             }}
           >
-            {tr(idioma ?? 'es', 'GUÍA GLYNBOX', 'GUIA GLYNBOX')}
+            {tr(idioma ?? 'es', 'GUÍA GLYNBOX', 'GUIA GLYNBOX', 'GLYNBOX GUIDE')}
           </div>
         )}
         <div
@@ -1336,7 +1336,10 @@ export function ListaStory({ l, logo, logoOscuro, idioma }: { l: ShareLista; log
             fontWeight: 800,
           }}
         >
-          {l.total} {l.total === 1 ? 'TÍTULO' : 'TÍTULOS'}
+          {l.total}{' '}
+          {l.total === 1
+            ? tr(idioma ?? 'es', 'TÍTULO', 'TÍTULO', 'TITLE')
+            : tr(idioma ?? 'es', 'TÍTULOS', 'TÍTULOS', 'TITLES')}
         </div>
       </div>
 
@@ -1375,7 +1378,7 @@ export function ListaStory({ l, logo, logoOscuro, idioma }: { l: ShareLista; log
         >
           {idioma === 'pt' ? 'Mais ' : '+'}
           {resto}
-          {idioma === 'pt' ? ' no Glynbox' : ' más en Glynbox'}
+          {tr(idioma ?? 'es', ' más en Glynbox', ' no Glynbox', ' more on Glynbox')}
         </div>
       )}
 

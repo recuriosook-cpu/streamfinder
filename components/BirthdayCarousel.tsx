@@ -79,20 +79,20 @@ function BirthdayCarousel() {
     <section className="mb-10">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-bold text-white">{t('🎂 Cumplen años hoy', '🎂 Aniversariantes de hoje')}</h2>
+        <h2 className="text-xl font-bold text-white">{t('🎂 Cumplen años hoy', '🎂 Aniversariantes de hoje', '🎂 Born today')}</h2>
         {people!.length > 0 && (
           <div className="flex gap-2">
             <button
               onClick={() => scroll('left')}
               className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors"
-              aria-label={t('Anterior', 'Anterior')}
+              aria-label={t('Anterior', 'Anterior', 'Previous')}
             >
               <ChevronLeft size={16} />
             </button>
             <button
               onClick={() => scroll('right')}
               className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors"
-              aria-label={t('Siguiente', 'Próximo')}
+              aria-label={t('Siguiente', 'Próximo', 'Next')}
             >
               <ChevronRight size={16} />
             </button>
@@ -102,7 +102,7 @@ function BirthdayCarousel() {
 
       {people!.length === 0 ? (
         <p className="text-[#A0A0B0] text-sm">
-          {t('No encontramos cumpleaños famosos para hoy.', 'Não encontramos aniversários de famosos para hoje.')}
+          {t('No encontramos cumpleaños famosos para hoy.', 'Não encontramos aniversários de famosos para hoje.', "We couldn't find any celebrity birthdays for today.")}
         </p>
       ) : (
         <div
@@ -145,7 +145,7 @@ function BirthdayCarousel() {
                 </div>
                 {/* Age badge */}
                 <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[11px] font-bold px-1.5 py-0.5 rounded-md leading-tight">
-                  {person.deceased ? `† ${person.age} ${t('años', 'anos')}` : `${t('Cumple', 'Faz')} ${person.age}`}
+                  {person.deceased ? `† ${person.age} ${t('años', 'anos', 'years old')}` : `${t('Cumple', 'Faz', 'Turning')} ${person.age}`}
                 </div>
               </div>
 

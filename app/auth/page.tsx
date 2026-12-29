@@ -49,7 +49,15 @@ const MENSAJE_FALLA_PT: Record<MotivoFalla, string> = {
   otro: 'Não conseguimos criar a conta. Tente de novo daqui a pouco.',
 }
 
-const mensajeFalla = (motivo: MotivoFalla, idioma: Idioma) => tr(idioma, MENSAJE_FALLA[motivo], MENSAJE_FALLA_PT[motivo])
+const MENSAJE_FALLA_EN: Record<MotivoFalla, string> = {
+  ya_existe: "There's already an account with that email. Sign in with your password or with Google.",
+  clave_debil: 'Your password must be at least 6 characters long.',
+  email_invalido: 'Check your email address: it looks like it has a mistake.',
+  demasiados_intentos: 'Too many attempts in a row. Wait a minute and try again.',
+  otro: "We couldn't create your account. Try again in a little while.",
+}
+
+const mensajeFalla = (motivo: MotivoFalla, idioma: Idioma) => tr(idioma, MENSAJE_FALLA[motivo], MENSAJE_FALLA_PT[motivo], MENSAJE_FALLA_EN[motivo])
 
 /**
  * Aviso para quien llega desde TikTok, Instagram o Facebook: Google no deja
@@ -69,11 +77,12 @@ function AvisoNavegadorEmbebido({ navegador }: { navegador: NavegadorEmbebido })
     <div className="bg-[#FFFD02]/10 border border-[#F5A623] text-[#FFF84D] text-sm px-4 py-3 rounded-xl mb-6 leading-relaxed">
       <p>
         {app
-          ? t(`Estás en el navegador de ${app}. `, `Você está no navegador do ${app}. `)
-          : t('Estás en el navegador de una app. ', 'Você está no navegador de um app. ')}
+          ? t(`Estás en el navegador de ${app}. `, `Você está no navegador do ${app}. `, `You're in ${app}'s browser. `)
+          : t('Estás en el navegador de una app. ', 'Você está no navegador de um app. ', "You're in an app's built-in browser. ")}
         {t(
           'Google no deja entrar desde acá: creá la cuenta con email, o abrí Glynbox en tu navegador.',
           'O Google não deixa entrar por aqui: crie a conta com e-mail ou abra o Glynbox no seu navegador.',
+          "Google doesn't allow signing in from here: create your account with email, or open Glynbox in your browser.",
         )}
       </p>
       {chrome ? (
@@ -81,13 +90,14 @@ function AvisoNavegadorEmbebido({ navegador }: { navegador: NavegadorEmbebido })
           href={chrome}
           className="inline-block mt-2 font-bold underline"
         >
-          {t('Abrir en Chrome', 'Abrir no Chrome')}
+          {t('Abrir en Chrome', 'Abrir no Chrome', 'Open in Chrome')}
         </a>
       ) : (
         <p className="mt-1 text-[#A0A0B0]">
           {t(
             <>Tocá ··· (arriba a la derecha) y elegí &quot;Abrir en el navegador&quot;.</>,
             <>Toque em ··· (no canto superior direito) e escolha &quot;Abrir no navegador&quot;.</>,
+            <>Tap ··· (top right) and choose &quot;Open in browser&quot;.</>,
           )}
         </p>
       )}
@@ -176,7 +186,7 @@ export default function AuthPage() {
     })
     if (error) {
       track('signup_fallido', { metodo: provider, motivo: 'oauth', ...deNavegador })
-      setError(t('No pudimos conectar. Probá de nuevo o creá la cuenta con email.', 'Não conseguimos conectar. Tente de novo ou crie a conta com e-mail.'))
+      setError(t('No pudimos conectar. Probá de nuevo o creá la cuenta con email.', 'Não conseguimos conectar. Tente de novo ou crie a conta com e-mail.', "We couldn't connect. Try again or create your account with email."))
       setSocialLoading(null)
     }
   }
@@ -193,9 +203,9 @@ export default function AuthPage() {
         // Sólo `invalid_credentials` es la clave mal. Antes cualquier falla
         // (Supabase caído, timeout, 5xx) decía "incorrectos" y parecía que la
         // cuenta tenía un problema.
-        if (error.code === 'invalid_credentials') setError(t('Email o contraseña incorrectos', 'E-mail ou senha incorretos'))
+        if (error.code === 'invalid_credentials') setError(t('Email o contraseña incorrectos', 'E-mail ou senha incorretos', 'Incorrect email or password'))
         else if (error.status === 429 || error.code?.startsWith('over_')) setError(mensajeFalla('demasiados_intentos', idioma))
-        else setError(t('No pudimos conectar para iniciar sesión. Probá de nuevo en unos minutos.', 'Não conseguimos conectar para entrar. Tente de novo em alguns minutos.'))
+        else setError(t('No pudimos conectar para iniciar sesión. Probá de nuevo en unos minutos.', 'Não conseguimos conectar para entrar. Tente de novo em alguns minutos.', "We couldn't connect to sign you in. Please try again in a few minutes."))
       } else {
         // Los eventos de esta carga quedaron cacheados sin usuario.
         resetAnalyticsUser()
@@ -216,7 +226,7 @@ export default function AuthPage() {
         email,
         password,
         // Los mails de Supabase (supabase-mails/) salen en este idioma.
-        ...(idioma === 'pt' && { options: { data: { idioma: 'pt' } } }),
+        ...(idioma !== 'es' && { options: { data: { idioma } } }),
       })
       if (error) {
         const motivo = motivoDe(error)
@@ -232,7 +242,7 @@ export default function AuthPage() {
         return
       } else {
         // Por si algún día se prende la confirmación.
-        setMessage(t('¡Listo! Revisá tu email para confirmar tu cuenta.', 'Pronto! Confira seu e-mail para confirmar sua conta.'))
+        setMessage(t('¡Listo! Revisá tu email para confirmar tu cuenta.', 'Pronto! Confira seu e-mail para confirmar sua conta.', 'Done! Check your email to confirm your account.'))
       }
     }
     setLoading(false)
@@ -264,10 +274,10 @@ export default function AuthPage() {
         {/* Heading */}
         <div className="text-center mb-7">
           <h1 className="text-2xl font-bold text-white mb-1.5">
-            {mode === 'login' ? t('Bienvenido de vuelta', 'Que bom te ver de novo') : t('Creá tu cuenta gratis', 'Crie sua conta grátis')}
+            {mode === 'login' ? t('Bienvenido de vuelta', 'Que bom te ver de novo', 'Welcome back') : t('Creá tu cuenta gratis', 'Crie sua conta grátis', 'Create your free account')}
           </h1>
           <p className="text-[#A0A0B0] text-sm">
-            {mode === 'login' ? t('Ingresá tus datos para continuar', 'Digite seus dados para continuar') : t('Empezá a descubrir y compartir', 'Comece a descobrir e compartilhar')}
+            {mode === 'login' ? t('Ingresá tus datos para continuar', 'Digite seus dados para continuar', 'Enter your details to continue') : t('Empezá a descubrir y compartir', 'Comece a descobrir e compartilhar', 'Start discovering and sharing')}
           </p>
         </div>
 
@@ -281,7 +291,7 @@ export default function AuthPage() {
               mode === 'login' ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'
             }`}
           >
-            {t('Iniciar sesión', 'Entrar')}
+            {t('Iniciar sesión', 'Entrar', 'Sign in')}
           </button>
           <button
             onClick={() => { setMode('register'); setError(''); setMessage('') }}
@@ -289,25 +299,25 @@ export default function AuthPage() {
               mode === 'register' ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'
             }`}
           >
-            {t('Crear cuenta', 'Criar conta')}
+            {t('Crear cuenta', 'Criar conta', 'Create account')}
           </button>
         </div>
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 mb-5">
           <div>
-            <label className="text-white text-xs font-medium block mb-1.5">{t('Email', 'E-mail')}</label>
+            <label className="text-white text-xs font-medium block mb-1.5">{t('Email', 'E-mail', 'Email')}</label>
             <input
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
-              placeholder={t('tu@email.com', 'voce@email.com')}
+              placeholder={t('tu@email.com', 'voce@email.com', 'you@email.com')}
               className={inputClass}
             />
           </div>
           <div>
-            <label className="text-white text-xs font-medium block mb-1.5">{t('Contraseña', 'Senha')}</label>
+            <label className="text-white text-xs font-medium block mb-1.5">{t('Contraseña', 'Senha', 'Password')}</label>
             <div className="relative">
               <input
                 type={showPass ? 'text' : 'password'}
@@ -315,7 +325,7 @@ export default function AuthPage() {
                 onChange={e => setPassword(e.target.value)}
                 required
                 minLength={6}
-                placeholder={t('Mínimo 6 caracteres', 'Mínimo de 6 caracteres')}
+                placeholder={t('Mínimo 6 caracteres', 'Mínimo de 6 caracteres', 'At least 6 characters')}
                 className={`${inputClass} pr-11`}
               />
               <button
@@ -344,14 +354,14 @@ export default function AuthPage() {
             disabled={loading}
             className="w-full bg-[#FFFD02] hover:bg-[#E5EB00] disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold py-3.5 rounded-full transition-colors text-sm mt-1"
           >
-            {loading ? t('Cargando...', 'Carregando...') : mode === 'login' ? t('Iniciar sesión', 'Entrar') : t('Crear cuenta', 'Criar conta')}
+            {loading ? t('Cargando...', 'Carregando...', 'Loading...') : mode === 'login' ? t('Iniciar sesión', 'Entrar', 'Sign in') : t('Crear cuenta', 'Criar conta', 'Create account')}
           </button>
         </form>
 
         {/* Separator */}
         <div className="flex items-center gap-3 mb-5">
           <div className="flex-1 h-px bg-[#2A2A3A]" />
-          <span className="text-xs text-[#A0A0B0] whitespace-nowrap">{t('o continuá con', 'ou continue com')}</span>
+          <span className="text-xs text-[#A0A0B0] whitespace-nowrap">{t('o continuá con', 'ou continue com', 'or continue with')}</span>
           <div className="flex-1 h-px bg-[#2A2A3A]" />
         </div>
 
@@ -368,7 +378,7 @@ export default function AuthPage() {
                 ? <span className="w-4 h-4 border-2 border-zinc-400 border-t-black rounded-full animate-spin" />
                 : <AppleIcon />
               }
-              {t('Continuar con Apple', 'Continuar com a Apple')}
+              {t('Continuar con Apple', 'Continuar com a Apple', 'Continue with Apple')}
             </button>
           )}
           {/* El oficial de Google: muestra "Glynbox" y no la dirección de Supabase. */}
@@ -383,7 +393,7 @@ export default function AuthPage() {
               }}
               onError={(motivo) => {
                 track('signup_fallido', { metodo: 'google', motivo: `id_token_${motivo}`, ...deNavegador })
-                setError(t('No pudimos conectar. Probá de nuevo o creá la cuenta con email.', 'Não conseguimos conectar. Tente de novo ou crie a conta com e-mail.'))
+                setError(t('No pudimos conectar. Probá de nuevo o creá la cuenta con email.', 'Não conseguimos conectar. Tente de novo ou crie a conta com e-mail.', "We couldn't connect. Try again or create your account with email."))
                 setSocialLoading(null)
               }}
               fallback={
@@ -397,7 +407,7 @@ export default function AuthPage() {
                     ? <span className="w-4 h-4 border-2 border-zinc-400 border-t-zinc-900 rounded-full animate-spin" />
                     : <GoogleIcon />
                   }
-                  {t('Continuar con Google', 'Continuar com o Google')}
+                  {t('Continuar con Google', 'Continuar com o Google', 'Continue with Google')}
                 </button>
               }
             />
@@ -412,20 +422,20 @@ export default function AuthPage() {
               ? <span className="w-4 h-4 border-2 border-blue-300 border-t-white rounded-full animate-spin" />
               : <FacebookIcon />
             }
-            {t('Continuar con Facebook', 'Continuar com o Facebook')}
+            {t('Continuar con Facebook', 'Continuar com o Facebook', 'Continue with Facebook')}
           </button>
         </div>
 
         {/* Legal — only on register */}
         {mode === 'register' && (
           <p className="text-[11px] text-[#A0A0B0] text-center mt-6 leading-relaxed">
-            {t('Al registrarte aceptás nuestros', 'Ao criar a conta, você aceita nossos')}{' '}
+            {t('Al registrarte aceptás nuestros', 'Ao criar a conta, você aceita nossos', 'By signing up, you agree to our')}{' '}
             <Link href="/terminos" className="underline hover:text-white transition-colors">
-              {t('Términos', 'Termos')}
+              {t('Términos', 'Termos', 'Terms')}
             </Link>
-            {' '}{t('y la', 'e a')}{' '}
+            {' '}{t('y la', 'e a', 'and')}{' '}
             <Link href="/privacidad" className="underline hover:text-white transition-colors">
-              {t('Política de privacidad', 'Política de privacidade')}
+              {t('Política de privacidad', 'Política de privacidade', 'Privacy Policy')}
             </Link>
           </p>
         )}

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
-import { alternativasDe, idiomaTmdb, paisDeFicha, tr, type Idioma } from '@/lib/idioma'
+import { alternativasDe, idiomaTmdb, paisDeFicha, tr, localeOg, type Idioma } from '@/lib/idioma'
 import { ALL_PLATFORMS } from '@/lib/providers'
 import {
   getProviderTopMovies,
@@ -11,7 +11,7 @@ import PlatformPageClient, { type CatalogItem } from '@/components/PlatformPageC
 import { idDeSlug, plataformaDeId, plataformasDelPais } from '@/lib/plataformas-pais'
 import { nombresDeProveedores } from '@/lib/nombres-plataformas'
 
-/** El catálogo de una plataforma, en castellano o en portugués. */
+/** El catálogo de una plataforma, en castellano, en portugués o en inglés. */
 export interface Props {
   params: Promise<{ slug: string }>
 }
@@ -24,18 +24,19 @@ export async function metadataPlataforma({ params }: Props, idioma: Idioma): Pro
   const nombre = conocida?.name ?? (idSlug === null ? null : (await nombresDeProveedores()).get(idSlug)?.nombre)
   if (!nombre) return {}
   const ruta = `/platform/${encodeURIComponent(slug)}`
-  const url = `https://www.glynbox.com${tr(idioma, '', '/pt')}${ruta}`
-  const title = tr(idioma, `Qué ver en ${nombre}: películas y series — Glynbox`, `${nombre}: o que ver em filmes e séries — Glynbox`)
+  const url = `https://www.glynbox.com${tr(idioma, '', '/pt', '/en')}${ruta}`
+  const title = tr(idioma, `Qué ver en ${nombre}: películas y series — Glynbox`, `${nombre}: o que ver em filmes e séries — Glynbox`, `What to Watch on ${nombre}: Movies and TV Shows — Glynbox`)
   const description = tr(
     idioma,
     `Las películas y series más vistas y los estrenos de ${nombre}, con reseñas y calificaciones de la comunidad de Glynbox.`,
     `Os filmes e séries mais vistos e as estreias da plataforma ${nombre}, com resenhas e notas da comunidade do Glynbox.`,
+    `The most watched movies and shows and the latest releases on ${nombre}, with reviews and ratings from the Glynbox community.`,
   )
   return {
     title,
     description,
     alternates: { canonical: url, languages: alternativasDe(ruta) },
-    ...(idioma === 'pt' ? { openGraph: { type: 'website', locale: 'pt_BR', siteName: 'Glynbox', url, title, description, images: [{ url: 'https://www.glynbox.com/logo.png', width: 1200, height: 630, alt: 'Glynbox' }] } } : {}),
+    ...(idioma !== 'es' ? { openGraph: { type: 'website', ...localeOg(idioma), siteName: 'Glynbox', url, title, description, images: [{ url: 'https://www.glynbox.com/logo.png', width: 1200, height: 630, alt: 'Glynbox' }] } } : {}),
   }
 }
 

@@ -4,7 +4,7 @@ import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
 import { buildDetail, type GuiaItem } from '@/lib/guias-api'
 import { getGuideBySlug } from '@/lib/guides'
 import { FERLAGE_ID, textoDeResena } from '@/lib/ferlage'
-import { normalizarIdioma, type Idioma } from '@/lib/idioma'
+import { idiomaTmdb, normalizarIdioma, tr, type Idioma } from '@/lib/idioma'
 import { avatarParaImagen, fondoDesenfocado, portadaGuia, portadaLista, type ShareCalificacion, type ShareLista, type ShareMedia, type ShareReview, type ShareTop5 } from '@/lib/share-image'
 
 /**
@@ -16,25 +16,24 @@ import { avatarParaImagen, fondoDesenfocado, portadaGuia, portadaLista, type Sha
  */
 
 /**
- * El idioma de las imágenes que hay en castellano y en portugués (`?lang=pt`).
- * Con cualquier otra cosa, `lang=en` incluido, en castellano como siempre. Va
+ * El idioma de las imágenes (`?lang=pt`, `?lang=en`); sin nada, castellano. Va
  * en la URL, así que la CDN guarda cada idioma por separado.
  */
 export function idiomaDeImagen(req: Request): Idioma {
-  return normalizarIdioma(new URL(req.url).searchParams.get('lang')) === 'pt' ? 'pt' : 'es'
+  return normalizarIdioma(new URL(req.url).searchParams.get('lang'))
 }
 
 /** El `language` de TMDB: sin nada en castellano, para no cambiar la clave de su caché. */
-const lenguaje = (idioma: Idioma) => (idioma === 'pt' ? 'pt-BR' : undefined)
+const lenguaje = (idioma: Idioma) => (idioma === 'es' ? undefined : idiomaTmdb(idioma))
 
 /**
  * El texto de la reseña: las de @Ferlageok, traducidas. La traducción se pide
  * aparte, para que un error ahí no deje sin imagen.
  */
 async function textoEnSuIdioma(r: { id: string; user_id: string; body: string | null }, idioma: Idioma): Promise<string | null> {
-  if (idioma !== 'pt' || r.user_id !== FERLAGE_ID) return r.body
-  const { data } = await getAdminClient().from('reviews').select('body_pt').eq('id', r.id).maybeSingle<{ body_pt: string | null }>()
-  return textoDeResena({ ...r, body_pt: data?.body_pt }, idioma)
+  if (idioma === 'es' || r.user_id !== FERLAGE_ID) return r.body
+  const { data } = await getAdminClient().from('reviews').select('body_pt, body_en').eq('id', r.id).maybeSingle<{ body_pt: string | null; body_en: string | null }>()
+  return textoDeResena({ ...r, body_pt: data?.body_pt, body_en: data?.body_en }, idioma)
 }
 
 export async function loadShareMedia(kind: 'movie' | 'tv', id: number, idioma: Idioma = 'es'): Promise<ShareMedia | null> {
@@ -197,9 +196,9 @@ export async function loadShareLista(
 
   // De TMDB: la imagen horizontal de la primera y el año de las que no lo
   // guardaron (las listas viejas y las oficiales no tienen `release_year`). En
-  // portugués, la de todas: el título guardado está en el idioma de quien la armó.
+  // portugués y en inglés, la de todas: el título guardado está en el idioma de quien la armó.
   const detalles = await Promise.all(
-    filas.map((f, i) => (i === 0 || f.release_year == null || idioma === 'pt' ? detalleTmdb(f, idioma) : Promise.resolve(null)))
+    filas.map((f, i) => (i === 0 || f.release_year == null || idioma !== 'es' ? detalleTmdb(f, idioma) : Promise.resolve(null)))
   )
   const [portada, avatarUrl] = await Promise.all([
     portadaLista(detalles[0]?.backdrop_path ?? detalles[0]?.poster_path ?? null),
@@ -214,7 +213,7 @@ export async function loadShareLista(
       autor: { username: autor.username, avatarUrl, verified: autor.verified === true },
       total: count ?? filas.length,
       items: filas.map((f, i) => ({
-        title: (idioma === 'pt' && (detalles[i]?.title ?? detalles[i]?.name)?.trim()) || f.title,
+        title: (idioma !== 'es' && (detalles[i]?.title ?? detalles[i]?.name)?.trim()) || f.title,
         year: f.release_year ?? anioDe(detalles[i]),
         posterPath: f.poster_path,
       })),
@@ -333,10 +332,10 @@ function esCronologica(items: GuiaItem[]): boolean {
 /** Una línea para la guía que no tiene descripción, armada con lo que tiene adentro. */
 function fraseDeGuia(items: GuiaItem[], total: number, idioma: Idioma): string {
   const anios = items.map(i => i.releaseYear).filter((a): a is number => a != null)
-  const titulos = `${total} ${total === 1 ? 'título' : 'títulos'}`
+  const titulos = `${total} ${total === 1 ? tr(idioma, 'título', 'título', 'title') : tr(idioma, 'títulos', 'títulos', 'titles')}`
   if (anios.length >= 2 && Math.min(...anios) < Math.max(...anios)) {
-    if (idioma === 'pt') return `${titulos} de ${Math.min(...anios)} a ${Math.max(...anios)}, escolhidos pelo Glynbox.`
-    return `${titulos} de ${Math.min(...anios)} a ${Math.max(...anios)}, elegidos por Glynbox.`
+    const [de, a] = [Math.min(...anios), Math.max(...anios)]
+    return tr(idioma, `${titulos} de ${de} a ${a}, elegidos por Glynbox.`, `${titulos} de ${de} a ${a}, escolhidos pelo Glynbox.`, `${titulos} from ${de} to ${a}, picked by Glynbox.`)
   }
-  return idioma === 'pt' ? `${titulos} escolhidos pelo Glynbox.` : `${titulos} elegidos por Glynbox.`
+  return tr(idioma, `${titulos} elegidos por Glynbox.`, `${titulos} escolhidos pelo Glynbox.`, `${titulos} picked by Glynbox.`)
 }

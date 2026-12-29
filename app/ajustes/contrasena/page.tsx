@@ -40,20 +40,20 @@ function PasswordInput({
 }
 
 function validate(newPass: string, confirm: string, idioma: Idioma): string | null {
-  if (newPass.length < 8) return tr(idioma, 'La nueva contraseña debe tener al menos 8 caracteres.', 'A nova senha deve ter pelo menos 8 caracteres.')
-  if (!/[A-Z]/.test(newPass)) return tr(idioma, 'Debe incluir al menos una mayúscula.', 'Deve incluir pelo menos uma letra maiúscula.')
-  if (!/[0-9]/.test(newPass)) return tr(idioma, 'Debe incluir al menos un número.', 'Deve incluir pelo menos um número.')
-  if (newPass !== confirm) return tr(idioma, 'Las contraseñas no coinciden.', 'As senhas não coincidem.')
+  if (newPass.length < 8) return tr(idioma, 'La nueva contraseña debe tener al menos 8 caracteres.', 'A nova senha deve ter pelo menos 8 caracteres.', 'Your new password must be at least 8 characters long.')
+  if (!/[A-Z]/.test(newPass)) return tr(idioma, 'Debe incluir al menos una mayúscula.', 'Deve incluir pelo menos uma letra maiúscula.', 'It must include at least one uppercase letter.')
+  if (!/[0-9]/.test(newPass)) return tr(idioma, 'Debe incluir al menos un número.', 'Deve incluir pelo menos um número.', 'It must include at least one number.')
+  if (newPass !== confirm) return tr(idioma, 'Las contraseñas no coinciden.', 'As senhas não coincidem.', "Passwords don't match.")
   return null
 }
 
-/** Lo que contesta Supabase viene en inglés: en portugués se traduce lo que puede pasar acá. */
+/** Lo que contesta Supabase viene en inglés: en portugués y en inglés va un texto propio para lo que puede pasar acá. */
 function mensajeDe(error: AuthError, idioma: Idioma): string {
-  if (idioma !== 'pt') return error.message
-  if (error.code === 'same_password') return 'A nova senha precisa ser diferente da atual.'
-  if (error.code === 'weak_password') return 'Essa senha é muito fraca. Escolha outra.'
-  if (error.status === 429 || error.code?.startsWith('over_')) return 'Foram muitas tentativas seguidas. Espere um minuto e tente de novo.'
-  return 'Não conseguimos mudar a senha. Tente de novo.'
+  if (idioma === 'es') return error.message
+  if (error.code === 'same_password') return tr(idioma, '', 'A nova senha precisa ser diferente da atual.', 'Your new password must be different from your current one.')
+  if (error.code === 'weak_password') return tr(idioma, '', 'Essa senha é muito fraca. Escolha outra.', 'That password is too weak. Choose another one.')
+  if (error.status === 429 || error.code?.startsWith('over_')) return tr(idioma, '', 'Foram muitas tentativas seguidas. Espere um minuto e tente de novo.', 'Too many attempts in a row. Wait a minute and try again.')
+  return tr(idioma, '', 'Não conseguimos mudar a senha. Tente de novo.', "We couldn't change your password. Please try again.")
 }
 
 export default function CambiarContrasenaPage() {
@@ -97,7 +97,7 @@ export default function CambiarContrasenaPage() {
     // Re-authenticate with current password
     const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password: current })
     if (signInErr) {
-      setError(t('Contraseña actual incorrecta.', 'Senha atual incorreta.'))
+      setError(t('Contraseña actual incorrecta.', 'Senha atual incorreta.', 'Your current password is incorrect.'))
       setSubmitting(false)
       return
     }
@@ -110,7 +110,7 @@ export default function CambiarContrasenaPage() {
       return
     }
 
-    toast.success(t('¡Contraseña actualizada!', 'Senha atualizada!'))
+    toast.success(t('¡Contraseña actualizada!', 'Senha atualizada!', 'Password updated!'))
     router.push('/ajustes')
   }
 
@@ -126,7 +126,7 @@ export default function CambiarContrasenaPage() {
       setOauthBusy(false)
       return
     }
-    toast.success(t('¡Contraseña configurada!', 'Senha configurada!'))
+    toast.success(t('¡Contraseña configurada!', 'Senha configurada!', 'Password set!'))
     router.push('/ajustes')
   }
 
@@ -146,7 +146,7 @@ export default function CambiarContrasenaPage() {
           <Link href="/ajustes" className="text-zinc-400 hover:text-white transition-colors">
             <ArrowLeft size={20} />
           </Link>
-          <h1 className="text-2xl font-bold text-white">{t('Cambiar contraseña', 'Mudar senha')}</h1>
+          <h1 className="text-2xl font-bold text-white">{t('Cambiar contraseña', 'Mudar senha', 'Change password')}</h1>
         </div>
 
         {isOAuth ? (
@@ -155,19 +155,20 @@ export default function CambiarContrasenaPage() {
               <div className="flex items-start gap-3 mb-4">
                 <Lock size={18} className="text-[#A0A0B0] shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-white">{t('Iniciaste sesión con Google / Facebook', 'Você entrou com Google / Facebook')}</p>
+                  <p className="text-sm font-semibold text-white">{t('Iniciaste sesión con Google / Facebook', 'Você entrou com Google / Facebook', 'You signed in with Google / Facebook')}</p>
                   <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                     {t(
                       'Tu cuenta no tiene contraseña porque la creaste con un proveedor externo. Si querés configurar una contraseña adicional para poder iniciar sesión también con email, podés hacerlo acá.',
                       'Sua conta não tem senha porque você a criou com um provedor externo. Se quiser configurar uma senha para poder entrar também com e-mail, dá para fazer isso aqui.',
+                      "Your account doesn't have a password because you created it through another service. If you'd also like to sign in with your email, you can set a password here.",
                     )}
                   </p>
                 </div>
               </div>
 
               <form onSubmit={handleOAuthSetPassword} className="space-y-4">
-                  <PasswordInput label={t('Nueva contraseña', 'Nova senha')} value={oauthNewPass} onChange={setOauthNewPass} />
-                  <PasswordInput label={t('Confirmar contraseña', 'Confirmar senha')} value={oauthConfirm} onChange={setOauthConfirm} />
+                  <PasswordInput label={t('Nueva contraseña', 'Nova senha', 'New password')} value={oauthNewPass} onChange={setOauthNewPass} />
+                  <PasswordInput label={t('Confirmar contraseña', 'Confirmar senha', 'Confirm password')} value={oauthConfirm} onChange={setOauthConfirm} />
 
                   {oauthError && (
                     <p className="text-xs text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-3 py-2">
@@ -180,7 +181,7 @@ export default function CambiarContrasenaPage() {
                     disabled={oauthBusy || !oauthNewPass || !oauthConfirm}
                     className="w-full py-2.5 rounded-lg bg-[#FFFD02] hover:bg-[#E5EB00] text-black text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    {oauthBusy ? 'Configurando...' : t('Configurar contraseña', 'Configurar senha')}
+                    {oauthBusy ? t('Configurando...', 'Configurando...', 'Setting up...') : t('Configurar contraseña', 'Configurar senha', 'Set password')}
                   </button>
                 </form>
             </div>
@@ -188,15 +189,15 @@ export default function CambiarContrasenaPage() {
         ) : (
           <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-5">
               <form onSubmit={handleSubmit} className="space-y-4">
-                <PasswordInput label={t('Contraseña actual', 'Senha atual')} value={current} onChange={setCurrent} />
-                <PasswordInput label={t('Nueva contraseña', 'Nova senha')} value={newPass} onChange={setNewPass} />
-                <PasswordInput label={t('Confirmar nueva contraseña', 'Confirmar nova senha')} value={confirm} onChange={setConfirm} />
+                <PasswordInput label={t('Contraseña actual', 'Senha atual', 'Current password')} value={current} onChange={setCurrent} />
+                <PasswordInput label={t('Nueva contraseña', 'Nova senha', 'New password')} value={newPass} onChange={setNewPass} />
+                <PasswordInput label={t('Confirmar nueva contraseña', 'Confirmar nova senha', 'Confirm new password')} value={confirm} onChange={setConfirm} />
 
                 <ul className="text-[11px] text-zinc-600 space-y-0.5 pt-1">
-                  <li className={newPass.length >= 8 ? 'text-green-500' : ''}>{t('• Mínimo 8 caracteres', '• Mínimo de 8 caracteres')}</li>
-                  <li className={/[A-Z]/.test(newPass) ? 'text-green-500' : ''}>{t('• Al menos una mayúscula', '• Pelo menos uma letra maiúscula')}</li>
-                  <li className={/[0-9]/.test(newPass) ? 'text-green-500' : ''}>{t('• Al menos un número', '• Pelo menos um número')}</li>
-                  <li className={newPass && newPass === confirm ? 'text-green-500' : ''}>{t('• Las contraseñas coinciden', '• As senhas coincidem')}</li>
+                  <li className={newPass.length >= 8 ? 'text-green-500' : ''}>{t('• Mínimo 8 caracteres', '• Mínimo de 8 caracteres', '• At least 8 characters')}</li>
+                  <li className={/[A-Z]/.test(newPass) ? 'text-green-500' : ''}>{t('• Al menos una mayúscula', '• Pelo menos uma letra maiúscula', '• At least one uppercase letter')}</li>
+                  <li className={/[0-9]/.test(newPass) ? 'text-green-500' : ''}>{t('• Al menos un número', '• Pelo menos um número', '• At least one number')}</li>
+                  <li className={newPass && newPass === confirm ? 'text-green-500' : ''}>{t('• Las contraseñas coinciden', '• As senhas coincidem', '• Passwords match')}</li>
                 </ul>
 
                 {error && (
@@ -210,7 +211,7 @@ export default function CambiarContrasenaPage() {
                   disabled={submitting || !current || !newPass || !confirm}
                   className="w-full py-2.5 rounded-lg bg-[#FFFD02] hover:bg-[#E5EB00] text-black text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  {submitting ? t('Cambiando...', 'Mudando...') : t('Cambiar contraseña', 'Mudar senha')}
+                  {submitting ? t('Cambiando...', 'Mudando...', 'Changing...') : t('Cambiar contraseña', 'Mudar senha', 'Change password')}
                 </button>
               </form>
           </div>

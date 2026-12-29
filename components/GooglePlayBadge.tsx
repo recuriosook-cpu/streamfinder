@@ -37,7 +37,8 @@ import { playUrl, type MarcaTienda } from '@/lib/tiendas'
  *     transparente el dibujo queda cerca de 54px. Con aire sobre el mínimo.
  *
  * Si algún día hay que cambiarlo, se baja de nuevo el oficial; no se edita este
- * PNG. En portugués, hasta bajar el oficial en ese idioma, va este mismo con el
+ * PNG. En inglés va el oficial en_us (`google-play-badge-en.png`, mismas
+ * medidas). En portugués, hasta bajar el oficial en ese idioma, va este mismo con el
  * nombre accesible en portugués.
  *
  * ── Los dos lugares donde se usa ───────────────────────────────────────────
@@ -102,7 +103,7 @@ export function GooglePlayBadge({ ancho = ANCHO_POR_DEFECTO, onClick, marca, hre
       href={href ?? playUrl(marca)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={t('Conseguilo en Google Play', 'Disponível no Google Play')}
+      aria-label={t('Conseguilo en Google Play', 'Disponível no Google Play', 'Get it on Google Play')}
       onClick={() => {
         if (onClick) {
           onClick()
@@ -119,8 +120,8 @@ export function GooglePlayBadge({ ancho = ANCHO_POR_DEFECTO, onClick, marca, hre
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/google-play-badge.png"
-        alt={t('Conseguilo en Google Play', 'Disponível no Google Play')}
+        src={t('/google-play-badge.png', '/google-play-badge.png', '/google-play-badge-en.png')}
+        alt={t('Conseguilo en Google Play', 'Disponível no Google Play', 'Get it on Google Play')}
         width={BADGE_W}
         height={BADGE_H}
         style={{ width: ancho, height: 'auto' }}

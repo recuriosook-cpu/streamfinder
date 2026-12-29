@@ -39,7 +39,8 @@ export default function GenteConTuGusto() {
       <p className="mb-6 text-xs text-[#A0A0B0]">
         {t(
           <>Calificá {faltan} {faltan === 1 ? 'título más' : 'títulos más'} y te mostramos gente con tu gusto.</>,
-          <>Dê nota a mais {faltan} {faltan === 1 ? 'título' : 'títulos'} e mostramos gente com o seu gosto.</>,
+          <>Dê nota a mais {faltan} {faltan === 1 ? t('título', 'título', 'title') : t('títulos', 'títulos', 'titles')} e mostramos gente com o seu gosto.</>,
+          <>Rate {faltan} more {faltan === 1 ? 'title' : 'titles'} and we&apos;ll show you people who share your taste.</>,
         )}
       </p>
     ) : null
@@ -47,7 +48,7 @@ export default function GenteConTuGusto() {
 
   return (
     <section className="mb-8">
-      <h2 className="mb-3 text-sm font-semibold text-white">{t('Gente con tu gusto', 'Gente com o seu gosto')}</h2>
+      <h2 className="mb-3 text-sm font-semibold text-white">{t('Gente con tu gusto', 'Gente com o seu gosto', 'People with your taste')}</h2>
       <div className="flex gap-3 overflow-x-auto pb-2">
         {gente.map(p => (
           <div key={p.id} className="w-56 shrink-0 rounded-2xl border border-[#2A2A3A] bg-[#13131A] p-3">
@@ -60,7 +61,7 @@ export default function GenteConTuGusto() {
               <img src={p.avatarUrl} alt="" className="h-11 w-11 rounded-full object-cover" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-white hover:underline">@{p.username}</p>
-                <p className="text-xs font-bold text-[#FFFD02]">{t('Coinciden en', 'Vocês combinam')} {p.porcentaje}%</p>
+                <p className="text-xs font-bold text-[#FFFD02]">{t('Coinciden en', 'Vocês combinam', 'Taste match:')} {p.porcentaje}%</p>
               </div>
             </Link>
             <div className="mt-3 flex gap-1.5">

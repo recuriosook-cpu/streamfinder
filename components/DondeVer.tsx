@@ -48,7 +48,7 @@ export default function DondeVer({ titulo, tipo, results, estreno, idioma = 'es'
           {pt ? 'Veja mais em' : 'Más para ver en'}{' '}
           {conPagina.map((p, i) => (
             <span key={p.slug}>
-              {i > 0 && (i === conPagina.length - 1 ? tr(idioma, ' y ', ' e ') : ', ')}
+              {i > 0 && (i === conPagina.length - 1 ? tr(idioma, ' y ', ' e ', ' and ') : ', ')}
               <Link prefetch={false} href={`/platform/${p.slug}`} className="text-white underline decoration-[#2A2A3A] underline-offset-2 hover:text-[#FFFD02]">{p.nombre}</Link>
             </span>
           ))}

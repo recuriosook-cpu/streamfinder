@@ -1,6 +1,7 @@
 import { tr, type Idioma } from '@/lib/idioma'
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+const MESES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MESES_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 /**
@@ -31,8 +32,9 @@ export function formatNotifTime(iso: string | null, idioma: Idioma = 'es'): stri
 
   const ayer = new Date(hoy)
   ayer.setDate(ayer.getDate() - 1)
-  if (d >= ayer) return `${tr(idioma, 'Ayer', 'Ontem')} ${hora}`
+  if (d >= ayer) return `${tr(idioma, 'Ayer', 'Ontem', 'Yesterday')} ${hora}`
 
   const anio = d.getFullYear() === hoy.getFullYear() ? '' : ` ${d.getFullYear()}`
+  if (idioma === 'en') return `${MESES_EN[d.getMonth()]} ${d.getDate()}${anio && `,${anio}`}, ${hora}`
   return `${d.getDate()} ${tr(idioma, MESES, MESES_PT)[d.getMonth()]}${anio} ${hora}`
 }

@@ -38,17 +38,17 @@ export default function ActorFilmography({ credits }: Props) {
   }
 
   const tabs: { key: Filter; label: string; count: number }[] = [
-    { key: 'all',   label: t('Todo', 'Tudo'),      count: credits.length },
-    { key: 'movie', label: t('Películas', 'Filmes'), count: movies.length  },
-    { key: 'tv',    label: t('Series', 'Séries'),    count: series.length  },
+    { key: 'all',   label: t('Todo', 'Tudo', 'All'),      count: credits.length },
+    { key: 'movie', label: t('Películas', 'Filmes', 'Movies'), count: movies.length  },
+    { key: 'tv',    label: t('Series', 'Séries', 'Shows'),    count: series.length  },
   ]
 
   return (
     <section>
       <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
         <h2 className="text-xl font-bold">
-          {t('Filmografía', 'Filmografia')}
-          <span className="ml-2 text-sm font-normal text-[#A0A0B0]">{visible.length} {visible.length === 1 ? t('títulos', 'título') : 'títulos'}</span>
+          {t('Filmografía', 'Filmografia', 'Filmography')}
+          <span className="ml-2 text-sm font-normal text-[#A0A0B0]">{visible.length} {visible.length === 1 ? t('títulos', 'título', 'title') : t('títulos', 'títulos', 'titles')}</span>
         </h2>
 
         {/* Filter tabs */}
@@ -75,13 +75,13 @@ export default function ActorFilmography({ credits }: Props) {
       </div>
 
       {visible.length === 0 ? (
-        <p className="text-[#A0A0B0] text-sm py-4">{t('Sin títulos en esta categoría.', 'Nenhum título nesta categoria.')}</p>
+        <p className="text-[#A0A0B0] text-sm py-4">{t('Sin títulos en esta categoría.', 'Nenhum título nesta categoria.', 'No titles in this category.')}</p>
       ) : (
         <div className="relative group/filmography">
           <button
             onClick={() => scroll('left')}
             className="hidden md:flex absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 z-10 w-8 h-8 rounded-full bg-[#1C1C27] border border-[#2A2A3A] items-center justify-center text-white hover:bg-zinc-700 transition-all opacity-0 group-hover/filmography:opacity-100"
-            aria-label="Anterior"
+            aria-label={t('Anterior', 'Anterior', 'Previous')}
           >
             <ChevronLeft size={16} />
           </button>
@@ -109,7 +109,7 @@ export default function ActorFilmography({ credits }: Props) {
                         ? { backgroundColor: '#2563eb', color: '#fff' }
                         : { backgroundColor: '#FFFD02', color: '#000' }}
                     >
-                      {credit.media_type === 'movie' ? t('Peli', 'Filme') : t('Serie', 'Série')}
+                      {credit.media_type === 'movie' ? t('Peli', 'Filme', 'Movie') : t('Serie', 'Série', 'Show')}
                     </span>
                   </div>
                   <p className="text-xs font-medium text-white leading-tight line-clamp-2 group-hover:text-zinc-300 transition-colors">
@@ -129,7 +129,7 @@ export default function ActorFilmography({ credits }: Props) {
           <button
             onClick={() => scroll('right')}
             className="hidden md:flex absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 z-10 w-8 h-8 rounded-full bg-[#1C1C27] border border-[#2A2A3A] items-center justify-center text-white hover:bg-zinc-700 transition-all opacity-0 group-hover/filmography:opacity-100"
-            aria-label={t('Siguiente', 'Próximo')}
+            aria-label={t('Siguiente', 'Próximo', 'Next')}
           >
             <ChevronRight size={16} />
           </button>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-import { COUNTRIES, countryName } from '@/lib/countries'
+import { COUNTRIES, countryName, enPaisEn } from '@/lib/countries'
 import { useIdioma, useTr } from '@/components/useIdioma'
 import { FlagCircle } from '@/components/CountrySelector'
 import ProviderBadge from '@/components/ProviderBadge'
@@ -341,7 +341,7 @@ export default function VpnSuggestion({ results, country, mediaType, mediaId }: 
           label={
             <>
               <FlagCircle code={code} size={18} />
-              {t(`Disponible en ${countryName(code)}`, `Disponível: ${countryName(code, idioma)}`, `Available in ${countryName(code, idioma)}`)}
+              {t(`Disponible en ${countryName(code)}`, `Disponível: ${countryName(code, idioma)}`, `Available ${enPaisEn(code)}`)}
             </>
           }
         />

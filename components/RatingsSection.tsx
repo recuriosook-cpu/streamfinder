@@ -117,8 +117,8 @@ export default function RatingsSection({ tmdbScore, tmdbVotes, omdb: omdbServido
 
   const fmtVotes = (n: number) => {
     const votos = t('votos', 'votos', 'votes')
-    return n >= 1_000_000 ? `${t(`${(n / 1_000_000).toFixed(1)}M`, `${(n / 1_000_000).toFixed(1).replace('.', ',')} mi`)} ${votos}`
-      : n >= 1_000 ? `${Math.round(n / 1_000)}${t('K', ' mil')} ${votos}`
+    return n >= 1_000_000 ? `${t(`${(n / 1_000_000).toFixed(1)}M`, `${(n / 1_000_000).toFixed(1).replace('.', ',')} mi`, `${(n / 1_000_000).toFixed(1)}M`)} ${votos}`
+      : n >= 1_000 ? `${Math.round(n / 1_000)}${t('K', ' mil', 'K')} ${votos}`
       : `${n} ${votos}`
   }
 
@@ -156,7 +156,7 @@ export default function RatingsSection({ tmdbScore, tmdbVotes, omdb: omdbServido
         {/* IMDb */}
         {imdbNum !== null && !isNaN(imdbNum) && imdbNum > 0 && (
           <ScoreCircle
-            score={t(imdbScore!, imdbScore!.replace('.', ','))}
+            score={t(imdbScore!, imdbScore!.replace('.', ','), imdbScore!)}
             pct={imdbNum / 10}
             color={scoreColor(imdbNum / 10)}
             label="IMDb"

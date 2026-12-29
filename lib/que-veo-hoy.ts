@@ -539,7 +539,7 @@ export async function queVeoHoy(
 
   // "Porque você gostou de X": la calificación guarda el título en el idioma en
   // que se puso, casi siempre castellano. Son 4 como mucho.
-  if (opts.idioma === 'pt') {
+  if (opts.idioma && opts.idioma !== 'es') {
     await Promise.all(resultados.map(async r => {
       const s = r.porque ? semillas.find(x => x.titulo === r.porque) : undefined
       if (!s) return

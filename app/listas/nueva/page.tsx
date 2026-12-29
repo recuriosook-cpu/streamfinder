@@ -143,7 +143,7 @@ function NuevaListaContent() {
       if (items.length > 0) {
         await supabase.from('list_items').insert(items.map(it => ({ list_id: editId, ...it })))
       }
-      toast.success(t('Lista actualizada', 'Lista atualizada'))
+      toast.success(t('Lista actualizada', 'Lista atualizada', 'List updated'))
       router.push(`/listas/${editId}`)
     } else {
       const { data, error } = await supabase.from('lists')
@@ -153,7 +153,7 @@ function NuevaListaContent() {
       if (data && items.length > 0) {
         await supabase.from('list_items').insert(items.map(it => ({ list_id: data.id, ...it })))
       }
-      toast.success(t('Lista creada', 'Lista criada'))
+      toast.success(t('Lista creada', 'Lista criada', 'List created'))
       router.push(data ? `/listas/${data.id}` : '/listas')
     }
     setSaving(false)
@@ -168,23 +168,23 @@ function NuevaListaContent() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
       <button onClick={() => router.back()} className="inline-flex items-center gap-1.5 text-[#A0A0B0] hover:text-white mb-6 transition-colors text-sm">
-        <ArrowLeft size={15} /> {t('Volver', 'Voltar')}
+        <ArrowLeft size={15} /> {t('Volver', 'Voltar', 'Back')}
       </button>
 
-      <h1 className="text-2xl font-bold text-white mb-8">{editId ? t('Editar lista', 'Editar lista') : t('Crear lista', 'Criar lista')}</h1>
+      <h1 className="text-2xl font-bold text-white mb-8">{editId ? t('Editar lista', 'Editar lista', 'Edit list') : t('Crear lista', 'Criar lista', 'Create list')}</h1>
 
       <div className="space-y-5">
         {/* Title */}
         <div>
-          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">Título *</label>
-          <input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('El nombre de tu lista', 'O nome da sua lista')}
+          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">{t('Título *', 'Título *', 'Title *')}</label>
+          <input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('El nombre de tu lista', 'O nome da sua lista', "Your list's name")}
             className="w-full bg-[#13131A] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-xl px-4 py-3 text-white text-sm outline-none transition-colors" />
         </div>
 
         {/* Description */}
         <div>
-          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">{t('Descripción', 'Descrição')}</label>
-          <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder={t('¿De qué trata esta lista?', 'Sobre o que é esta lista?')} rows={3}
+          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">{t('Descripción', 'Descrição', 'Description')}</label>
+          <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder={t('¿De qué trata esta lista?', 'Sobre o que é esta lista?', "What's this list about?")} rows={3}
             className="w-full bg-[#13131A] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-xl px-4 py-3 text-white text-sm outline-none resize-none transition-colors" />
         </div>
 
@@ -204,7 +204,7 @@ function NuevaListaContent() {
           <div className="flex gap-2">
             <input value={tagInput} onChange={e => setTagInput(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }}
-              placeholder={t('Agregar tag (Enter para confirmar)', 'Adicionar tag (Enter para confirmar)')}
+              placeholder={t('Agregar tag (Enter para confirmar)', 'Adicionar tag (Enter para confirmar)', 'Add tag (press Enter to confirm)')}
               className="flex-1 bg-[#13131A] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-xl px-4 py-2.5 text-white text-sm outline-none transition-colors" />
             <button onClick={addTag} className="px-3 py-2 rounded-xl border border-[#2A2A3A] hover:border-[#FFFD02] text-[#A0A0B0] hover:text-white transition-all">
               <Plus size={16} />
@@ -219,16 +219,16 @@ function NuevaListaContent() {
             className={`w-10 h-6 rounded-full transition-all relative ${isPublic ? 'bg-[#FFFD02]' : 'bg-[#1C1C27]'}`}>
             <div className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-all ${isPublic ? 'left-5' : 'left-1'}`} />
           </button>
-          <span className="text-sm text-[#A0A0B0]">{isPublic ? 'Lista pública' : 'Lista privada'}</span>
+          <span className="text-sm text-[#A0A0B0]">{isPublic ? t('Lista pública', 'Lista pública', 'Public list') : t('Lista privada', 'Lista privada', 'Private list')}</span>
         </div>
 
         {/* Search movies/series */}
         <div>
-          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">{t('Agregar títulos', 'Adicionar títulos')}</label>
+          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">{t('Agregar títulos', 'Adicionar títulos', 'Add titles')}</label>
           <div className="relative">
             <div className="flex items-center gap-2 bg-[#13131A] border border-[#2A2A3A] focus-within:border-[#FFFD02] rounded-xl px-4 py-3 transition-colors">
               <Search size={15} className="text-[#A0A0B0] shrink-0" />
-              <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Buscar película o serie...', 'Buscar filme ou série...')}
+              <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Buscar película o serie...', 'Buscar filme ou série...', 'Search for a movie or show...')}
                 className="bg-transparent text-sm text-white placeholder-zinc-600 outline-none flex-1" />
               {searchLoading && <div className="w-4 h-4 border-2 border-[#A0A0B0] border-t-transparent rounded-full animate-spin shrink-0" />}
             </div>
@@ -245,9 +245,9 @@ function NuevaListaContent() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-white truncate">{r.title}</p>
-                        <p className="text-xs text-[#A0A0B0]">{r.year} · {r.media_type === 'movie' ? t('Película', 'Filme') : t('Serie', 'Série')}</p>
+                        <p className="text-xs text-[#A0A0B0]">{r.year} · {r.media_type === 'movie' ? t('Película', 'Filme', 'Movie') : t('Serie', 'Série', 'Show')}</p>
                       </div>
-                      {already ? <span className="text-xs text-[#A0A0B0]">{t('Agregada', 'Adicionado')}</span> : <Plus size={14} className="text-[#A0A0B0]" />}
+                      {already ? <span className="text-xs text-[#A0A0B0]">{t('Agregada', 'Adicionado', 'Added')}</span> : <Plus size={14} className="text-[#A0A0B0]" />}
                     </button>
                   )
                 })}
@@ -259,7 +259,7 @@ function NuevaListaContent() {
         {/* Items list */}
         {items.length > 0 && (
           <div>
-            <p className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider mb-3">{items.length} {items.length === 1 ? 'título' : 'títulos'}</p>
+            <p className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider mb-3">{items.length} {items.length === 1 ? t('título', 'título', 'title') : t('títulos', 'títulos', 'titles')}</p>
             <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
               {items.map((item, idx) => (
                 <div key={`${item.media_type}-${item.media_id}`}
@@ -288,13 +288,13 @@ function NuevaListaContent() {
         {/* Save */}
         <div className="flex gap-3 pt-2">
           <button onClick={() => router.back()} className="px-6 py-3 rounded-xl border border-[#2A2A3A] text-[#A0A0B0] hover:text-white text-sm transition-colors">
-            Cancelar
+            {t('Cancelar', 'Cancelar', 'Cancel')}
           </button>
           <button onClick={save} disabled={!title.trim() || saving}
             className="flex-1 py-3 rounded-xl bg-[#FFFD02] hover:bg-[#E5EB00] disabled:opacity-40 text-black text-sm font-semibold transition-colors">
             {saving
-              ? <span className="flex items-center justify-center gap-2"><span className="w-4 h-4 border-2 border-black/20 border-t-black rounded-full animate-spin" /> {t('Guardando...', 'Salvando...')}</span>
-              : editId ? t('Guardar cambios', 'Salvar alterações') : t('Crear lista', 'Criar lista')
+              ? <span className="flex items-center justify-center gap-2"><span className="w-4 h-4 border-2 border-black/20 border-t-black rounded-full animate-spin" /> {t('Guardando...', 'Salvando...', 'Saving...')}</span>
+              : editId ? t('Guardar cambios', 'Salvar alterações', 'Save changes') : t('Crear lista', 'Criar lista', 'Create list')
             }
           </button>
         </div>

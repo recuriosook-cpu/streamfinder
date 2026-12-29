@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { esResenaIndexable } from '@/lib/ficha-indexable'
 import { itunesPara } from '@/lib/tiendas'
-import { conIdioma, tr, type Idioma } from '@/lib/idioma'
+import { conIdioma, tr, localeOg, type Idioma } from '@/lib/idioma'
 import { textoDeResena } from '@/lib/ferlage'
 import { ponerPortugues } from '@/lib/resenas-pt'
 import ReviewPageClient from './ReviewPageClient'
@@ -57,12 +57,12 @@ export async function metadataResena(id: string, idioma: Idioma): Promise<Metada
 
   const title       = `${stars} ${review.title} — Glynbox`.trim()
   const description = textoDeResena(review, idioma)?.slice(0, 160)
-    ?? tr(idioma, `Reseña de ${review.title} en Glynbox`, `Resenha de ${review.title} no Glynbox`)
+    ?? tr(idioma, `Reseña de ${review.title} en Glynbox`, `Resenha de ${review.title} no Glynbox`, `Review of ${review.title} on Glynbox`)
   const url         = `https://www.glynbox.com${conIdioma(idioma, `/review/${id}`)}`
 
   return {
     // Corta o importada de Letterboxd: fuera del índice, pero Google sigue los links.
-    ...((idioma === 'pt' || !esResenaIndexable(review)) && { robots: { index: false, follow: true } }),
+    ...((idioma !== 'es' || !esResenaIndexable(review)) && { robots: { index: false, follow: true } }),
     title,
     description,
     openGraph: {
@@ -74,7 +74,7 @@ export async function metadataResena(id: string, idioma: Idioma): Promise<Metada
       url,
       type:        'article',
       siteName:    'Glynbox',
-      ...(idioma === 'pt' && { locale: 'pt_BR' }),
+      ...localeOg(idioma),
     },
     alternates: { canonical: url },
     itunes: itunesPara(`/review/${id}`),
@@ -131,7 +131,7 @@ export default async function PaginaResena({ id, idioma }: { id: string; idioma:
       review={{
         id:                review.id,
         authorId:          review.user_id,
-        authorUsername:    profileRes.data?.username    ?? tr(idioma, 'Usuario', 'Usuário'),
+        authorUsername:    profileRes.data?.username    ?? tr(idioma, 'Usuario', 'Usuário', 'User'),
         authorDisplayName: profileRes.data?.display_name ?? null,
         authorAvatarUrl:   profileRes.data?.avatar_url   ?? null,
         mediaId:           review.media_id,

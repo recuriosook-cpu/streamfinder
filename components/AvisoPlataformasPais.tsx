@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase'
 import { useCountry } from '@/context/CountryContext'
-import { countryName } from '@/lib/countries'
+import { countryName, enPaisEn } from '@/lib/countries'
 import { useIdioma, useTr } from '@/components/useIdioma'
 import { enumerarEn, sinIdioma } from '@/lib/idioma'
 import PlatformPicker, { alternarPlataforma } from '@/components/PlatformPicker'
@@ -85,7 +85,7 @@ export default function AvisoPlataformasPais() {
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="aviso-plataformas-titulo">
       <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-[#2A2A3A] bg-[#13131A] p-5">
-        <h2 id="aviso-plataformas-titulo" className="text-lg font-bold text-white">{t<ReactNode>(<>Tus plataformas en {pais}</>, <>Suas plataformas: {pais}</>, `Your services in ${pais}`)}</h2>
+        <h2 id="aviso-plataformas-titulo" className="text-lg font-bold text-white">{t<ReactNode>(<>Tus plataformas en {pais}</>, <>Suas plataformas: {pais}</>, `Your services ${enPaisEn(aviso.pais)}`)}</h2>
         {idioma === 'pt' ? (
           <p className="mt-1 text-sm leading-relaxed text-[#A0A0B0]">
             {aviso.faltan.length > 0 ? enumerarEn(aviso.faltan, 'pt') : 'Algumas das suas plataformas'}{' '}
@@ -93,8 +93,8 @@ export default function AvisoPlataformasPais() {
           </p>
         ) : idioma === 'en' ? (
           <p className="mt-1 text-sm leading-relaxed text-[#A0A0B0]">
-            {aviso.faltan.length > 0 ? juntarNombres(aviso.faltan) : 'Some of your services'}{' '}
-            {plural || aviso.faltan.length === 0 ? "aren't" : "isn't"} available in {pais}. Pick the ones you have here.
+            {aviso.faltan.length > 0 ? enumerarEn(aviso.faltan, 'en') : 'Some of your services'}{' '}
+            {plural || aviso.faltan.length === 0 ? "aren't" : "isn't"} available {enPaisEn(aviso.pais)}. Pick the ones you have here.
           </p>
         ) : (
           <p className="mt-1 text-sm leading-relaxed text-[#A0A0B0]">

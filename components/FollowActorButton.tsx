@@ -77,7 +77,7 @@ export default function FollowActorButton({ actorId, actorName, actorPhoto }: Pr
       }`}
     >
       <Heart size={14} fill={following ? 'currentColor' : 'none'} />
-      {following ? t('Siguiendo', 'Seguindo') : t('Seguir', 'Seguir')}
+      {following ? t('Siguiendo', 'Seguindo', 'Following') : t('Seguir', 'Seguir', 'Follow')}
     </button>
   )
 }

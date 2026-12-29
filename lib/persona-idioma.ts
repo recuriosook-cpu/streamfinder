@@ -4,7 +4,7 @@ import { idiomaTmdb, type Idioma } from '@/lib/idioma'
 
 /**
  * Lo que comparten las páginas de actor y de director (`app/actor/[id]/ficha.tsx`
- * y `app/director/[id]/ficha.tsx`) para salir en castellano o en portugués.
+ * y `app/director/[id]/ficha.tsx`) para salir en castellano, en portugués o en inglés.
  */
 
 /**
@@ -23,10 +23,14 @@ export async function datosDePersona(id: number, idioma: Idioma): Promise<any> {
   }
 }
 
-/** "3 de noviembre de 1970" ("3 de novembro de 1970"). */
+/** "3 de noviembre de 1970" ("3 de novembro de 1970", "November 3, 1970"). */
 export function fechaDePersona(dateStr: string | null | undefined, idioma: Idioma): string {
   if (!dateStr) return ''
   const [year, month, day] = dateStr.split('-')
+  if (idioma === 'en') {
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    return `${months[parseInt(month) - 1]} ${parseInt(day)}, ${year}`
+  }
   const months = idioma === 'pt'
     ? ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
     : ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']

@@ -110,6 +110,11 @@ export function countryName(code: string, idioma: Idioma = 'es'): string {
   }
 }
 
+/** El país en una frase en inglés: "in the United States", "in Mexico". */
+export function enPaisEn(code: string): string {
+  return `in ${/^(US|GB|NL|DO|BS|TC)$/.test(code) ? 'the ' : ''}${countryName(code, 'en')}`
+}
+
 export function getCountry(code: string): Country {
   return COUNTRIES.find(c => c.code === code) ?? COUNTRIES[0]
 }

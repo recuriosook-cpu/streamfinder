@@ -40,8 +40,13 @@ function AOtroIdioma({ a, href, className, children }: {
   className: string
   children: React.ReactNode
 }) {
+  // Con lo que haya en la dirección (`?q=` en la búsqueda), que en el servidor no se sabe.
+  const elegir = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    recordarIdioma(a)
+    e.currentTarget.href = href + window.location.search + window.location.hash
+  }
   return (
-    <a href={href} hrefLang={LANG[a]} lang={LANG[a]} onClick={() => recordarIdioma(a)} onAuxClick={() => recordarIdioma(a)} className={className}>
+    <a href={href} hrefLang={LANG[a]} lang={LANG[a]} onClick={elegir} onAuxClick={elegir} className={className}>
       {children}
     </a>
   )

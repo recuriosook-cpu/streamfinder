@@ -272,7 +272,7 @@ async function elegirDia1(
       const id = proveedores[i].find(p => plataformas.has(p))
       if (id === undefined) continue
       const c = candidatos[i]
-      const plataforma = plataformas.get(id) || tr(idioma, 'tus plataformas', 'suas plataformas')
+      const plataforma = plataformas.get(id) || tr(idioma, 'tus plataformas', 'suas plataformas', 'your services')
       const porNombre = (idioma === 'es' ? semilla.title?.trim() : null)
         || (await tmdb.nombre(tipo, semilla.media_id, idioma))
         || semilla.title?.trim()

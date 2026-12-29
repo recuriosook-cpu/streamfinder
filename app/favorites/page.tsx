@@ -61,15 +61,15 @@ export default function FavoritesPage() {
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="flex items-center gap-3 mb-8">
         <Heart size={24} className="text-red-500" fill="currentColor" />
-        <h1 className="text-2xl font-bold">{t('Mis Favoritos', 'Meus favoritos')}</h1>
+        <h1 className="text-2xl font-bold">{t('Mis Favoritos', 'Meus favoritos', 'My Favorites')}</h1>
       </div>
 
       {favorites.length === 0 ? (
         <div className="text-center py-20">
           <Heart size={48} className="mx-auto text-zinc-700 mb-4" />
-          <p className="text-[#A0A0B0] text-lg mb-4">{t('No tenés favoritos guardados todavía', 'Você ainda não tem favoritos salvos')}</p>
+          <p className="text-[#A0A0B0] text-lg mb-4">{t('No tenés favoritos guardados todavía', 'Você ainda não tem favoritos salvos', "You don't have any favorites yet")}</p>
           <Link href="/" className="inline-flex items-center gap-2 bg-[#FFFD02] hover:bg-[#E5EB00] text-black px-4 py-2 rounded-lg transition-colors">
-            {t('Explorar contenido', 'Explorar conteúdo')}
+            {t('Explorar contenido', 'Explorar conteúdo', 'Browse titles')}
           </Link>
         </div>
       ) : (
@@ -87,7 +87,7 @@ export default function FavoritesPage() {
               <button
                 onClick={() => removeFavorite(fav.id)}
                 className="absolute top-2 left-2 bg-red-600 hover:bg-red-700 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
-                title={t('Eliminar de favoritos', 'Remover dos favoritos')}
+                title={t('Eliminar de favoritos', 'Remover dos favoritos', 'Remove from favorites')}
               >
                 <Heart size={12} fill="currentColor" />
               </button>

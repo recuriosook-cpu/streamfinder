@@ -28,8 +28,8 @@ interface Props {
 export default function CompletarPerfil({ avatarUrl, displayName, bio, onCompletar }: Props) {
   const t = useTr()
   const pasos = [
-    { listo: lleno(avatarUrl), texto: 'Foto' },
-    { listo: lleno(displayName), texto: t('Nombre visible', 'Nome de exibição') },
+    { listo: lleno(avatarUrl), texto: t('Foto', 'Foto', 'Photo') },
+    { listo: lleno(displayName), texto: t('Nombre visible', 'Nome de exibição', 'Display name') },
     { listo: lleno(bio), texto: 'Bio' },
   ]
   const hechos = pasos.filter(p => p.listo).length
@@ -37,8 +37,8 @@ export default function CompletarPerfil({ avatarUrl, displayName, bio, onComplet
   return (
     <section className="rounded-2xl border border-[#2A2A3A] bg-[#13131A] p-4">
       <div className="flex items-center justify-between">
-        <p className="text-base font-bold text-white">{t('Completá tu perfil', 'Complete seu perfil')}</p>
-        <p className="text-xs font-bold text-[#FFFD02]">{hechos} de 3</p>
+        <p className="text-base font-bold text-white">{t('Completá tu perfil', 'Complete seu perfil', 'Complete your profile')}</p>
+        <p className="text-xs font-bold text-[#FFFD02]">{hechos} {t('de', 'de', 'of')} 3</p>
       </div>
       <div className="mt-3 flex gap-1">
         {[0, 1, 2].map(i => (
@@ -59,6 +59,7 @@ export default function CompletarPerfil({ avatarUrl, displayName, bio, onComplet
           {PUNTOS_PERFIL_COMPLETO} puntos.</>,
           <>Com foto, você aparece em &quot;Gente com o seu gosto&quot; e fica mais fácil que te sigam. Complete e ganhe{' '}
           {PUNTOS_PERFIL_COMPLETO} pontos.</>,
+          <>With a photo, you&apos;ll show up in &quot;People with your taste&quot; and it&apos;s easier for people to follow you. Complete it and earn{' '}{PUNTOS_PERFIL_COMPLETO} points.</>,
         )}
       </p>
       <button
@@ -66,7 +67,7 @@ export default function CompletarPerfil({ avatarUrl, displayName, bio, onComplet
         onClick={onCompletar}
         className="mt-3 rounded-full bg-[#FFFD02] px-4 py-2 text-sm font-bold text-black hover:bg-[#E5EB00]"
       >
-        Completar
+        {t('Completar', 'Completar', 'Complete')}
       </button>
     </section>
   )

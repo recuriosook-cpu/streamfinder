@@ -2,25 +2,23 @@ import type { NextConfig } from "next";
 import withPWA from "@ducanh2912/next-pwa";
 import createMDX from "@next/mdx";
 import { PAGINAS_ESTRENOS } from "./lib/estrenos-paginas";
-import { COOKIE_IDIOMA, SECCIONES_PT, type Idioma } from "./lib/idioma";
+import { COOKIE_IDIOMA, SECCIONES, type Idioma } from "./lib/idioma";
 
 /**
- * Las páginas con versión en portugués, como `source`: la portada y todas las
- * secciones. `auth` va sola (`/auth/callback` no es una página) y en `guias`
- * quedan afuera las imágenes de `public/guias`.
+ * Las páginas con versión en portugués y en inglés, como `source`: la portada
+ * y todas las secciones. `auth` va sola (`/auth/callback` no es una página) y
+ * en `guias` quedan afuera las imágenes de `public/guias`.
  */
-const RUTAS_CON_PT = [
-  { source: '/', destination: '/pt' },
-  { source: `/:seccion(${SECCIONES_PT.join('|')})`, destination: '/pt/:seccion' },
-  { source: '/guias/:slug([^/.]+)', destination: '/pt/guias/:slug' },
-  { source: `/:seccion(${SECCIONES_PT.filter(s => s !== 'auth' && s !== 'guias').join('|')})/:resto+`, destination: '/pt/:seccion/:resto+' },
+const rutasA = (pre: '/pt' | '/en') => [
+  { source: '/', destination: pre },
+  { source: `/:seccion(${SECCIONES.join('|')})`, destination: `${pre}/:seccion` },
+  { source: '/guias/:slug([^/.]+)', destination: `${pre}/guias/:slug` },
+  { source: `/:seccion(${SECCIONES.filter(s => s !== 'auth' && s !== 'guias').join('|')})/:resto+`, destination: `${pre}/:seccion/:resto+` },
 ]
 
-/** Las páginas con versión en inglés (las de `ES_A_EN` en lib/idioma.ts), en castellano y en inglés. */
-const RUTAS_CON_EN = [
+/** Las que en inglés tienen otro nombre (las de `ES_A_EN` en lib/idioma.ts). Van antes que las generales. */
+const CON_NOMBRE_EN = [
   { es: '/tv/:id(\\d+)/temporada/:n(\\d+)', en: '/en/tv/:id(\\d+)/season/:n(\\d+)' },
-  { es: '/:tipo(movie|tv)/:id(\\d+)', en: '/en/:tipo(movie|tv)/:id(\\d+)' },
-  { es: '/wrapped/:usuario/:anio(\\d{4})', en: '/en/wrapped/:usuario/:anio(\\d{4})' },
   { es: '/privacidad', en: '/en/privacy' },
   { es: '/terminos', en: '/en/terms' },
   { es: '/soporte', en: '/en/support' },
@@ -43,7 +41,7 @@ const ROBOT = '.*(?:[Bb][Oo][Tt]|[Cc]rawl|[Ss]pider|[Ss]lurp|Google-|-Google|Goo
  *      direcciones sin idioma: quien abre un link a `/pt/...` o `/en/...` ve eso.
  *
  * Vercel lo resuelve antes de la CDN, sin ejecutar una función, y la copia de
- * la CDN no cambia. Las páginas que no están en inglés quedan como estaban.
+ * la CDN no cambia.
  */
 function redireccionesDeIdioma() {
   const robot = { type: 'header' as const, key: 'user-agent', value: ROBOT }
@@ -63,16 +61,21 @@ function redireccionesDeIdioma() {
   })
   return [
     // De castellano a portugués y a inglés.
-    ...RUTAS_CON_PT.flatMap(r => [conCookie('pt', r.source, r.destination), conNavegador(r.source, r.destination, '[Pp][Tt]')]),
-    ...RUTAS_CON_EN.flatMap(r => [conCookie('en', r.es, r.en), conNavegador(r.es, r.en, '[Ee][Nn]')]),
+    ...rutasA('/pt').flatMap(r => [conCookie('pt', r.source, r.destination), conNavegador(r.source, r.destination, '[Pp][Tt]')]),
+    ...[...CON_NOMBRE_EN.map(r => ({ source: r.es, destination: r.en })), ...rutasA('/en')]
+      .flatMap(r => [conCookie('en', r.source, r.destination), conNavegador(r.source, r.destination, '[Ee][Nn]')]),
     // Desde un link en otro idioma, sólo con uno elegido (o el de la cuenta).
-    conCookie('es', '/pt', '/'),
-    conCookie('es', '/pt/:resto+', '/:resto+'),
-    ...RUTAS_CON_EN.flatMap(r => [
+    ...CON_NOMBRE_EN.flatMap(r => [
       conCookie('en', `/pt${r.es}`, r.en),
       conCookie('es', r.en, r.es),
       conCookie('pt', r.en, `/pt${r.es}`),
     ]),
+    conCookie('es', '/:idioma(pt|en)', '/'),
+    conCookie('es', '/:idioma(pt|en)/:resto+', '/:resto+'),
+    conCookie('en', '/pt', '/en'),
+    conCookie('en', '/pt/:resto+', '/en/:resto+'),
+    conCookie('pt', '/en', '/pt'),
+    conCookie('pt', '/en/:resto+', '/pt/:resto+'),
   ]
 }
 
@@ -100,8 +103,8 @@ const nextConfig: NextConfig = {
     '/': ['./content/guides/**/*'],
     '/movie/**': ['./content/guides/**/*'],
     '/tv/**': ['./content/guides/**/*'],
-    '/en/movie/**': ['./content/guides/**/*'],
-    '/en/tv/**': ['./content/guides/**/*'],
+    '/en': ['./content/guides/**/*'],
+    '/en/**': ['./content/guides/**/*'],
     '/pt': ['./content/guides/**/*'],
     '/pt/**': ['./content/guides/**/*'],
   },
@@ -120,6 +123,7 @@ const nextConfig: NextConfig = {
       },
       { source: '/siguiendo', destination: '/comunidad', permanent: true },
       { source: '/pt/siguiendo', destination: '/pt/comunidad', permanent: true },
+      { source: '/en/siguiendo', destination: '/en/comunidad', permanent: true },
       // Ids de ficha con ceros adelante (`/movie/027205`) a la URL sin ceros.
       // Acá y no en la página: el `loading.tsx` raíz hace que la página empiece
       // a mandar el HTML (con 200) antes de poder redirigir, y la redirección
@@ -128,7 +132,7 @@ const nextConfig: NextConfig = {
       { source: '/tv/:ceros(0+):id(\\d+)/temporada/:n', destination: '/tv/:id/temporada/:n', permanent: true },
       { source: '/tv/:id(\\d+)/temporada/:ceros(0+):n(\\d+)', destination: '/tv/:id/temporada/:n', permanent: true },
       // Lo mismo en las fichas en inglés.
-      { source: '/en/:tipo(movie|tv)/:ceros(0+):id(\\d+)', destination: '/en/:tipo/:id', permanent: true },
+      { source: '/en/:tipo(movie|tv|actor|director)/:ceros(0+):id(\\d+)', destination: '/en/:tipo/:id', permanent: true },
       { source: '/en/tv/:ceros(0+):id(\\d+)/season/:n', destination: '/en/tv/:id/season/:n', permanent: true },
       { source: '/en/tv/:id(\\d+)/season/:ceros(0+):n(\\d+)', destination: '/en/tv/:id/season/:n', permanent: true },
       // Y en portugués.
@@ -153,8 +157,9 @@ const nextConfig: NextConfig = {
       { source: '/:tipo(movie|tv|actor|director)/:id((?!\\d+(?:/|$))[^/]+)/:resto*', destination: '/_ficha-inexistente' },
       { source: '/tv/:id(\\d+)/temporada/:n((?!\\d+$)[^/]+)', destination: '/_ficha-inexistente' },
       // Lo mismo en las fichas en inglés.
-      { source: '/en/:tipo(movie|tv)/:id((?!\\d+$)[^/]+)', destination: '/_ficha-inexistente' },
-      { source: '/en/:tipo(movie|tv)/:id((?!\\d+(?:/|$))[^/]+)/:resto*', destination: '/_ficha-inexistente' },
+      { source: `/en/estrenos/:pagina((?!(?:${PAGINAS_ESTRENOS.map(p => `${p.plataforma.slug}/${p.pais.slug}`).join('|')})$).+)`, destination: '/_ficha-inexistente' },
+      { source: '/en/:tipo(movie|tv|actor|director)/:id((?!\\d+$)[^/]+)', destination: '/_ficha-inexistente' },
+      { source: '/en/:tipo(movie|tv|actor|director)/:id((?!\\d+(?:/|$))[^/]+)/:resto*', destination: '/_ficha-inexistente' },
       { source: '/en/tv/:id(\\d+)/season/:n((?!\\d+$)[^/]+)', destination: '/_ficha-inexistente' },
       // Y en portugués.
       { source: `/pt/estrenos/:pagina((?!(?:${PAGINAS_ESTRENOS.map(p => `${p.plataforma.slug}/${p.pais.slug}`).join('|')})$).+)`, destination: '/_ficha-inexistente' },
@@ -185,14 +190,14 @@ const nextConfig: NextConfig = {
       // sólo lo lee Vercel: no llega al navegador ni a otros CDN.
       // Las fichas en inglés (`/en/...`) y en portugués (`/pt/...`), igual.
       ...['/movie/:id(\\d+)', '/tv/:id(\\d+)', '/tv/:id(\\d+)/temporada/:n(\\d+)', '/actor/:id(\\d+)', '/director/:id(\\d+)',
-        '/en/movie/:id(\\d+)', '/en/tv/:id(\\d+)', '/en/tv/:id(\\d+)/season/:n(\\d+)',
+        '/en/movie/:id(\\d+)', '/en/tv/:id(\\d+)', '/en/tv/:id(\\d+)/season/:n(\\d+)', '/en/actor/:id(\\d+)', '/en/director/:id(\\d+)',
         '/pt/movie/:id(\\d+)', '/pt/tv/:id(\\d+)', '/pt/tv/:id(\\d+)/temporada/:n(\\d+)', '/pt/actor/:id(\\d+)', '/pt/director/:id(\\d+)'].map(source => ({
         source,
         headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=86400' }],
       })),
       // La ruleta: la lista del Top 250 cambia muy de vez en cuando. Una hora
       // en la CDN (sin ISR), lo mismo que guarda los ítems en el Data Cache.
-      ...['/ruleta', '/pt/ruleta'].map(source => ({ source, headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=3600' }] })),
+      ...['/ruleta', '/pt/ruleta', '/en/ruleta'].map(source => ({ source, headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=3600' }] })),
       // El Wrapped: 10 minutos en la CDN (sin ISR). En diciembre los datos cambian
       // mientras la gente marca lo que ve. Ver app/wrapped/[usuario]/[anio]/wrapped.tsx.
       ...['/wrapped/:usuario/:anio(\\d{4})', '/en/wrapped/:usuario/:anio(\\d{4})', '/pt/wrapped/:usuario/:anio(\\d{4})'].map(source => ({

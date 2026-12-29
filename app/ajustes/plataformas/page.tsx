@@ -14,7 +14,7 @@ import { separarElegidas } from '@/lib/plataformas-pais'
 import { nombresDePlataformas } from '@/lib/nombres-plataformas'
 import { useIdioma, useTr } from '@/components/useIdioma'
 import { enumerarEn } from '@/lib/idioma'
-import { countryName } from '@/lib/countries'
+import { countryName, enPaisEn } from '@/lib/countries'
 
 /**
  * "Mis plataformas": cambiar `profiles.favorite_platforms` después del
@@ -84,9 +84,9 @@ export default function PlataformasPage() {
       .from('profiles').update({ favorite_platforms: next.map(String) }).eq('id', userId)
     if (error) {
       setPlatforms(previas)
-      setToast(t('Error al guardar. Intentá de nuevo.', 'Não conseguimos salvar. Tente de novo.'))
+      setToast(t('Error al guardar. Intentá de nuevo.', 'Não conseguimos salvar. Tente de novo.', "Couldn't save. Please try again."))
     } else {
-      setToast(t('Guardado', 'Salvo'))
+      setToast(t('Guardado', 'Salvo', 'Saved'))
     }
     setSaving(false)
     setTimeout(() => setToast(null), 2000)
@@ -108,20 +108,21 @@ export default function PlataformasPage() {
           <Link href="/ajustes" className="text-zinc-400 hover:text-white transition-colors">
             <ArrowLeft size={20} />
           </Link>
-          <h1 className="text-2xl font-bold text-white">{t('Mis plataformas', 'Minhas plataformas')}</h1>
+          <h1 className="text-2xl font-bold text-white">{t('Mis plataformas', 'Minhas plataformas', 'My services')}</h1>
         </div>
 
         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-5">
           <div className="flex items-center justify-between gap-3 mb-4">
-            <p className="text-sm font-semibold text-white">{t('Plataformas en', 'Plataformas:')} {pais}</p>
+            <p className="text-sm font-semibold text-white">{t(`Plataformas en ${pais}`, `Plataformas: ${pais}`, `Services ${enPaisEn(country)}`)}</p>
             <CountrySelector variant="compact" align="right" />
           </div>
           {faltantes.length > 0 && (
             <p className="text-xs text-[#FFFD02] mb-4 leading-relaxed">
-              {nombresFaltantes.length > 0 ? enumerarEn(nombresFaltantes, idioma) : t('Algunas de tus plataformas', 'Algumas das suas plataformas')}{' '}
+              {nombresFaltantes.length > 0 ? enumerarEn(nombresFaltantes, idioma) : t('Algunas de tus plataformas', 'Algumas das suas plataformas', 'Some of your services')}{' '}
               {t(
                 `no ${faltantes.length === 1 ? 'está' : 'están'} en ${pais}. Elegí las que tengas acá.`,
                 `não ${faltantes.length === 1 ? 'está disponível' : 'estão disponíveis'} neste país (${pais}). Escolha as que você tem aqui.`,
+                `${faltantes.length === 1 ? "isn't" : "aren't"} available ${enPaisEn(country)}. Pick the ones you have here.`,
               )}
             </p>
           )}
@@ -129,6 +130,7 @@ export default function PlataformasPage() {
             {t(
               'Las que tenés. Con esto te decimos dónde ver cada título, te recomendamos lo que está en tus plataformas y te avisamos cuando algo de tu "Ver después" llega a una de ellas.',
               'As que você tem. Com isso mostramos onde assistir a cada título, recomendamos o que está nas suas plataformas e avisamos quando algo do seu "Ver depois" chega a uma delas.',
+              "The ones you have. We use this to show you where to watch each title, recommend what's on your services, and let you know when something on your Watchlist arrives on one of them.",
             )}
           </p>
           <PlatformPicker plataformas={lista} cargando={cargando} selected={vigentes} onToggle={handleToggle} disabled={saving} />
@@ -136,10 +138,11 @@ export default function PlataformasPage() {
 
         <p className="text-xs text-zinc-600 text-center">
           {vigentes.length === 0
-            ? t('No elegiste ninguna. Los cambios se guardan automáticamente.', 'Você não escolheu nenhuma. As alterações são salvas automaticamente.')
+            ? t('No elegiste ninguna. Los cambios se guardan automáticamente.', 'Você não escolheu nenhuma. As alterações são salvas automaticamente.', "You haven't picked any. Changes are saved automatically.")
             : t(
               `${vigentes.length} ${vigentes.length === 1 ? 'elegida' : 'elegidas'}. Los cambios se guardan automáticamente.`,
               `${vigentes.length} ${vigentes.length === 1 ? 'escolhida' : 'escolhidas'}. As alterações são salvas automaticamente.`,
+              `${vigentes.length} selected. Changes are saved automatically.`,
             )}
         </p>
       </div>

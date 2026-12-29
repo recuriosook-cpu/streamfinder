@@ -84,7 +84,7 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
   const idioma = useIdioma()
   const t = useTr()
   const lenguaje = idiomaTmdb(idioma)
-  const genreName = nombreGenero(genreId, idioma) || t('Género', 'Gênero')
+  const genreName = nombreGenero(genreId, idioma) || t('Género', 'Gênero', 'Genre')
   const emoji = GENRE_EMOJIS[genreId] ?? '🎬'
 
   const [filter, setFilter] = useState<Filter>('all')
@@ -180,9 +180,9 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
   const hasMore = filter === 'movie' ? movieHasMore : filter === 'tv' ? tvHasMore : (movieHasMore || tvHasMore)
 
   const tabs: { key: Filter; label: string; icon: React.ReactNode; count: number }[] = [
-    { key: 'all',   label: t('Todo', 'Tudo'),      icon: <LayoutGrid size={14} />, count: movies.length + tvShows.length },
-    { key: 'movie', label: t('Películas', 'Filmes'), icon: <Film size={14} />,       count: movies.length },
-    { key: 'tv',    label: t('Series', 'Séries'),    icon: <Tv size={14} />,         count: tvShows.length },
+    { key: 'all',   label: t('Todo', 'Tudo', 'All'),      icon: <LayoutGrid size={14} />, count: movies.length + tvShows.length },
+    { key: 'movie', label: t('Películas', 'Filmes', 'Movies'), icon: <Film size={14} />,       count: movies.length },
+    { key: 'tv',    label: t('Series', 'Séries', 'Shows'),    icon: <Tv size={14} />,         count: tvShows.length },
   ]
 
   return (
@@ -191,7 +191,7 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
       <div className="border-b border-[#1C1C27]">
         <div className="max-w-7xl mx-auto px-4 py-10">
           <Link href="/que-ver" className="inline-flex items-center gap-1.5 text-xs text-[#A0A0B0] hover:text-white transition-colors mb-5">
-            {t('← Volver a Qué Ver', '← Voltar para O que ver')}
+            {t('← Volver a Qué Ver', '← Voltar para O que ver', '← Back to What to Watch')}
           </Link>
           <div className="flex items-center gap-4">
             <div
@@ -201,13 +201,13 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
               {emoji}
             </div>
             <div>
-              <p className="text-xs font-semibold text-[#FFFD02] uppercase tracking-widest mb-1">{t('Género', 'Gênero')}</p>
+              <p className="text-xs font-semibold text-[#FFFD02] uppercase tracking-widest mb-1">{t('Género', 'Gênero', 'Genre')}</p>
               <h1 className="text-3xl sm:text-4xl font-bold text-white">{genreName}</h1>
               {!loading && (
                 <p className="text-sm text-[#A0A0B0] mt-1">
                   {movies.length + tvShows.length > 0
-                    ? `${movies.length} ${t('películas', 'filmes')} · ${tvShows.length} ${t('series', 'séries')}`
-                    : t('Sin resultados', 'Sem resultados')}
+                    ? `${movies.length} ${t('películas', 'filmes', 'movies')} · ${tvShows.length} ${t('series', 'séries', 'shows')}`
+                    : t('Sin resultados', 'Sem resultados', 'No results')}
                 </p>
               )}
             </div>
@@ -243,12 +243,12 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
         ) : displayItems.length === 0 ? (
           <div className="text-center py-20">
             <div className="text-5xl mb-4">{emoji}</div>
-            <p className="text-[#A0A0B0]">{t(`No encontramos títulos de ${genreName} en este momento.`, `Não encontramos títulos de ${genreName} no momento.`)}</p>
+            <p className="text-[#A0A0B0]">{t(`No encontramos títulos de ${genreName} en este momento.`, `Não encontramos títulos de ${genreName} no momento.`, `We couldn't find any ${genreName} titles right now.`)}</p>
             <Link
               href="/que-ver"
               className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold border border-[#FFFD02]/40 text-[#FFFD02] hover:bg-[#FFFD02]/10 transition-colors"
             >
-              {t('Explorar otros géneros', 'Explorar outros gêneros')}
+              {t('Explorar otros géneros', 'Explorar outros gêneros', 'Browse other genres')}
             </Link>
           </div>
         ) : (
@@ -269,7 +269,7 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
                   {loadingMore ? (
                     <span className="w-4 h-4 border-2 border-[#FFFD02] border-t-transparent rounded-full animate-spin" />
                   ) : null}
-                  {loadingMore ? t('Cargando...', 'Carregando...') : t('Ver más', 'Ver mais')}
+                  {loadingMore ? t('Cargando...', 'Carregando...', 'Loading...') : t('Ver más', 'Ver mais', 'See more')}
                 </button>
               </div>
             )}

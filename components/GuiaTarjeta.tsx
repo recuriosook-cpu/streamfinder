@@ -1,8 +1,9 @@
 import Link from '@/components/Enlace'
 import type { GuideFrontmatter } from '@/lib/guides'
+import { tr, type Idioma } from '@/lib/idioma'
 
 /** Tarjeta chica de una guía, para la portada y las fichas. Server Component: sin JS. */
-export default function GuiaTarjeta({ guia }: { guia: GuideFrontmatter }) {
+export default function GuiaTarjeta({ guia, idioma }: { guia: GuideFrontmatter; idioma: Idioma }) {
   return (
     <Link
       href={`/guias/${guia.slug}`}
@@ -32,7 +33,7 @@ export default function GuiaTarjeta({ guia }: { guia: GuideFrontmatter }) {
           {guia.title}
         </h3>
         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-400">{guia.description}</p>
-        <p className="mt-auto pt-3 text-[11px] text-zinc-500">por {guia.author}</p>
+        <p className="mt-auto pt-3 text-[11px] text-zinc-500">{tr(idioma, 'por', 'por', 'by')} {guia.author}</p>
       </div>
     </Link>
   )
