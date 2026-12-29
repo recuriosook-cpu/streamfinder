@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import Link from '@/components/Enlace'
+import { useRouter } from '@/components/useRouter'
 import { Check, Heart } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { track, registrarAlta } from '@/lib/analytics'
@@ -24,6 +24,9 @@ import {
   type TasteItem,
   type FirstRecommendation,
 } from '@/lib/onboarding'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { countryName } from '@/lib/countries'
+import { nombreGenero } from '@/app/generos/[id]/genre-constants'
 import type { User } from '@supabase/supabase-js'
 
 /**
@@ -49,20 +52,25 @@ const TOTAL_STEPS = 3
  */
 const FLUJO = 'corto'
 
+/** Sin idioma también en portugués: el panel busca esta ruta exacta. */
 const RECS_PATH = '/onboarding/recomendaciones'
 
-const COPY: { title: string; subtitle: string }[] = [
+/** Cada texto, en castellano y en portugués. */
+const COPY: { title: [string, string]; subtitle: [string, string] }[] = [
   {
-    title: '¿Dónde ves series y películas?',
-    subtitle: 'Marcá tus plataformas y te decimos dónde está cada título.',
+    title: ['¿Dónde ves series y películas?', 'Onde você vê séries e filmes?'],
+    subtitle: ['Marcá tus plataformas y te decimos dónde está cada título.', 'Marque suas plataformas e mostramos onde está cada título.'],
   },
   {
-    title: '¿Qué te gusta ver?',
-    subtitle: 'Elegí tus géneros. Podés cambiarlos cuando quieras.',
+    title: ['¿Qué te gusta ver?', 'O que você gosta de ver?'],
+    subtitle: ['Elegí tus géneros. Podés cambiarlos cuando quieras.', 'Escolha seus gêneros. Você pode mudar quando quiser.'],
   },
   {
-    title: 'Tocá las que viste y te gustaron',
-    subtitle: `Con ${TASTE_TO_CONTINUE} ya podemos recomendarte. Cuantas más, mejor.`,
+    title: ['Tocá las que viste y te gustaron', 'Toque nos que você viu e gostou'],
+    subtitle: [
+      `Con ${TASTE_TO_CONTINUE} ya podemos recomendarte. Cuantas más, mejor.`,
+      `Com ${TASTE_TO_CONTINUE} já dá para recomendar. Quanto mais, melhor.`,
+    ],
   },
 ]
 
@@ -87,6 +95,8 @@ function Spinner({ dark = false, size = 20 }: { dark?: boolean; size?: number })
 // ── Paso 2: géneros ───────────────────────────────────────────────────────────
 
 function GenresStep({ selected, onToggle }: { selected: string[]; onToggle: (name: string) => void }) {
+  const idioma = useIdioma()
+  const t = useTr()
   const ok = selected.length >= MIN_GENRES
   return (
     <div>
@@ -109,15 +119,19 @@ function GenresStep({ selected, onToggle }: { selected: string[]; onToggle: (nam
               }}
             >
               {active && <Check size={13} className="text-[#FFFD02]" />}
-              {g.name}
+              {/* En el perfil se guarda siempre el nombre en castellano. */}
+              {t(g.name, nombreGenero(g.id, idioma) || g.name)}
             </button>
           )
         })}
       </div>
       <p className="text-xs text-center mt-5" style={{ color: ok ? '#22C55E' : '#A0A0B0' }}>
         {ok
-          ? `✓ Elegiste ${selected.length} ${selected.length === 1 ? 'género' : 'géneros'}`
-          : 'Elegí al menos uno'}
+          ? t(
+            `✓ Elegiste ${selected.length} ${selected.length === 1 ? 'género' : 'géneros'}`,
+            `✓ Você escolheu ${selected.length} ${selected.length === 1 ? 'gênero' : 'gêneros'}`,
+          )
+          : t('Elegí al menos uno', 'Escolha pelo menos um')}
       </p>
     </div>
   )
@@ -135,11 +149,12 @@ function TasteGridStep({
   blocked: boolean
   onToggle: (item: TasteItem) => void
 }) {
+  const t = useTr()
   if (loading && items.length === 0) {
     return <div className="flex justify-center py-12"><Spinner /></div>
   }
   if (items.length === 0) {
-    return <p className="text-sm text-[#A0A0B0] text-center py-8">No pudimos cargar títulos. Podés seguir sin marcar nada.</p>
+    return <p className="text-sm text-[#A0A0B0] text-center py-8">{t('No pudimos cargar títulos. Podés seguir sin marcar nada.', 'Não conseguimos carregar títulos. Você pode continuar sem marcar nada.')}</p>
   }
 
   const done = selected.size >= TASTE_TO_CONTINUE
@@ -150,7 +165,7 @@ function TasteGridStep({
         style={{ color: done ? '#22C55E' : '#fff' }}
         aria-live="polite"
       >
-        {done ? `✓ ${selected.size} marcadas` : `${Math.min(selected.size, TASTE_TO_CONTINUE)} de ${TASTE_TO_CONTINUE}`}
+        {done ? t(`✓ ${selected.size} marcadas`, `✓ ${selected.size} marcados`) : `${Math.min(selected.size, TASTE_TO_CONTINUE)} de ${TASTE_TO_CONTINUE}`}
       </p>
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
         {items.map(item => {
@@ -163,7 +178,7 @@ function TasteGridStep({
               type="button"
               role="checkbox"
               aria-checked={active}
-              aria-label={`${item.title}${item.type === 'tv' ? ', serie' : ''}`}
+              aria-label={`${item.title}${item.type === 'tv' ? t(', serie', ', série') : ''}`}
               disabled={blocked}
               onClick={() => onToggle(item)}
               className="relative aspect-[2/3] rounded-[10px] overflow-hidden border-2 bg-[#1C1C27] transition-transform active:scale-95 disabled:opacity-50"
@@ -204,35 +219,36 @@ function FirstRecommendations({
   onOpen: () => void
   onFinish: () => void
 }) {
+  const t = useTr()
   const subtitle = hasPlatforms
-    ? 'Parecidas a las que marcaste, y están en tus plataformas.'
+    ? t('Parecidas a las que marcaste, y están en tus plataformas.', 'Parecidos com os que você marcou, e estão nas suas plataformas.')
     : (
       <>
-        Parecidas a las que marcaste.{' '}
+        {t('Parecidas a las que marcaste.', 'Parecidos com os que você marcou.')}{' '}
         <Link href="/ajustes/plataformas" className="text-[#FFFD02] hover:underline">
-          Elegí tus plataformas en Ajustes
+          {t('Elegí tus plataformas en Ajustes', 'Escolha suas plataformas em Ajustes')}
         </Link>{' '}
-        y te decimos dónde verlas.
+        {t('y te decimos dónde verlas.', 'e mostramos onde assistir.')}
       </>
     )
 
   return (
     <>
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 pb-6">
-        <h1 className="text-2xl font-black text-white mt-6">Tus primeras recomendaciones</h1>
+        <h1 className="text-2xl font-black text-white mt-6">{t('Tus primeras recomendaciones', 'Suas primeiras recomendações')}</h1>
         <p className="text-sm text-[#A0A0B0] leading-5 mt-1.5">{subtitle}</p>
         <div className="h-5" />
 
         {loading ? (
           <div className="flex flex-col items-center gap-3 py-12">
             <Spinner />
-            <p className="text-xs text-[#A0A0B0]">Buscando títulos para vos…</p>
+            <p className="text-xs text-[#A0A0B0]">{t('Buscando títulos para vos…', 'Procurando títulos para você…')}</p>
           </div>
         ) : items.length === 0 ? (
           <p className="text-sm text-[#A0A0B0] text-center py-8">
             {hasPlatforms
-              ? 'No encontramos títulos parecidos en tus plataformas todavía. En el inicio vas a tener más.'
-              : 'No pudimos armar recomendaciones ahora. En el inicio vas a tener más.'}
+              ? t('No encontramos títulos parecidos en tus plataformas todavía. En el inicio vas a tener más.', 'Ainda não encontramos títulos parecidos nas suas plataformas. No início você vai ter mais.')
+              : t('No pudimos armar recomendaciones ahora. En el inicio vas a tener más.', 'Não conseguimos montar recomendações agora. No início você vai ter mais.')}
           </p>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-x-2.5 gap-y-3">
@@ -243,7 +259,7 @@ function FirstRecommendations({
                   key={keyOf(item)}
                   href={`/${item.type}/${item.id}`}
                   onClick={e => { if (finishing) e.preventDefault(); else onOpen() }}
-                  aria-label={item.platform ? `${item.title}, en ${item.platform.name}` : item.title}
+                  aria-label={item.platform ? t(`${item.title}, en ${item.platform.name}`, `${item.title}, em ${item.platform.name}`) : item.title}
                   className="block transition-transform active:scale-95"
                 >
                   <div className="relative aspect-[2/3] rounded-[10px] overflow-hidden bg-[#1C1C27]">
@@ -272,7 +288,7 @@ function FirstRecommendations({
           disabled={finishing}
           className="w-full py-3.5 rounded-full bg-[#FFFD02] hover:bg-[#E5EB00] text-[#0A0A0F] font-bold text-[15px] transition-colors disabled:opacity-40 flex items-center justify-center"
         >
-          {finishing ? <Spinner dark /> : 'Ir al inicio'}
+          {finishing ? <Spinner dark /> : t('Ir al inicio', 'Ir para o início')}
         </button>
       </BottomBar>
     </>
@@ -296,7 +312,9 @@ function BottomBar({ children }: { children: React.ReactNode }) {
 export default function OnboardingPage() {
   const router = useRouter()
   const supabase = useRef(createClient()).current
-  const { country, countryData } = useCountry()
+  const idioma = useIdioma()
+  const t = useTr()
+  const { country } = useCountry()
   const { plataformas: listaPlataformas, cargando: cargandoPlataformas, fiable: plataformasFiables } = usePlataformasPais(country)
 
   const [user, setUser] = useState<User | null>(null)
@@ -407,7 +425,7 @@ export default function OnboardingPage() {
     if (step !== 3 || itemsFor === genresKey) return
     let alive = true
     setLoadingItems(true)
-    getTasteGrid(genres)
+    getTasteGrid(genres, idioma)
       .then(list => { if (alive) { setItems(list); setItemsFor(genresKey) } })
       .catch(err => {
         console.warn('[onboarding] grilla:', err)
@@ -416,7 +434,7 @@ export default function OnboardingPage() {
       })
       .finally(() => { if (alive) setLoadingItems(false) })
     return () => { alive = false }
-  }, [genres, genresKey, itemsFor, step])
+  }, [genres, genresKey, idioma, itemsFor, step])
 
   // Lo que ya tenía calificado o visto de los títulos de la grilla.
   const itemsKey = items.map(keyOf).join(',')
@@ -483,7 +501,7 @@ export default function OnboardingPage() {
       if (results.some(r => r.error)) {
         tappedHere.current.set(key, tapped)
         setMark(key, current)
-        setError('No pudimos guardar. Probá de nuevo.')
+        setError(t('No pudimos guardar. Probá de nuevo.', 'Não conseguimos salvar. Tente de novo.'))
       }
       return
     }
@@ -507,23 +525,23 @@ export default function OnboardingPage() {
     if (results[0].error) {
       tappedHere.current.delete(key)
       setMark(key, current)
-      setError('No pudimos guardar. Probá de nuevo.')
+      setError(t('No pudimos guardar. Probá de nuevo.', 'Não conseguimos salvar. Tente de novo.'))
       return
     }
     // Después del guardado: una calificación que falló no es una calificación.
     track('media_rated', { media_type: item.type, media_id: item.id, valor: TASTE_RATING })
-  }, [marks, supabase, user])
+  }, [marks, supabase, t, user])
 
   /** Las recomendaciones salen de lo marcado: lo de antes primero, lo de ahora al final. */
   const loadRecs = useCallback(() => {
     const before = visibleItems.filter(item => selected.has(keyOf(item)) && !tappedHere.current.has(keyOf(item)))
     const now = [...tappedHere.current.values()].map(entry => entry.item)
     setLoadingRecs(true)
-    getFirstRecommendations({ liked: [...before, ...now], platformIds: platforms, genreNames: genres, country })
+    getFirstRecommendations({ liked: [...before, ...now], platformIds: platforms, genreNames: genres, country, idioma })
       .then(setRecs)
       .catch(err => console.warn('[onboarding] recomendaciones:', err))
       .finally(() => setLoadingRecs(false))
-  }, [country, genres, platforms, selected, visibleItems])
+  }, [country, genres, idioma, platforms, selected, visibleItems])
 
   const handleContinue = async () => {
     if (!user) return
@@ -558,7 +576,7 @@ export default function OnboardingPage() {
       }
     } catch (err) {
       console.warn('[onboarding] guardar paso:', err)
-      setError('No pudimos guardar este paso. Probá de nuevo.')
+      setError(t('No pudimos guardar este paso. Probá de nuevo.', 'Não conseguimos salvar este passo. Tente de novo.'))
     } finally {
       setSaving(false)
     }
@@ -577,7 +595,7 @@ export default function OnboardingPage() {
     if (err) {
       setSkipping(false)
       setShowSkipConfirm(false)
-      setError('No pudimos guardar. Probá de nuevo.')
+      setError(t('No pudimos guardar. Probá de nuevo.', 'Não conseguimos salvar. Tente de novo.'))
       return
     }
     document.cookie = 'new_user=; max-age=0; path=/'
@@ -627,9 +645,9 @@ export default function OnboardingPage() {
   const canContinue = step === 1 ? true : step === 2 ? genres.length >= MIN_GENRES : tasteReady
 
   const continueLabel =
-    step === TOTAL_STEPS ? 'Ver mis recomendaciones'
-    : step === 1 && platforms.length === 0 ? 'No tengo ninguna'
-    : 'Siguiente'
+    step === TOTAL_STEPS ? t('Ver mis recomendaciones', 'Ver minhas recomendações')
+    : step === 1 && platforms.length === 0 ? t('No tengo ninguna', 'Não tenho nenhuma')
+    : t('Siguiente', 'Próximo')
 
   const copy = COPY[step - 1]
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter(v => v !== value) : [...list, value])
@@ -640,9 +658,12 @@ export default function OnboardingPage() {
       {showSkipConfirm && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-4">
           <div role="dialog" aria-modal="true" className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-6 max-w-sm w-full shadow-2xl">
-            <h3 className="text-white font-bold text-lg mb-2">¿Saltear la configuración?</h3>
+            <h3 className="text-white font-bold text-lg mb-2">{t('¿Saltear la configuración?', 'Pular a configuração?')}</h3>
             <p className="text-[#A0A0B0] text-sm mb-6">
-              Podés hacerla después desde Ajustes. Las recomendaciones van a ser más genéricas hasta entonces.
+              {t(
+                'Podés hacerla después desde Ajustes. Las recomendaciones van a ser más genéricas hasta entonces.',
+                'Você pode fazer isso depois em Ajustes. Até lá, as recomendações vão ser mais genéricas.',
+              )}
             </p>
             <div className="flex gap-3">
               <button
@@ -650,7 +671,7 @@ export default function OnboardingPage() {
                 onClick={() => setShowSkipConfirm(false)}
                 className="flex-1 py-2.5 rounded-xl border border-[#2A2A3A] text-zinc-300 hover:text-white transition-colors text-sm"
               >
-                Seguir configurando
+                {t('Seguir configurando', 'Continuar configurando')}
               </button>
               <button
                 type="button"
@@ -659,7 +680,7 @@ export default function OnboardingPage() {
                 className="flex-1 py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-600 text-white text-sm font-semibold transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
               >
                 {skipping && <Spinner size={14} />}
-                Saltear
+                {t('Saltear', 'Pular')}
               </button>
             </div>
           </div>
@@ -675,13 +696,13 @@ export default function OnboardingPage() {
                 type="button"
                 onClick={() => { setError(null); setStep(s => s - 1) }}
                 className="text-sm text-[#A0A0B0] hover:text-white transition-colors"
-                aria-label="Volver al paso anterior"
+                aria-label={t('Volver al paso anterior', 'Voltar ao passo anterior')}
               >
-                Atrás
+                {t('Atrás', 'Voltar')}
               </button>
             )}
           </div>
-          <p className="flex-1 text-center text-xs text-[#A0A0B0]">Paso {step} de {TOTAL_STEPS}</p>
+          <p className="flex-1 text-center text-xs text-[#A0A0B0]">{t('Paso', 'Passo')} {step} de {TOTAL_STEPS}</p>
           {/* Saltar está desde el primer paso. Chico y sin color a propósito:
               tiene que encontrarse, no invitar. */}
           <div className="w-14 text-right">
@@ -689,9 +710,9 @@ export default function OnboardingPage() {
               type="button"
               onClick={() => setShowSkipConfirm(true)}
               className="text-xs text-[#A0A0B0] hover:text-zinc-300 transition-colors"
-              aria-label="Saltar el onboarding"
+              aria-label={t('Saltar el onboarding', 'Pular a configuração')}
             >
-              Saltar
+              {t('Saltar', 'Pular')}
             </button>
           </div>
         </div>
@@ -704,14 +725,14 @@ export default function OnboardingPage() {
       </header>
 
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 pb-6">
-        <h1 className="text-2xl font-black text-white mt-6">{copy.title}</h1>
-        <p className="text-sm text-[#A0A0B0] leading-5 mt-1.5">{copy.subtitle}</p>
+        <h1 className="text-2xl font-black text-white mt-6">{t(...copy.title)}</h1>
+        <p className="text-sm text-[#A0A0B0] leading-5 mt-1.5">{t(...copy.subtitle)}</p>
         <div className="h-5" />
 
         {step === 1 && (
           <>
             <div className="flex items-center justify-between gap-3 mb-4">
-              <p className="text-sm font-semibold text-white">Plataformas en {countryData.name}</p>
+              <p className="text-sm font-semibold text-white">{t('Plataformas en', 'Plataformas:')} {countryName(country, idioma)}</p>
               <CountrySelector variant="compact" align="right" />
             </div>
             <PlatformPicker

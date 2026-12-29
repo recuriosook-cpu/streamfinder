@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/service-role'
 import { APPLE_WEB_CLIENT_ID, saveAppleToken } from '@/lib/apple-signin'
+import { conIdioma, COOKIE_IDIOMA, COOKIE_VUELTA, normalizarIdioma } from '@/lib/idioma'
 
 /**
  * Con qué se registró: 'email' | 'google' | 'facebook' | 'apple'.
@@ -36,12 +37,17 @@ export async function GET(request: Request) {
   // prueba la sesión nueva quedaba en un dominio y la persona en otro.
   const origin = requestUrl.origin
 
+  // Quien entró desde `/pt` (o eligió portugués) vuelve a `/pt`: la cookie la
+  // deja `recordarVuelta` antes de salir hacia Google, Apple o Facebook.
+  const cookieStore = await cookies()
+  const idioma = normalizarIdioma((cookieStore.get(COOKIE_VUELTA) ?? cookieStore.get(COOKIE_IDIOMA))?.value)
+  const destino = (ruta: string) => `${origin}${conIdioma(idioma, ruta)}`
+
   // Sin `code` llega el botón oficial de Google (components/GoogleBotonOficial.tsx):
   // la sesión ya quedó en las cookies con `signInWithIdToken` y acá sólo se
   // hace lo de después del login. Sin sesión, `getUser` no trae a nadie y
   // termina en el inicio, como antes.
   {
-    const cookieStore = await cookies()
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -102,19 +108,19 @@ export async function GET(request: Request) {
         // dispara /onboarding al montar.
         const metodo = providerOf(user)
         const res = NextResponse.redirect(
-          `${origin}/onboarding?nuevo=1&metodo=${encodeURIComponent(metodo)}`
+          destino(`/onboarding?nuevo=1&metodo=${encodeURIComponent(metodo)}`)
         )
         res.cookies.set('new_user', 'true', { maxAge: 300, path: '/', sameSite: 'lax', httpOnly: false })
         return res
       }
 
       if (profile.onboarding_completed !== true && profile.onboarding_skipped !== true) {
-        return NextResponse.redirect(`${origin}/onboarding`)
+        return NextResponse.redirect(destino('/onboarding'))
       }
 
-      return NextResponse.redirect(`${origin}/`)
+      return NextResponse.redirect(destino('/'))
     }
   }
 
-  return NextResponse.redirect(`${origin}/`)
+  return NextResponse.redirect(destino('/'))
 }

@@ -3,7 +3,7 @@ import { buscar, type TipoBusqueda } from '@/lib/search'
 import { normalizarIdioma } from '@/lib/idioma'
 
 /**
- * GET /api/search?q=<texto>&type=all|movie|tv|person&page=1&lang=es|en
+ * GET /api/search?q=<texto>&type=all|movie|tv|person&page=1&lang=es|en|pt
  *
  * El buscador de películas, series y personas; ver `lib/search.ts`. Lo usan
  * las sugerencias del Navbar y la app. Devuelve la forma de `/search/multi`
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   const q = (params.get('q') ?? '').trim().slice(0, LARGO_MAXIMO)
   const tipo = (params.get('type') ?? 'all') as TipoBusqueda
   const page = Number(params.get('page') ?? '1')
-  // La app en inglés (1.0.16) manda `lang=en`. Va en la URL, así que el CDN
+  // La app manda `lang=en` (1.0.16) o `lang=pt` (1.0.29). Va en la URL, así que el CDN
   // cachea cada idioma por separado.
   const idioma = normalizarIdioma(params.get('lang'))
 

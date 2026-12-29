@@ -5,6 +5,7 @@ import {
   getProviderTV,
 } from '@/lib/tmdb'
 import { COUNTRIES } from '@/lib/countries'
+import { normalizarIdioma } from '@/lib/idioma'
 import { PLATAFORMAS_DE_RESPALDO, plataformasParaOfrecer } from '@/lib/plataformas-pais'
 
 /** Cuántas plataformas del país tienen carrusel en el inicio: las más populares. */
@@ -22,6 +23,8 @@ interface RawTV {
 
 export async function GET(req: NextRequest) {
   const country = req.nextUrl.searchParams.get('country') ?? 'AR'
+  // `lang=pt`: los títulos en portugués. Va en la URL, así que la CDN guarda cada idioma aparte.
+  const language = normalizarIdioma(req.nextUrl.searchParams.get('lang')) === 'pt' ? 'pt-BR' : undefined
 
   // Validate country code — only allow known ones
   if (!COUNTRIES.find(c => c.code === country)) {
@@ -33,11 +36,11 @@ export async function GET(req: NextRequest) {
 
   // Use Promise.allSettled so one TMDB failure doesn't kill all platform data
   const [upcomingResult, platformResults] = await Promise.all([
-    getUpcomingMovies(country).catch(() => ({ results: [] })),
+    getUpcomingMovies(country, 1, language).catch(() => ({ results: [] })),
     Promise.allSettled(
       carruseles.map(p => {
         const ids = p.ids.join('|')
-        return Promise.all([getProviderMovies(ids, country), getProviderTV(ids, country)])
+        return Promise.all([getProviderMovies(ids, country, language), getProviderTV(ids, country, language)])
       })
     ),
   ])

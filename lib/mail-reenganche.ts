@@ -2,7 +2,8 @@
 // sólo imports relativos, nada de `@/` ni de `next/*`.
 
 import { elegidasEnElPais, plataformasDelPais, type PlataformaPais } from './plataformas-pais'
-import { normalizarIdioma, idiomaTmdb, type Idioma } from './idioma'
+import { conIdioma, normalizarIdioma, idiomaTmdb, type Idioma } from './idioma'
+import { enPlataformaPt } from './plataforma-pt'
 
 /**
  * El mail de "reenganche": 3 títulos nuevos o populares de esta semana en las
@@ -242,7 +243,7 @@ export interface Contenido {
 export async function armarContenido(
   d: Pick<Destinatario, 'idioma' | 'country' | 'favoritePlatforms'>,
   excluir: Set<string>,
-  reco: Recomendacion & { fraseEn?: string },
+  reco: Recomendacion & { fraseEn?: string; frasePt?: string },
 ): Promise<Contenido> {
   const idioma = normalizarIdioma(d.idioma)
   const pais = paisDe(d.country)
@@ -291,7 +292,7 @@ export async function armarContenido(
     ordenadas.find(p => porPlataforma.has(p.id))?.name ?? ordenadas[0]?.name ?? null
 
   const recoFicha = await ficha(reco.mediaType, reco.id, pais, idioma, suyas)
-  const frase = idioma === 'en' && reco.fraseEn ? reco.fraseEn : reco.frase
+  const frase = (idioma === 'en' ? reco.fraseEn : idioma === 'pt' ? reco.frasePt : null) || reco.frase
 
   return {
     idioma,
@@ -325,7 +326,7 @@ const TEXTOS = {
       `Hola${n ? `, ${n}` : ''}. Esto es lo que se está viendo esta semana en tus plataformas, y al final una que te recomiendo yo.`,
     estreno: 'Estreno de la semana',
     tendencia: 'Popular esta semana',
-    en: 'En',
+    en: (p: string) => `En ${p}`,
     verFicha: 'Ver ficha',
     miReco: 'Mi recomendación',
     firma: 'Fer, de Glynbox',
@@ -346,7 +347,7 @@ const TEXTOS = {
       `Hi${n ? `, ${n}` : ''}. Here's what people are watching this week on your platforms, plus one pick from me at the end.`,
     estreno: 'New this week',
     tendencia: 'Popular this week',
-    en: 'On',
+    en: (p: string) => `On ${p}`,
     verFicha: 'See details',
     miReco: 'My pick',
     firma: 'Fer, from Glynbox',
@@ -355,24 +356,45 @@ const TEXTOS = {
     pelicula: 'Movie',
     serie: 'Series',
   },
+  pt: {
+    asunto: [
+      (p: string) => `3 para ver neste fim de semana ${enPlataformaPt(p)}`,
+      (p: string) => `As novidades ${enPlataformaPt(p)} que você está perdendo`,
+      (p: string, t: string) => `${t} e mais 2 para ver ${enPlataformaPt(p)}`,
+    ],
+    asuntoSinPlataforma: '3 para ver neste fim de semana',
+    preencabezado: 'O que o pessoal está vendo esta semana nas suas plataformas, e uma recomendação minha.',
+    intro: (n: string | null) =>
+      `Oi${n ? `, ${n}` : ''}. Isto é o que o pessoal está vendo esta semana nas suas plataformas, e no final vai uma que eu recomendo.`,
+    estreno: 'Estreia da semana',
+    tendencia: 'Popular esta semana',
+    en: (p: string) => enPlataformaPt(p).replace(/^n/, 'N'),
+    verFicha: 'Ver página',
+    miReco: 'Minha recomendação',
+    firma: 'Fer, do Glynbox',
+    pie: 'Você recebe este e-mail porque tem uma conta no Glynbox.',
+    baja: 'Não quero mais receber',
+    pelicula: 'Filme',
+    serie: 'Série',
+  },
 } as const
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-export function linkFicha(t: { mediaType: MediaType; id: number }, campana: string, codigo: string): string {
+export function linkFicha(t: { mediaType: MediaType; id: number }, campana: string, codigo: string, idioma: Idioma = 'es'): string {
   const qs = new URLSearchParams({
     utm_source: 'mail',
     utm_medium: 'email',
     utm_campaign: campana,
     utm_content: codigo,
   })
-  return `${SITIO}/${t.mediaType}/${t.id}?${qs}`
+  return `${SITIO}${conIdioma(idioma, `/${t.mediaType}/${t.id}`)}?${qs}`
 }
 
 export function linkBaja(token: string, idioma: Idioma): string {
-  return `${SITIO}/mail/baja?${new URLSearchParams({ t: token, ...(idioma === 'en' ? { l: 'en' } : {}) })}`
+  return `${SITIO}/mail/baja?${new URLSearchParams({ t: token, ...(idioma === 'es' ? {} : { l: idioma }) })}`
 }
 
 /** La URL de un clic de baja de un solo paso (List-Unsubscribe-Post), sin página. */
@@ -396,7 +418,7 @@ function filaTitulo(t: TituloMail, href: string, x: (typeof TEXTOS)[Idioma]): st
               <a href="${href}" style="color:#FFFFFF;font-size:17px;line-height:22px;font-weight:bold;text-decoration:none;">${esc(t.titulo)}</a>
               ${t.tagline ? `<div style="color:#C8C8D2;font-size:13px;line-height:18px;font-style:italic;padding-top:4px;">${esc(t.tagline)}</div>` : ''}
               <div style="color:#6B6B7B;font-size:13px;line-height:18px;padding-top:4px;">${esc(meta)}</div>
-              ${t.plataforma ? `<div style="padding-top:8px;"><span style="display:inline-block;background:#1C1C27;border:1px solid #2A2A3A;color:#FFFD02;font-size:12px;font-weight:bold;padding:4px 10px;border-radius:999px;">${x.en} ${esc(t.plataforma)}</span></div>` : ''}
+              ${t.plataforma ? `<div style="padding-top:8px;"><span style="display:inline-block;background:#1C1C27;border:1px solid #2A2A3A;color:#FFFD02;font-size:12px;font-weight:bold;padding:4px 10px;border-radius:999px;">${esc(x.en(t.plataforma))}</span></div>` : ''}
               <div style="padding-top:10px;"><a href="${href}" style="color:#A0A0B0;font-size:13px;text-decoration:underline;">${x.verFicha} →</a></div>
             </td>
           </tr>
@@ -418,7 +440,7 @@ export function armarMail(
       : x.asunto[campana.asunto === 2 ? 1 : 0](plataforma)
     : x.asuntoSinPlataforma
 
-  const link = (t: { mediaType: MediaType; id: number }) => linkFicha(t, campana.nombre, d.codigo)
+  const link = (t: { mediaType: MediaType; id: number }) => linkFicha(t, campana.nombre, d.codigo, c.idioma)
   const baja = linkBaja(d.bajaToken, c.idioma)
   const nombre = d.nombre?.trim() || null
 
@@ -437,7 +459,7 @@ export function armarMail(
     : ''
 
   const html = `<!doctype html>
-<html lang="${c.idioma}">
+<html lang="${c.idioma === 'pt' ? 'pt-BR' : c.idioma}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -452,7 +474,7 @@ export function armarMail(
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#13131A;border:1px solid #2A2A3A;border-radius:16px;">
       <tr><td style="padding:28px 24px 0 24px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-          <tr><td style="padding-bottom:22px;"><a href="${SITIO}/?${new URLSearchParams({ utm_source: 'mail', utm_medium: 'email', utm_campaign: campana.nombre, utm_content: d.codigo })}" style="text-decoration:none;"><img src="${LOGO}" width="180" height="38" alt="Glynbox" style="display:block;width:180px;height:auto;border:0;"></a></td></tr>
+          <tr><td style="padding-bottom:22px;"><a href="${SITIO}${conIdioma(c.idioma, `/?${new URLSearchParams({ utm_source: 'mail', utm_medium: 'email', utm_campaign: campana.nombre, utm_content: d.codigo })}`)}" style="text-decoration:none;"><img src="${LOGO}" width="180" height="38" alt="Glynbox" style="display:block;width:180px;height:auto;border:0;"></a></td></tr>
           <tr><td style="color:#FFFFFF;font-size:16px;line-height:24px;padding-bottom:22px;">${esc(x.intro(nombre))}</td></tr>
           ${c.titulos.map(t => filaTitulo(t, link(t), x)).join('')}
           ${bloqueReco}
@@ -474,11 +496,11 @@ export function armarMail(
     x.intro(nombre),
     '',
     ...c.titulos.flatMap(t => [
-      `• ${t.titulo}${t.plataforma ? ` (${x.en} ${t.plataforma})` : ''}${t.motivo === 'estreno' ? ` — ${x.estreno}` : t.motivo === 'tendencia' ? ` — ${x.tendencia}` : ''}`,
+      `• ${t.titulo}${t.plataforma ? ` (${x.en(t.plataforma)})` : ''}${t.motivo === 'estreno' ? ` — ${x.estreno}` : t.motivo === 'tendencia' ? ` — ${x.tendencia}` : ''}`,
       ...(t.tagline ? [`  ${t.tagline}`] : []),
       `  ${link(t)}`,
     ]),
-    ...(reco ? ['', `${x.miReco}: ${reco.titulo}${reco.plataforma ? ` (${x.en} ${reco.plataforma})` : ''}`, `“${reco.frase}”`, link(reco)] : []),
+    ...(reco ? ['', `${x.miReco}: ${reco.titulo}${reco.plataforma ? ` (${x.en(reco.plataforma)})` : ''}`, `“${reco.frase}”`, link(reco)] : []),
     '',
     `— ${x.firma}`,
     '',

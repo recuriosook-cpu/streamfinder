@@ -1,7 +1,7 @@
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { Bookmark, ListVideo } from 'lucide-react'
 import type { DatosGlynbox } from '@/lib/ficha-datos'
-import type { Idioma } from '@/lib/idioma'
+import { localeDe, tr, type Idioma } from '@/lib/idioma'
 
 /**
  * Lo que la gente de Glynbox hace con el título: cuántos la tienen en "Ver
@@ -16,18 +16,20 @@ import type { Idioma } from '@/lib/idioma'
 export default function LoDeGlynbox({ datos, idioma }: { datos: DatosGlynbox | null; idioma: Idioma }) {
   if (!datos || (datos.ver_despues <= 0 && datos.listas_total <= 0)) return null
   const en = idioma === 'en'
-  const num = (n: number) => n.toLocaleString(en ? 'en-US' : 'es-AR')
+  const num = (n: number) => n.toLocaleString(localeDe(idioma))
   const otras = datos.listas_total - datos.listas.length
 
   return (
     <section className="mt-10" aria-labelledby="lo-de-glynbox">
-      <h2 id="lo-de-glynbox" className="text-xl font-bold mb-4">{en ? 'On Glynbox' : 'En Glynbox'}</h2>
+      <h2 id="lo-de-glynbox" className="text-xl font-bold mb-4">{tr(idioma, 'En Glynbox', 'No Glynbox', 'On Glynbox')}</h2>
       <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 space-y-4">
         {datos.ver_despues > 0 && (
           <p className="flex items-center gap-2 text-sm text-zinc-300">
             <Bookmark size={16} className="text-[#FFFD02] shrink-0" />
             {en
               ? <span><strong className="text-white">{num(datos.ver_despues)}</strong> {datos.ver_despues === 1 ? 'person has' : 'people have'} it on their Watchlist</span>
+              : idioma === 'pt'
+              ? <span><strong className="text-white">{num(datos.ver_despues)}</strong> {datos.ver_despues === 1 ? 'pessoa salvou' : 'pessoas salvaram'} em &ldquo;Ver depois&rdquo;</span>
               : <span><strong className="text-white">{num(datos.ver_despues)}</strong> {datos.ver_despues === 1 ? 'persona la tiene' : 'personas la tienen'} en &ldquo;Ver después&rdquo;</span>}
           </p>
         )}
@@ -37,6 +39,8 @@ export default function LoDeGlynbox({ datos, idioma }: { datos: DatosGlynbox | n
               <ListVideo size={16} className="text-[#FFFD02] shrink-0" />
               {en
                 ? <span>In <strong className="text-white">{num(datos.listas_total)}</strong> {datos.listas_total === 1 ? 'list' : 'lists'} by Glynbox users</span>
+                : idioma === 'pt'
+                ? <span>Aparece em <strong className="text-white">{num(datos.listas_total)}</strong> {datos.listas_total === 1 ? 'lista' : 'listas'} de usuários do Glynbox</span>
                 : <span>Aparece en <strong className="text-white">{num(datos.listas_total)}</strong> {datos.listas_total === 1 ? 'lista' : 'listas'} de usuarios de Glynbox</span>}
             </p>
             <ul className="space-y-1.5 pl-6">
@@ -53,7 +57,7 @@ export default function LoDeGlynbox({ datos, idioma }: { datos: DatosGlynbox | n
                 </li>
               ))}
               {otras > 0 && (
-                <li className="text-xs text-zinc-500">{en ? `and ${num(otras)} more` : `y ${num(otras)} más`}</li>
+                <li className="text-xs text-zinc-500">{tr(idioma, `y ${num(otras)} más`, `e mais ${num(otras)}`, `and ${num(otras)} more`)}</li>
               )}
             </ul>
           </div>

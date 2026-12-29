@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { nombreGenero } from '@/app/generos/[id]/genre-constants'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { User } from '@supabase/supabase-js'
 
@@ -38,6 +40,8 @@ const GENRE: Record<number, string> = {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function HeroCarousel({ slides, user, userName }: Props) {
+  const idioma = useIdioma()
+  const t = useTr()
   const [current,       setCurrent]       = useState(0)
   const [fading,        setFading]        = useState(false)
   const [paused,        setPaused]        = useState(false)
@@ -83,7 +87,7 @@ export default function HeroCarousel({ slides, user, userName }: Props) {
   const slide = slides[current]
   const href  = `/${slide.mediaType}/${slide.id}`
   const year  = slide.releaseDate.slice(0, 4)
-  const genre = slide.genreIds.map(id => GENRE[id]).find(Boolean) ?? null
+  const genre = slide.genreIds.map(id => (idioma === 'pt' ? nombreGenero(id, idioma) : GENRE[id])).find(Boolean) ?? null
 
   return (
     <section
@@ -121,12 +125,12 @@ export default function HeroCarousel({ slides, user, userName }: Props) {
       {/* Arrow buttons — desktop only */}
       {slides.length > 1 && (
         <>
-          <button onClick={prev} aria-label="Anterior"
+          <button onClick={prev} aria-label={t('Anterior', 'Anterior')}
             className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 border border-white/20 items-center justify-center text-white transition-all"
           >
             <ChevronLeft size={20} />
           </button>
-          <button onClick={next} aria-label="Siguiente"
+          <button onClick={next} aria-label={t('Siguiente', 'Próximo')}
             className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 border border-white/20 items-center justify-center text-white transition-all"
           >
             <ChevronRight size={20} />
@@ -140,12 +144,12 @@ export default function HeroCarousel({ slides, user, userName }: Props) {
         style={{ opacity: fading ? 0 : 1 }}
       >
         {user && userName && (
-          <p className="text-sm text-white/55 mb-2">Hola, {userName} 👋</p>
+          <p className="text-sm text-white/55 mb-2">{t('Hola', 'Olá')}, {userName} 👋</p>
         )}
 
         <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-xs text-white/55 mb-3">
           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-white/10 uppercase tracking-wide">
-            {slide.mediaType === 'movie' ? 'Película' : 'Serie'}
+            {slide.mediaType === 'movie' ? t('Película', 'Filme') : t('Serie', 'Série')}
           </span>
           {year && <><span>·</span><span>{year}</span></>}
           {slide.voteAverage > 0 && (
@@ -175,12 +179,12 @@ export default function HeroCarousel({ slides, user, userName }: Props) {
                 className="inline-flex items-center gap-2 text-black font-semibold px-6 py-3 rounded-full transition-all active:scale-95 text-sm hover:opacity-90"
                 style={{ backgroundColor: '#FFFD02' }}
               >
-                Crear cuenta gratis
+                {t('Crear cuenta gratis', 'Criar conta grátis')}
               </Link>
               <Link prefetch={false} href={href}
                 className="inline-flex items-center gap-2 text-white font-medium px-6 py-3 rounded-full border border-white/30 hover:border-white/60 transition-all text-sm"
               >
-                Ver detalles →
+                {t('Ver detalles →', 'Ver detalhes →')}
               </Link>
             </>
           ) : (
@@ -189,12 +193,12 @@ export default function HeroCarousel({ slides, user, userName }: Props) {
                 className="inline-flex items-center gap-2 text-black font-semibold px-6 py-3 rounded-full transition-all active:scale-95 text-sm hover:opacity-90"
                 style={{ backgroundColor: '#FFFD02' }}
               >
-                Ver detalles →
+                {t('Ver detalles →', 'Ver detalhes →')}
               </Link>
               <Link prefetch={false} href={href}
                 className="inline-flex items-center gap-2 text-white font-medium px-6 py-3 rounded-full border border-white/30 hover:border-white/60 transition-all text-sm"
               >
-                + Agregar a watchlist
+                {t('+ Agregar a watchlist', '+ Adicionar a Ver depois')}
               </Link>
             </>
           )}
@@ -208,7 +212,7 @@ export default function HeroCarousel({ slides, user, userName }: Props) {
             <button
               key={i}
               onClick={() => goTo(i)}
-              aria-label={`Ir al slide ${i + 1}`}
+              aria-label={t(`Ir al slide ${i + 1}`, `Ir para o slide ${i + 1}`)}
               className="transition-all duration-300 rounded-full"
               style={{
                 width:           i === current ? 20 : 6,

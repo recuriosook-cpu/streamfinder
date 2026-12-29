@@ -1,7 +1,7 @@
 // SERVER-ONLY — usa DEEPL_API_KEY.
 
 /**
- * Traducción del castellano al inglés con la API de DeepL Free
+ * Traducción del castellano al inglés y al portugués de Brasil con la API de DeepL Free
  * (api-free.deepl.com, 500.000 caracteres por mes sin costo). La usan las
  * reseñas de @Ferlageok (`lib/traducir-resenas.ts`).
  *
@@ -53,7 +53,7 @@ function deHtml(html: string): string {
  * Traduce varios textos en un solo pedido (DeepL acepta hasta 50 por pedido).
  * Devuelve uno por texto, en el mismo orden. Los textos vacíos no se mandan.
  */
-export async function traducirAlIngles(textos: string[]): Promise<string[]> {
+export async function traducir(textos: string[], a: 'EN-US' | 'PT-BR'): Promise<string[]> {
   const clave = process.env.DEEPL_API_KEY
   if (!clave) throw new FaltaClaveDeepL()
 
@@ -72,7 +72,7 @@ export async function traducirAlIngles(textos: string[]): Promise<string[]> {
       body: JSON.stringify({
         text: tanda.map(({ t, i }) => aHtml(separados[t][i])),
         source_lang: 'ES',
-        target_lang: 'EN-US',
+        target_lang: a,
         tag_handling: 'html',
         preserve_formatting: true,
       }),
@@ -97,7 +97,10 @@ export async function traducirAlIngles(textos: string[]): Promise<string[]> {
   return separados.map(partes => partes.join(''))
 }
 
-/** Cuántos caracteres quedan del mes (para avisar antes de pasarse). */
+/** Lo que se cobra de esos textos: cada carácter del original (las etiquetas no cuentan). */
+export const caracteres = (textos: string[]): number => textos.reduce((n, t) => n + t.length, 0)
+
+/** Cuántos caracteres se usaron este mes y cuántos da el plan. */
 export async function usoDeepL(): Promise<{ usados: number; limite: number }> {
   const clave = process.env.DEEPL_API_KEY
   if (!clave) throw new FaltaClaveDeepL()

@@ -1,6 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
+import { useTr } from '@/components/useIdioma'
 import { track, flushAnalytics } from '@/lib/analytics'
 import { playUrl, type MarcaTienda } from '@/lib/tiendas'
 
@@ -36,7 +37,8 @@ import { playUrl, type MarcaTienda } from '@/lib/tiendas'
  *     transparente el dibujo queda cerca de 54px. Con aire sobre el mínimo.
  *
  * Si algún día hay que cambiarlo, se baja de nuevo el oficial; no se edita este
- * PNG.
+ * PNG. En portugués, hasta bajar el oficial en ese idioma, va este mismo con el
+ * nombre accesible en portugués.
  *
  * ── Los dos lugares donde se usa ───────────────────────────────────────────
  *
@@ -93,13 +95,14 @@ export interface GooglePlayBadgeProps {
 
 export function GooglePlayBadge({ ancho = ANCHO_POR_DEFECTO, onClick, marca, href }: GooglePlayBadgeProps = {}) {
   const pathname = usePathname()
+  const t = useTr()
 
   return (
     <a
       href={href ?? playUrl(marca)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Conseguilo en Google Play"
+      aria-label={t('Conseguilo en Google Play', 'Disponível no Google Play')}
       onClick={() => {
         if (onClick) {
           onClick()
@@ -117,7 +120,7 @@ export function GooglePlayBadge({ ancho = ANCHO_POR_DEFECTO, onClick, marca, hre
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/google-play-badge.png"
-        alt="Conseguilo en Google Play"
+        alt={t('Conseguilo en Google Play', 'Disponível no Google Play')}
         width={BADGE_W}
         height={BADGE_H}
         style={{ width: ancho, height: 'auto' }}

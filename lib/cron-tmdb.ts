@@ -58,6 +58,24 @@ export async function tmdbConEstado<T>(
   return { json: null, estado: 429 }
 }
 
+/** Letras latinas, números y signos: lo que se puede leer en portugués. */
+const EN_LATINO = /^[\u0000-\u024F\u1E00-\u1EFF\u2000-\u2BFF]*$/
+
+/**
+ * El título de TMDB en portugués de Brasil, para lo que la base sólo guarda en
+ * castellano e inglés. `null` si no responde, o si no está traducido y TMDB
+ * devolvió el original en otro alfabeto: quien llama usa el de inglés.
+ */
+export async function tituloEnPortugues(
+  tipo: 'movie' | 'tv',
+  id: number | string,
+  opciones: { revalidate?: number } = {},
+): Promise<string | null> {
+  const json = await tmdbJson<{ title?: string; name?: string }>(`/${tipo}/${id}`, { language: 'pt-BR' }, opciones)
+  const titulo = (json?.title ?? json?.name)?.trim()
+  return titulo && EN_LATINO.test(titulo) ? titulo : null
+}
+
 /** `fn` sobre cada item, de a `cuantos` a la vez, en el orden original. */
 export async function enParalelo<T, R>(items: T[], cuantos: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const salida: R[] = new Array(items.length)

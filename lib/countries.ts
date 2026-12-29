@@ -1,3 +1,5 @@
+import type { Idioma } from '@/lib/idioma'
+
 export interface Country {
   code: string
   name: string
@@ -84,10 +86,23 @@ export const COUNTRIES: Country[] = [
 
 export const DEFAULT_COUNTRY = 'AR'
 
-/** El nombre del país en el idioma de la ficha (en inglés, el de `Intl`: "United States"). */
-export function countryName(code: string, idioma: 'es' | 'en' = 'es'): string {
-  const es = getCountry(code).name
+/** Los nombres en portugués que no se escriben igual que en castellano. */
+const NOMBRES_PT: Record<string, string> = {
+  BO: 'Bolívia', CO: 'Colômbia', EC: 'Equador', NI: 'Nicarágua', PY: 'Paraguai', PE: 'Peru',
+  DO: 'Rep. Dominicana', UY: 'Uruguai', AG: 'Antígua e Barbuda', BB: 'Barbados', GF: 'Guiana Francesa',
+  GY: 'Guiana', TC: 'Ilhas Turks e Caicos', LC: 'Santa Lúcia', TT: 'Trinidad e Tobago',
+  GB: 'Reino Unido', ES: 'Espanha', FR: 'França', DE: 'Alemanha', IT: 'Itália', NL: 'Países Baixos',
+  CH: 'Suíça', AT: 'Áustria', SE: 'Suécia', FI: 'Finlândia', PL: 'Polônia', CZ: 'Tchéquia', HU: 'Hungria',
+  RO: 'Romênia', GR: 'Grécia', RU: 'Rússia', AU: 'Austrália', NZ: 'Nova Zelândia', JP: 'Japão',
+  KR: 'Coreia do Sul', IN: 'Índia', ZA: 'África do Sul', SA: 'Arábia Saudita',
+}
+
+/** El nombre del país en el idioma de la página (en inglés, el de `Intl`: "United States"). */
+export function countryName(code: string, idioma: Idioma = 'es'): string {
+  const pais = getCountry(code)
+  const es = pais.name
   if (idioma === 'es') return es
+  if (idioma === 'pt') return NOMBRES_PT[pais.code] ?? es
   try {
     return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? es
   } catch {

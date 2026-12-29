@@ -11,8 +11,9 @@
  *   Arma el mail con los datos de un usuario (por defecto Ferlageok; otro con
  *   --como=<username>) y lo manda a hola@glynbox.com. No toca mail_prueba.
  *   El link de baja de la prueba no da de baja a nadie.
- *   --idioma=en         forzar el mail en inglés
- *   --frase-en="..."    la frase para quien tiene la app en inglés
+ *   --idioma=en|pt      forzar el mail en inglés o en portugués
+ *   --frase-en="..."    la frase para quien usa Glynbox en inglés
+ *   --frase-pt="..."    la frase para quien usa Glynbox en portugués
  *   --asunto=1|2|3      cuál de los 3 asuntos (1 por defecto)
  *   --solo-html=a.html  no manda nada: guarda el HTML para mirarlo
  *
@@ -25,7 +26,7 @@
  *
  * ── 3. Enviar a usuarios reales (de a 100 por corrida, un día por corrida) ─
  *
- *   npx -y tsx scripts/mail-prueba.ts enviar --reco=movie:550 --frase="..." --frase-en="..."
+ *   npx -y tsx scripts/mail-prueba.ts enviar --reco=movie:550 --frase="..." --frase-en="..." --frase-pt="..."
  *       → ensayo: dice a quién le tocaría y qué asunto, sin mandar nada.
  *   ... enviar --reco=... --frase=... --de-verdad
  *       → manda. Resend gratis permite 100 por día (los de prueba cuentan).
@@ -90,7 +91,7 @@ function faltaElSql(error: { code?: string; message?: string } | null): boolean 
   return ['42883', 'PGRST202', '42P01', 'PGRST205', '42703'].includes(error.code ?? '')
 }
 
-async function leerReco(): Promise<Recomendacion & { fraseEn?: string; titulo: string }> {
+async function leerReco(): Promise<Recomendacion & { fraseEn?: string; frasePt?: string; titulo: string }> {
   const raw = args.get('reco')
   const frase = args.get('frase')?.trim()
   if (!raw || !frase || frase === 'true') {
@@ -102,8 +103,11 @@ async function leerReco(): Promise<Recomendacion & { fraseEn?: string; titulo: s
   const id = Number(m[2])
   const titulo = await existeEnTmdb(mediaType, id)
   if (!titulo) salir(`TMDB no tiene ${mediaType}:${id}.`)
-  const fraseEn = args.get('frase-en')?.trim()
-  return { mediaType, id, frase, fraseEn: fraseEn && fraseEn !== 'true' ? fraseEn : undefined, titulo }
+  const opcional = (clave: string) => {
+    const f = args.get(clave)?.trim()
+    return f && f !== 'true' ? f : undefined
+  }
+  return { mediaType, id, frase, fraseEn: opcional('frase-en'), frasePt: opcional('frase-pt'), titulo }
 }
 
 function leerAsunto(): 1 | 2 | 3 {
@@ -281,6 +285,9 @@ async function modoEnviar() {
   }
   if (destinatarios.some(d => d.idioma?.toLowerCase().startsWith('en')) && !reco.fraseEn) {
     console.log('⚠ Hay destinatarios en inglés y no pasaste --frase-en: les va tu frase en castellano.')
+  }
+  if (destinatarios.some(d => d.idioma?.toLowerCase().startsWith('pt')) && !reco.frasePt) {
+    console.log('⚠ Hay destinatarios en portugués y no pasaste --frase-pt: les va tu frase en castellano.')
   }
 
   console.log(`\n${deVerdad ? 'Mandando' : 'Ensayo (no se manda nada)'}: ${destinatarios.length} de ${PRUEBA}. Recomendación: ${reco.titulo}.\n`)

@@ -3,6 +3,8 @@ import { getAdminClient } from '@/lib/service-role'
 import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
 import { buildDetail, type GuiaItem } from '@/lib/guias-api'
 import { getGuideBySlug } from '@/lib/guides'
+import { FERLAGE_ID, textoDeResena } from '@/lib/ferlage'
+import { normalizarIdioma, type Idioma } from '@/lib/idioma'
 import { avatarParaImagen, fondoDesenfocado, portadaGuia, portadaLista, type ShareCalificacion, type ShareLista, type ShareMedia, type ShareReview, type ShareTop5 } from '@/lib/share-image'
 
 /**
@@ -13,9 +15,31 @@ import { avatarParaImagen, fondoDesenfocado, portadaGuia, portadaLista, type Sha
  * escribió, que puede compartir la suya aunque tenga "Ocultar actividad".
  */
 
-export async function loadShareMedia(kind: 'movie' | 'tv', id: number): Promise<ShareMedia | null> {
+/**
+ * El idioma de las imágenes que hay en castellano y en portugués (`?lang=pt`).
+ * Con cualquier otra cosa, `lang=en` incluido, en castellano como siempre. Va
+ * en la URL, así que la CDN guarda cada idioma por separado.
+ */
+export function idiomaDeImagen(req: Request): Idioma {
+  return normalizarIdioma(new URL(req.url).searchParams.get('lang')) === 'pt' ? 'pt' : 'es'
+}
+
+/** El `language` de TMDB: sin nada en castellano, para no cambiar la clave de su caché. */
+const lenguaje = (idioma: Idioma) => (idioma === 'pt' ? 'pt-BR' : undefined)
+
+/**
+ * El texto de la reseña: las de @Ferlageok, traducidas. La traducción se pide
+ * aparte, para que un error ahí no deje sin imagen.
+ */
+async function textoEnSuIdioma(r: { id: string; user_id: string; body: string | null }, idioma: Idioma): Promise<string | null> {
+  if (idioma !== 'pt' || r.user_id !== FERLAGE_ID) return r.body
+  const { data } = await getAdminClient().from('reviews').select('body_pt').eq('id', r.id).maybeSingle<{ body_pt: string | null }>()
+  return textoDeResena({ ...r, body_pt: data?.body_pt }, idioma)
+}
+
+export async function loadShareMedia(kind: 'movie' | 'tv', id: number, idioma: Idioma = 'es'): Promise<ShareMedia | null> {
   try {
-    const d = kind === 'movie' ? await getMovieDetails(id) : await getTVDetails(id)
+    const d = kind === 'movie' ? await getMovieDetails(id, lenguaje(idioma)) : await getTVDetails(id, lenguaje(idioma))
     const date: string | undefined = kind === 'movie' ? d.release_date : d.first_air_date
     const fondo = await fondoDesenfocado(d.backdrop_path ?? d.poster_path ?? null)
     return {
@@ -55,7 +79,8 @@ const AUTHOR_COLS = 'username, avatar_url, hide_activity, verified'
  */
 export async function loadShareReview(
   id: string,
-  getViewerId: () => Promise<string | null>
+  getViewerId: () => Promise<string | null>,
+  idioma: Idioma = 'es'
 ): Promise<{ review: ShareReview; privada: boolean } | null> {
   const supabase = createServerClient()
 
@@ -78,15 +103,17 @@ export async function loadShareReview(
     privada = true
   }
 
-  const media = await loadShareMedia(row.media_type === 'tv' ? 'tv' : 'movie', Number(row.media_id))
+  const media = await loadShareMedia(row.media_type === 'tv' ? 'tv' : 'movie', Number(row.media_id), idioma)
   if (!media) return null
+
+  const body = await textoEnSuIdioma({ id, user_id: row.user_id, body: row.body }, idioma)
 
   return {
     privada,
     review: {
       media,
       rating: row.rating === null ? null : Number(row.rating),
-      body: row.body,
+      body,
       hasSpoiler: row.has_spoiler === true,
       username: author.username,
       avatarUrl: await avatarParaImagen(author.avatar_url),
@@ -105,25 +132,28 @@ export async function loadShareReview(
 export async function loadShareCalificacion(
   viewerId: string,
   kind: 'movie' | 'tv',
-  id: number
+  id: number,
+  idioma: Idioma = 'es'
 ): Promise<ShareCalificacion | null> {
   const admin = getAdminClient()
   const [{ data: nota }, { data: resena }, { data: autor }] = await Promise.all([
     admin.from('ratings').select('rating').eq('user_id', viewerId).eq('media_type', kind).eq('media_id', id)
       .maybeSingle<{ rating: number | string | null }>(),
-    admin.from('reviews').select('body, has_spoiler').eq('user_id', viewerId).eq('media_type', kind).eq('media_id', id)
-      .maybeSingle<{ body: string | null; has_spoiler: boolean | null }>(),
+    admin.from('reviews').select('id, body, has_spoiler').eq('user_id', viewerId).eq('media_type', kind).eq('media_id', id)
+      .maybeSingle<{ id: string; body: string | null; has_spoiler: boolean | null }>(),
     admin.from('profiles').select('username, avatar_url, verified').eq('id', viewerId)
       .maybeSingle<{ username: string; avatar_url: string | null; verified: boolean | null }>(),
   ])
   const rating = Number(nota?.rating ?? 0)
   if (!rating || !autor?.username) return null
-  const media = await loadShareMedia(kind, id)
+  const media = await loadShareMedia(kind, id, idioma)
   if (!media) return null
   return {
     media,
     rating,
-    body: resena && !resena.has_spoiler ? resena.body : null,
+    body: resena && !resena.has_spoiler
+      ? await textoEnSuIdioma({ id: resena.id, user_id: viewerId, body: resena.body }, idioma)
+      : null,
     username: autor.username,
     avatarUrl: await avatarParaImagen(autor.avatar_url),
     verified: autor.verified === true,
@@ -136,7 +166,8 @@ export async function loadShareCalificacion(
  */
 export async function loadShareLista(
   id: string,
-  getViewerId: () => Promise<string | null>
+  getViewerId: () => Promise<string | null>,
+  idioma: Idioma = 'es'
 ): Promise<{ lista: ShareLista; privada: boolean } | null> {
   type ListaRow = { user_id: string; title: string; description: string | null; is_public: boolean | null }
   const supabase = createServerClient()
@@ -165,9 +196,10 @@ export async function loadShareLista(
   const filas = (items ?? []) as ItemRow[]
 
   // De TMDB: la imagen horizontal de la primera y el año de las que no lo
-  // guardaron (las listas viejas y las oficiales no tienen `release_year`).
+  // guardaron (las listas viejas y las oficiales no tienen `release_year`). En
+  // portugués, la de todas: el título guardado está en el idioma de quien la armó.
   const detalles = await Promise.all(
-    filas.map((f, i) => (i === 0 || f.release_year == null ? detalleTmdb(f) : Promise.resolve(null)))
+    filas.map((f, i) => (i === 0 || f.release_year == null || idioma === 'pt' ? detalleTmdb(f, idioma) : Promise.resolve(null)))
   )
   const [portada, avatarUrl] = await Promise.all([
     portadaLista(detalles[0]?.backdrop_path ?? detalles[0]?.poster_path ?? null),
@@ -182,7 +214,7 @@ export async function loadShareLista(
       autor: { username: autor.username, avatarUrl, verified: autor.verified === true },
       total: count ?? filas.length,
       items: filas.map((f, i) => ({
-        title: f.title,
+        title: (idioma === 'pt' && (detalles[i]?.title ?? detalles[i]?.name)?.trim()) || f.title,
         year: f.release_year ?? anioDe(detalles[i]),
         posterPath: f.poster_path,
       })),
@@ -191,12 +223,12 @@ export async function loadShareLista(
   }
 }
 
-type DetalleTmdb = { backdrop_path?: string | null; poster_path?: string | null; release_date?: string; first_air_date?: string }
+type DetalleTmdb = { title?: string; name?: string; backdrop_path?: string | null; poster_path?: string | null; release_date?: string; first_air_date?: string }
 
 /** La ficha de TMDB de un título de la lista, o null si no contesta. */
-async function detalleTmdb(f: { media_id: number; media_type: string }): Promise<DetalleTmdb | null> {
+async function detalleTmdb(f: { media_id: number; media_type: string }, idioma: Idioma = 'es'): Promise<DetalleTmdb | null> {
   try {
-    return f.media_type === 'tv' ? await getTVDetails(f.media_id) : await getMovieDetails(f.media_id)
+    return f.media_type === 'tv' ? await getTVDetails(f.media_id, lenguaje(idioma)) : await getMovieDetails(f.media_id, lenguaje(idioma))
   } catch {
     return null
   }
@@ -238,9 +270,9 @@ export async function loadShareTop5(viewerId: string): Promise<ShareTop5 | null>
  * orden en que aparecen en la guía, sin repetir. La portada es la de la guía;
  * si no tiene, la imagen horizontal del primer título.
  */
-export async function loadShareGuia(slug: string): Promise<ShareLista | null> {
-  const guia = getGuideBySlug(slug)
-  const detalle = guia ? await buildDetail(slug) : null
+export async function loadShareGuia(slug: string, idioma: Idioma = 'es'): Promise<ShareLista | null> {
+  const guia = getGuideBySlug(slug, idioma)
+  const detalle = guia ? await buildDetail(slug, idioma) : null
   if (!detalle || !guia) return null
 
   const vistos = new Set<string>()
@@ -264,7 +296,7 @@ export async function loadShareGuia(slug: string): Promise<ShareLista | null> {
 
   return {
     title: detalle.title,
-    description: detalle.tagline?.trim() || fraseDeGuia(items, detalle.itemCount),
+    description: detalle.tagline?.trim() || fraseDeGuia(items, detalle.itemCount, idioma),
     autor: null,
     total: detalle.itemCount,
     items: items.slice(0, 10).map(i => ({ title: i.title, year: i.releaseYear, posterPath: i.posterPath })),
@@ -299,11 +331,12 @@ function esCronologica(items: GuiaItem[]): boolean {
 }
 
 /** Una línea para la guía que no tiene descripción, armada con lo que tiene adentro. */
-function fraseDeGuia(items: GuiaItem[], total: number): string {
+function fraseDeGuia(items: GuiaItem[], total: number, idioma: Idioma): string {
   const anios = items.map(i => i.releaseYear).filter((a): a is number => a != null)
   const titulos = `${total} ${total === 1 ? 'título' : 'títulos'}`
   if (anios.length >= 2 && Math.min(...anios) < Math.max(...anios)) {
+    if (idioma === 'pt') return `${titulos} de ${Math.min(...anios)} a ${Math.max(...anios)}, escolhidos pelo Glynbox.`
     return `${titulos} de ${Math.min(...anios)} a ${Math.max(...anios)}, elegidos por Glynbox.`
   }
-  return `${titulos} elegidos por Glynbox.`
+  return idioma === 'pt' ? `${titulos} escolhidos pelo Glynbox.` : `${titulos} elegidos por Glynbox.`
 }

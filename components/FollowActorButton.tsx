@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Heart } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
+import { useTr } from '@/components/useIdioma'
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export default function FollowActorButton({ actorId, actorName, actorPhoto }: Props) {
+  const t = useTr()
   const supabase = useRef(createClient()).current
   const [following, setFollowing] = useState(false)
   const [userId,    setUserId]    = useState<string | null>(null)
@@ -75,7 +77,7 @@ export default function FollowActorButton({ actorId, actorName, actorPhoto }: Pr
       }`}
     >
       <Heart size={14} fill={following ? 'currentColor' : 'none'} />
-      {following ? 'Siguiendo' : 'Seguir'}
+      {following ? t('Siguiendo', 'Seguindo') : t('Seguir', 'Seguir')}
     </button>
   )
 }

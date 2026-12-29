@@ -1,7 +1,8 @@
 ﻿'use client'
 
 import { memo, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 import Image from 'next/image'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import ErrorState from '@/components/ErrorState'
@@ -18,6 +19,7 @@ interface BirthdayPerson {
 const SCROLL_AMOUNT = 400
 
 function BirthdayCarousel() {
+  const t = useTr()
   const scrollRef = useRef<HTMLDivElement>(null)
   const [people,  setPeople]  = useState<BirthdayPerson[] | null>(null)
   const [error,   setError]   = useState<string | null>(null)
@@ -77,20 +79,20 @@ function BirthdayCarousel() {
     <section className="mb-10">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-bold text-white">🎂 Cumplen años hoy</h2>
+        <h2 className="text-xl font-bold text-white">{t('🎂 Cumplen años hoy', '🎂 Aniversariantes de hoje')}</h2>
         {people!.length > 0 && (
           <div className="flex gap-2">
             <button
               onClick={() => scroll('left')}
               className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors"
-              aria-label="Anterior"
+              aria-label={t('Anterior', 'Anterior')}
             >
               <ChevronLeft size={16} />
             </button>
             <button
               onClick={() => scroll('right')}
               className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors"
-              aria-label="Siguiente"
+              aria-label={t('Siguiente', 'Próximo')}
             >
               <ChevronRight size={16} />
             </button>
@@ -100,7 +102,7 @@ function BirthdayCarousel() {
 
       {people!.length === 0 ? (
         <p className="text-[#A0A0B0] text-sm">
-          No encontramos cumpleaños famosos para hoy.
+          {t('No encontramos cumpleaños famosos para hoy.', 'Não encontramos aniversários de famosos para hoje.')}
         </p>
       ) : (
         <div
@@ -143,7 +145,7 @@ function BirthdayCarousel() {
                 </div>
                 {/* Age badge */}
                 <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[11px] font-bold px-1.5 py-0.5 rounded-md leading-tight">
-                  {person.deceased ? `† ${person.age} años` : `Cumple ${person.age}`}
+                  {person.deceased ? `† ${person.age} ${t('años', 'anos')}` : `${t('Cumple', 'Faz')} ${person.age}`}
                 </div>
               </div>
 

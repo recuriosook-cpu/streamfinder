@@ -1,9 +1,9 @@
 ﻿'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/components/useRouter'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import dynamic from 'next/dynamic'
 import { ChevronLeft, ChevronRight, TrendingUp, Star, List, Users, Compass, X as CloseIcon } from 'lucide-react'
 import CarouselCard from '@/components/CarouselCard'
@@ -17,6 +17,8 @@ import type { User } from '@supabase/supabase-js'
 import HeroCarousel, { type HeroSlide } from '@/components/HeroCarousel'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { EtiquetaDestacada, Lecturas } from '@/components/ExtrasResena'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { idiomaTmdb, localeDe, tr, type Idioma } from '@/lib/idioma'
 import { useLectura } from '@/lib/lecturas-cliente'
 import CartelWrapped from '@/components/CartelWrapped'
 
@@ -317,6 +319,7 @@ function HeroSection({
 // ── Recent Releases Section ───────────────────────────────────────────────────
 
 function RecentReleasesSection({ items }: { items: RecentItem[] }) {
+  const t = useTr()
   const scrollRef = useRef<HTMLDivElement>(null)
   const scroll = (dir: 'left' | 'right') =>
     scrollRef.current?.scrollBy({ left: dir === 'right' ? 400 : -400, behavior: 'smooth' })
@@ -327,21 +330,21 @@ function RecentReleasesSection({ items }: { items: RecentItem[] }) {
     <section className="mb-12">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-lg sm:text-xl font-bold text-white">Últimos estrenos</h2>
-          <p className="text-xs text-[#A0A0B0] mt-0.5">Recién llegados al streaming</p>
+          <h2 className="text-lg sm:text-xl font-bold text-white">{t('Últimos estrenos', 'Últimas estreias')}</h2>
+          <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Recién llegados al streaming', 'Recém-chegados ao streaming')}</p>
         </div>
         <div className="flex gap-2">
           <button
             onClick={() => scroll('left')}
             className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors"
-            aria-label="Anteriores"
+            aria-label={t('Anteriores', 'Anteriores')}
           >
             <ChevronLeft size={16} />
           </button>
           <button
             onClick={() => scroll('right')}
             className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors"
-            aria-label="Siguientes"
+            aria-label={t('Siguientes', 'Próximos')}
           >
             <ChevronRight size={16} />
           </button>
@@ -371,6 +374,7 @@ function RecentReleasesSection({ items }: { items: RecentItem[] }) {
 // ── Trending Section ──────────────────────────────────────────────────────────
 
 function TrendingSection({ items }: { items: TrendingItem[] }) {
+  const t = useTr()
   if (!items.length) return null
 
   return (
@@ -378,9 +382,9 @@ function TrendingSection({ items }: { items: TrendingItem[] }) {
       <div className="mb-4">
         <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
           <TrendingUp size={18} style={{ color: '#FFFD02' }} />
-          Tendencias en Glynbox
+          {t('Tendencias en Glynbox', 'Em alta no Glynbox')}
         </h2>
-        <p className="text-xs text-[#A0A0B0] mt-0.5">Lo que más se está viendo esta semana</p>
+        <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Lo que más se está viendo esta semana', 'O que mais estão vendo nesta semana')}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -420,8 +424,8 @@ function TrendingSection({ items }: { items: TrendingItem[] }) {
               </p>
               <p className="text-xs text-[#A0A0B0] mt-0.5">
                 {item.viewCount !== null
-                  ? `${item.viewCount} ${item.viewCount === 1 ? 'usuario lo vio' : 'usuarios lo vieron'} esta semana`
-                  : 'Popular en streaming'}
+                  ? `${item.viewCount} ${item.viewCount === 1 ? t('usuario lo vio', 'usuário viu') : t('usuarios lo vieron', 'usuários viram')} ${t('esta semana', 'nesta semana')}`
+                  : t('Popular en streaming', 'Popular no streaming')}
               </p>
             </div>
           </Link>
@@ -447,6 +451,8 @@ function TarjetaResena({ id, destacada, children }: { id: string; destacada: boo
 }
 
 function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; user: User | null | undefined }) {
+  const idioma = useIdioma()
+  const t = useTr()
   if (!reviews.length) return null
 
   const isGuest = user === null
@@ -456,9 +462,9 @@ function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; 
       <div className="mb-4">
         <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
           <Star size={17} style={{ color: '#F5A623' }} />
-          Últimas reseñas
+          {t('Últimas reseñas', 'Últimas resenhas')}
         </h2>
-        <p className="text-xs text-[#A0A0B0] mt-0.5">Lo que opina la comunidad</p>
+        <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Lo que opina la comunidad', 'O que a comunidade acha')}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -467,7 +473,7 @@ function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; 
           const initials = name[0]?.toUpperCase() ?? '?'
           return (
             <TarjetaResena key={review.id} id={review.id} destacada={review.destacada}>
-              {review.destacada && <EtiquetaDestacada className="mb-3 self-start" />}
+              {review.destacada && <EtiquetaDestacada idioma={idioma} className="mb-3 self-start" />}
               {/* Author row */}
               <div className="flex items-center gap-2.5 mb-3">
                 <div className="w-9 h-9 rounded-full overflow-hidden bg-[#1C1C27] shrink-0">
@@ -526,9 +532,9 @@ function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; 
                   className="text-xs font-medium transition-colors"
                   style={{ color: '#FFFD02' }}
                 >
-                  Leer más →
+                  {t('Leer más →', 'Ler mais →')}
                 </Link>
-                <Lecturas cantidad={review.lecturas} />
+                <Lecturas cantidad={review.lecturas} idioma={idioma} />
               </div>
             </TarjetaResena>
           )
@@ -542,8 +548,8 @@ function FeaturedReviewsSection({ reviews, user }: { reviews: FeaturedReview[]; 
           className="mt-5 flex items-center justify-between gap-3 bg-[#1C1C27] border border-[#2A2A3A] hover:border-[#FFFD02]/50 rounded-xl px-5 py-4 transition-colors group"
         >
           <p className="text-sm text-zinc-300 group-hover:text-white transition-colors">
-            ¿Querés compartir tu opinión?{' '}
-            <span className="font-semibold" style={{ color: '#FFFD02' }}>Creá tu cuenta gratis</span>
+            {t('¿Querés compartir tu opinión?', 'Quer compartilhar sua opinião?')}{' '}
+            <span className="font-semibold" style={{ color: '#FFFD02' }}>{t('Creá tu cuenta gratis', 'Crie sua conta grátis')}</span>
           </p>
           <span className="text-[#FFFD02] text-lg shrink-0">→</span>
         </Link>
@@ -560,6 +566,7 @@ interface OfficialList {
 }
 
 function OfficialListsSection({ lists, loading }: { lists: OfficialList[]; loading: boolean }) {
+  const t = useTr()
   const scrollRef = useRef<HTMLDivElement>(null)
   const scroll = (dir: 'left' | 'right') =>
     scrollRef.current?.scrollBy({ left: dir === 'right' ? 400 : -400, behavior: 'smooth' })
@@ -572,12 +579,12 @@ function OfficialListsSection({ lists, loading }: { lists: OfficialList[]; loadi
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
             <List size={17} style={{ color: '#FFFD02' }} />
-            Listas de Glynbox
+            {t('Listas de Glynbox', 'Listas do Glynbox')}
           </h2>
-          <p className="text-xs text-[#A0A0B0] mt-0.5">Colecciones curadas por el equipo</p>
+          <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Colecciones curadas por el equipo', 'Coleções selecionadas pela equipe')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/listas" className="text-xs text-[#FFFD02] hover:underline mr-1 shrink-0">Ver todas →</Link>
+          <Link href="/listas" className="text-xs text-[#FFFD02] hover:underline mr-1 shrink-0">{t('Ver todas →', 'Ver todas →')}</Link>
           <button onClick={() => scroll('left')}
             className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors">
             <ChevronLeft size={16} />
@@ -627,7 +634,7 @@ function OfficialListsSection({ lists, loading }: { lists: OfficialList[]; loadi
 
               {/* Count */}
               <p className="text-xs text-[#A0A0B0] mb-3">
-                {l.itemCount} {l.itemCount === 1 ? 'título' : 'títulos'}
+                {l.itemCount} {l.itemCount === 1 ? t('título', 'título') : t('títulos', 'títulos')}
               </p>
 
               {/* Author — always shown as Glynbox */}
@@ -639,7 +646,7 @@ function OfficialListsSection({ lists, loading }: { lists: OfficialList[]; loadi
                 <span className="text-xs text-white font-medium">Glynbox</span>
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full ml-auto shrink-0"
                   style={{ backgroundColor: '#FFFD02', color: '#000' }}>
-                  Oficial
+                  {t('Oficial', 'Oficial')}
                 </span>
               </div>
             </Link>
@@ -659,12 +666,13 @@ function ContinueWatchingSection({
   onMarkWatched: (item: WatchlistPreviewItem) => void
   loading: Set<number>
 }) {
+  const t = useTr()
   if (items.length === 0) return null
   return (
     <section className="mb-12">
       <div className="mb-4">
-        <h2 className="text-lg sm:text-xl font-bold text-white">Continuá donde dejaste</h2>
-        <p className="text-xs text-[#A0A0B0] mt-0.5">Títulos en tu lista de pendientes</p>
+        <h2 className="text-lg sm:text-xl font-bold text-white">{t('Continuá donde dejaste', 'Continue de onde parou')}</h2>
+        <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Títulos en tu lista de pendientes', 'Títulos na sua lista Ver depois')}</p>
       </div>
       <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar carousel-scroll">
         {items.map(item => (
@@ -679,7 +687,7 @@ function ContinueWatchingSection({
                 <div className="absolute top-1.5 left-1.5">
                   <span className="text-[10px] px-1.5 py-0.5 rounded font-medium"
                     style={{ backgroundColor: item.media_type === 'movie' ? '#2563eb' : '#7c3aed', color: '#fff' }}>
-                    {item.media_type === 'movie' ? 'Peli' : 'Serie'}
+                    {item.media_type === 'movie' ? t('Peli', 'Filme') : t('Serie', 'Série')}
                   </span>
                 </div>
               </div>
@@ -691,7 +699,7 @@ function ContinueWatchingSection({
               className="w-full flex items-center justify-center gap-1 text-[11px] font-semibold py-1.5 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               style={{ backgroundColor: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.25)' }}
             >
-              {loading.has(item.media_id) ? '...' : '✓ Ya la vi'}
+              {loading.has(item.media_id) ? '...' : t('✓ Ya la vi', '✓ Já vi')}
             </button>
           </div>
         ))}
@@ -703,6 +711,7 @@ function ContinueWatchingSection({
 // ── "Para vos" personalized section ──────────────────────────────────────────
 
 function ForYouSection({ items, loading }: { items: ForYouItem[]; loading: boolean }) {
+  const t = useTr()
   const scrollRef = useRef<HTMLDivElement>(null)
   const scroll = (dir: 'left' | 'right') =>
     scrollRef.current?.scrollBy({ left: dir === 'right' ? 400 : -400, behavior: 'smooth' })
@@ -714,15 +723,15 @@ function ForYouSection({ items, loading }: { items: ForYouItem[]; loading: boole
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-            ✨ Para vos
+            {t('✨ Para vos', '✨ Para você')}
           </h2>
-          <p className="text-xs text-[#A0A0B0] mt-0.5">Basado en tus géneros favoritos</p>
+          <p className="text-xs text-[#A0A0B0] mt-0.5">{t('Basado en tus géneros favoritos', 'Com base nos seus gêneros favoritos')}</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => scroll('left')} className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors" aria-label="Anteriores">
+          <button onClick={() => scroll('left')} className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors" aria-label={t('Anteriores', 'Anteriores')}>
             <ChevronLeft size={16} />
           </button>
-          <button onClick={() => scroll('right')} className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors" aria-label="Siguientes">
+          <button onClick={() => scroll('right')} className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors" aria-label={t('Siguientes', 'Próximos')}>
             <ChevronRight size={16} />
           </button>
         </div>
@@ -769,19 +778,36 @@ function ForYouSection({ items, loading }: { items: ForYouItem[]; loading: boole
   )
 }
 
+// ── Títulos en portugués ─────────────────────────────────────────────────────
+
+/** La base guarda los títulos en castellano: en `/pt` se piden a TMDB. Lo que falle queda como está. */
+async function enPortugues<T>(items: T[], ref: (i: T) => string, poner: (i: T, titulo: string, poster: string | null) => T): Promise<T[]> {
+  if (!TMDB_KEY) return items
+  return Promise.all(items.map(async i => {
+    try {
+      const res = await fetch(`${TMDB}/${ref(i)}?api_key=${TMDB_KEY}&language=pt-BR`)
+      if (!res.ok) return i
+      const d = await res.json() as { title?: string; name?: string; poster_path?: string | null }
+      const titulo = d.title ?? d.name
+      return titulo ? poner(i, titulo, d.poster_path ?? null) : i
+    } catch { return i }
+  }))
+}
+
 // ── Time-relative helper ──────────────────────────────────────────────────────
 
-function timeAgo(dateStr: string): string {
+function timeAgo(dateStr: string, idioma: Idioma): string {
+  const t = (es: string, pt: string) => tr(idioma, es, pt)
   const diff = Date.now() - new Date(dateStr).getTime()
   const mins = Math.floor(diff / 60000)
-  if (mins < 2) return 'ahora'
-  if (mins < 60) return `hace ${mins} min`
+  if (mins < 2) return t('ahora', 'agora')
+  if (mins < 60) return `${t('hace', 'há')} ${mins} min`
   const hours = Math.floor(mins / 60)
-  if (hours < 24) return `hace ${hours}h`
+  if (hours < 24) return `${t('hace', 'há')} ${hours}h`
   const days = Math.floor(hours / 24)
-  if (days === 1) return 'ayer'
-  if (days < 7) return `hace ${days} días`
-  return new Date(dateStr).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
+  if (days === 1) return t('ayer', 'ontem')
+  if (days < 7) return t(`hace ${days} días`, `há ${days} dias`)
+  return new Date(dateStr).toLocaleDateString(localeDe(idioma), { day: 'numeric', month: 'short' })
 }
 
 // ── Welcome banner (logged-in users only) ────────────────────────────────────
@@ -808,16 +834,18 @@ function WelcomeBanner({ userName }: { userName: string }) {
 // ── Friend activity preview section ──────────────────────────────────────────
 
 function FriendActivitySection({ activity, hasFollowing }: { activity: FriendActivityItem[]; hasFollowing: boolean }) {
+  const idioma = useIdioma()
+  const t = useTr()
   if (!hasFollowing) {
     return (
       <section className="mb-12">
         <h2 className="text-lg sm:text-xl font-bold text-white mb-4 flex items-center gap-2">
-          <Users size={17} /> Actividad de amigos
+          <Users size={17} /> {t('Actividad de amigos', 'Atividade dos amigos')}
         </h2>
         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl px-5 py-4 flex items-center justify-between gap-3">
-          <p className="text-sm text-[#A0A0B0]">Seguí a otros usuarios para ver su actividad acá.</p>
+          <p className="text-sm text-[#A0A0B0]">{t('Seguí a otros usuarios para ver su actividad acá.', 'Siga outros usuários para ver a atividade deles aqui.')}</p>
           <Link href="/comunidad" className="text-sm font-semibold shrink-0 transition-colors hover:opacity-80" style={{ color: '#FFFD02' }}>
-            Descubrir →
+            {t('Descubrir →', 'Descobrir →')}
           </Link>
         </div>
       </section>
@@ -828,10 +856,10 @@ function FriendActivitySection({ activity, hasFollowing }: { activity: FriendAct
     <section className="mb-12">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-          <Users size={17} /> Actividad de amigos
+          <Users size={17} /> {t('Actividad de amigos', 'Atividade dos amigos')}
         </h2>
         <Link href="/comunidad" className="text-xs hover:underline transition-colors" style={{ color: '#FFFD02' }}>
-          Ver todo en Comunidad →
+          {t('Ver todo en Comunidad →', 'Ver tudo em Comunidade →')}
         </Link>
       </div>
       <div className="space-y-3">
@@ -867,10 +895,10 @@ function FriendActivitySection({ activity, hasFollowing }: { activity: FriendAct
               <p className="text-xs text-zinc-300 line-clamp-1">
                 <span className="font-semibold text-white">{item.userName}</span>
                 <VerifiedBadge userId={item.userId} size={11} className="ml-0.5" />
-                {' reseñó '}
+                {t(' reseñó ', ' fez uma resenha de ')}
                 <span className="font-semibold" style={{ color: '#FFFD02' }}>{item.mediaTitle}</span>
               </p>
-              <p className="text-[11px] text-[#A0A0B0] mt-0.5">{timeAgo(item.createdAt)}</p>
+              <p className="text-[11px] text-[#A0A0B0] mt-0.5">{timeAgo(item.createdAt, idioma)}</p>
             </div>
           </Link>
         ))}
@@ -883,6 +911,9 @@ function FriendActivitySection({ activity, hasFollowing }: { activity: FriendAct
 
 export default function HomeClient() {
   const { country } = useCountry()
+  const idioma = useIdioma()
+  const t = useTr()
+  const lenguaje = idiomaTmdb(idioma)
   const { plataformas: plataformasPais } = usePlataformasPais(country)
   const idsDeEstrenos = plataformasPais.filter(p => p.destacada).slice(0, PLATAFORMAS_DE_ESTRENOS).flatMap(p => p.ids).join('|')
   const supabase = useRef(createClient()).current
@@ -945,7 +976,7 @@ export default function HomeClient() {
       const [authRes, heroRes] = await Promise.all([
         supabase.auth.getUser(),
         TMDB_KEY
-          ? fetch(`${TMDB}/trending/all/week?api_key=${TMDB_KEY}&language=es-AR`)
+          ? fetch(`${TMDB}/trending/all/week?api_key=${TMDB_KEY}&language=${lenguaje}`)
               .then(r => r.ok ? r.json() : null)
               .catch(() => null)
           : Promise.resolve(null),
@@ -1035,7 +1066,7 @@ export default function HomeClient() {
             const pMap = Object.fromEntries((pRows ?? []).map((p: { id: string }) => [p.id, p])) as unknown as Record<string, { username: string | null; display_name: string | null; avatar_url: string | null } | undefined>
             setFriendActivity(reviewsData.slice(0, 3).map(r => {
               const p = pMap[r.user_id]
-              return { reviewId: r.id, mediaTitle: r.title, mediaPosterPath: r.poster_path, mediaType: r.media_type, mediaId: r.media_id, userId: r.user_id, userName: p?.display_name ?? p?.username ?? 'Usuario', avatarUrl: p?.avatar_url ?? null, createdAt: r.created_at }
+              return { reviewId: r.id, mediaTitle: r.title, mediaPosterPath: r.poster_path, mediaType: r.media_type, mediaId: r.media_id, userId: r.user_id, userName: p?.display_name ?? p?.username ?? t('Usuario', 'Usuário'), avatarUrl: p?.avatar_url ?? null, createdAt: r.created_at }
             }))
           }
         }
@@ -1065,7 +1096,7 @@ export default function HomeClient() {
     setForYouLoading(true)
     const genreIds = favoriteGenres.map(g => GENRE_TO_ID[g]).filter(Boolean).slice(0, 3)
     Promise.all([
-      fetch(`${TMDB}/discover/movie?api_key=${TMDB_KEY}&language=es-AR&sort_by=vote_average.desc&vote_count.gte=300&with_genres=${genreIds.join(',')}&page=1`).then(r => r.ok ? r.json() : { results: [] }),
+      fetch(`${TMDB}/discover/movie?api_key=${TMDB_KEY}&language=${lenguaje}&sort_by=vote_average.desc&vote_count.gte=300&with_genres=${genreIds.join(',')}&page=1`).then(r => r.ok ? r.json() : { results: [] }),
       todasLasFilas<{ media_id: number; media_type: string }>((d, h) =>
         supabase.from('watched').select('media_id, media_type').eq('user_id', user.id).order('id').range(d, h)),
       todasLasFilas<{ media_id: number; media_type: string }>((d, h) =>
@@ -1101,7 +1132,7 @@ export default function HomeClient() {
     if (prevCountry.current === country) return
     prevCountry.current = country
     setPlatformLoading(true)
-    fetch(`/api/home?country=${country}`)
+    fetch(`/api/home?country=${country}${idioma === 'pt' ? '&lang=pt' : ''}`)
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then((d: HomeData) => { setPlatformData(d); setPlatformLoading(false) })
       .catch(() => setPlatformLoading(false))
@@ -1115,11 +1146,11 @@ export default function HomeClient() {
     setRecentLoading(true)
 
     async function loadRecent() {
-      const base = `api_key=${TMDB_KEY}&language=es-AR&page=1&watch_region=${country}&with_watch_providers=${idsDeEstrenos}`
+      const base = `api_key=${TMDB_KEY}&language=${lenguaje}&page=1&watch_region=${country}&with_watch_providers=${idsDeEstrenos}`
       const [movRes, tvRes, nowPlayingRes] = await Promise.all([
         fetch(`${TMDB}/discover/movie?${base}&sort_by=release_date.desc`).then(r => r.ok ? r.json() : { results: [] }),
         fetch(`${TMDB}/discover/tv?${base}&sort_by=first_air_date.desc`).then(r => r.ok ? r.json() : { results: [] }),
-        fetch(`${TMDB}/movie/now_playing?api_key=${TMDB_KEY}&language=es-AR&region=${country}&page=1`).then(r => r.ok ? r.json() : { results: [] }),
+        fetch(`${TMDB}/movie/now_playing?api_key=${TMDB_KEY}&language=${lenguaje}&region=${country}&page=1`).then(r => r.ok ? r.json() : { results: [] }),
       ])
 
       type RawMovie = { id: number; title?: string; name?: string; poster_path: string | null; release_date?: string; first_air_date?: string; vote_average?: number }
@@ -1208,14 +1239,16 @@ export default function HomeClient() {
         return
       }
 
-      setTrendingItems(sorted)
+      setTrendingItems(idioma === 'pt'
+        ? await enPortugues(sorted, i => `${i.mediaType}/${i.mediaId}`, (i, title, p) => ({ ...i, title, posterPath: p ?? i.posterPath }))
+        : sorted)
       setTrendingLoading(false)
     }
 
     async function useTmdbPopular() {
       if (!TMDB_KEY) { setTrendingLoading(false); return }
       try {
-        const res = await fetch(`${TMDB}/movie/popular?api_key=${TMDB_KEY}&language=es-AR&page=1`)
+        const res = await fetch(`${TMDB}/movie/popular?api_key=${TMDB_KEY}&language=${lenguaje}&page=1`)
         const d = await res.json()
         type Pop = { id: number; title: string; poster_path: string | null }
         const items: TrendingItem[] = ((d.results ?? []) as Pop[]).filter(m => m.poster_path).slice(0, 10).map(m => ({
@@ -1245,21 +1278,24 @@ export default function HomeClient() {
       }[]
       if (!reviewsData.length) { setReviewsLoading(false); return }
 
-      setFeaturedReviews(reviewsData.map(r => ({
+      const resenas: FeaturedReview[] = reviewsData.map(r => ({
         id: r.id,
         mediaId: r.media_id,
         mediaType: r.media_type as 'movie' | 'tv',
         mediaTitle: r.title,
         mediaPosterPath: r.poster_path,
         authorId: r.user_id,
-        authorUsername: r.username ?? 'Usuario',
+        authorUsername: r.username ?? t('Usuario', 'Usuário'),
         authorDisplayName: r.display_name,
         authorAvatarUrl: r.avatar_url,
         rating: r.rating,
         body: r.body,
         lecturas: r.lecturas,
         destacada: r.destacada,
-      })))
+      }))
+      setFeaturedReviews(idioma === 'pt'
+        ? await enPortugues(resenas, r => `${r.mediaType}/${r.mediaId}`, (r, mediaTitle, p) => ({ ...r, mediaTitle, mediaPosterPath: p ?? r.mediaPosterPath }))
+        : resenas)
       setReviewsLoading(false)
     }
     loadReviews()
@@ -1309,7 +1345,7 @@ export default function HomeClient() {
       {showWelcome && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3.5 rounded-2xl shadow-2xl text-sm font-semibold text-black flex items-center gap-2.5 animate-pulse pointer-events-none"
           style={{ backgroundColor: '#FFFD02', whiteSpace: 'nowrap' }}>
-          🎬 ¡Bienvenido a Glynbox! Tu experiencia está personalizada
+          {t('🎬 ¡Bienvenido a Glynbox! Tu experiencia está personalizada', '🎬 Boas-vindas ao Glynbox! Sua experiência está personalizada')}
         </div>
       )}
 
@@ -1328,7 +1364,7 @@ export default function HomeClient() {
               className="text-sm text-white hover:text-[#FFFD02] transition-colors flex items-center gap-2"
             >
               <span style={{ color: '#FFFD02' }}>→</span>
-              Completá tu Glynbox para recibir mejores recomendaciones
+              {t('Completá tu Glynbox para recibir mejores recomendaciones', 'Complete seu Glynbox para receber recomendações melhores')}
             </Link>
             <button
               onClick={() => {
@@ -1336,7 +1372,7 @@ export default function HomeClient() {
                 setShowOnboardingBanner(false)
               }}
               className="text-zinc-500 hover:text-white transition-colors shrink-0"
-              aria-label="Cerrar"
+              aria-label={t('Cerrar', 'Fechar')}
             >
               <CloseIcon size={15} />
             </button>
@@ -1351,21 +1387,21 @@ export default function HomeClient() {
       }
       <div className="max-w-7xl mx-auto px-4 pt-4">
         <Link href="/estrenos" prefetch={false} className="text-sm font-semibold text-[#FFFD02] hover:underline">
-          Estrenos de la semana en cada plataforma →
+          {t('Estrenos de la semana en cada plataforma →', 'Estreias da semana em cada plataforma →')}
         </Link>
       </div>
 
       {/* "Empezá tu Glynbox" — solo para usuarios logueados sin actividad */}
       {user !== null && userActivity === 'new' && (
         <section className="max-w-7xl mx-auto px-4 pt-10 pb-4">
-          <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">Empezá tu Glynbox</h2>
-          <p className="text-sm text-[#A0A0B0] mb-6">Configurá tu experiencia en unos pasos</p>
+          <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">{t('Empezá tu Glynbox', 'Comece seu Glynbox')}</h2>
+          <p className="text-sm text-[#A0A0B0] mb-6">{t('Configurá tu experiencia en unos pasos', 'Configure sua experiência em poucos passos')}</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {([
-              { icon: '📥', label: 'Importá desde Letterboxd', sub: 'Traé tu historial completo', href: '/importar' },
-              { icon: '⭐', label: 'Marcá tus primeras 10 películas', sub: 'Empezá tu historial', href: '/que-ver' },
-              { icon: '🔍', label: 'Probá el recomendador', sub: 'Descubrí qué ver hoy', href: '/que-ver' },
-              { icon: '👥', label: 'Seguí a cinéfilos', sub: 'Encontrá tu comunidad', href: '/comunidad' },
+              { icon: '📥', label: t('Importá desde Letterboxd', 'Importe do Letterboxd'), sub: t('Traé tu historial completo', 'Traga todo o seu histórico'), href: '/importar' },
+              { icon: '⭐', label: t('Marcá tus primeras 10 películas', 'Marque seus 10 primeiros filmes'), sub: t('Empezá tu historial', 'Comece seu histórico'), href: '/que-ver' },
+              { icon: '🔍', label: t('Probá el recomendador', 'Experimente o recomendador'), sub: t('Descubrí qué ver hoy', 'Descubra o que ver hoje'), href: '/que-ver' },
+              { icon: '👥', label: t('Seguí a cinéfilos', 'Siga outros cinéfilos'), sub: t('Encontrá tu comunidad', 'Encontre sua comunidade'), href: '/comunidad' },
             ] as { icon: string; label: string; sub: string; href: string }[]).map(card => (
               <Link prefetch={false} key={card.label} href={card.href}
                 className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-5 flex flex-col gap-3 hover:border-[#FFFD02]/50 hover:bg-[#1C1C27] transition-all group"
@@ -1375,7 +1411,7 @@ export default function HomeClient() {
                   <p className="text-sm font-semibold text-white group-hover:text-[#FFFD02] transition-colors leading-snug">{card.label}</p>
                   <p className="text-xs text-[#A0A0B0] mt-1">{card.sub}</p>
                 </div>
-                <span className="text-xs mt-auto" style={{ color: '#FFFD02' }}>Ir →</span>
+                <span className="text-xs mt-auto" style={{ color: '#FFFD02' }}>{t('Ir →', 'Ir →')}</span>
               </Link>
             ))}
           </div>
@@ -1398,17 +1434,17 @@ export default function HomeClient() {
           ) : (
             <section className="mb-12">
               <h2 className="text-lg sm:text-xl font-bold text-white mb-4 flex items-center gap-2">
-                ✨ Para vos
+                {t('✨ Para vos', '✨ Para você')}
               </h2>
               <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl px-5 py-6 text-center">
                 <p className="text-[#A0A0B0] text-sm mb-4">
-                  Marcá pelis que viste para empezar a recibir recomendaciones personalizadas
+                  {t('Marcá pelis que viste para empezar a recibir recomendaciones personalizadas', 'Marque filmes que você já viu para começar a receber recomendações personalizadas')}
                 </p>
                 <Link href="/que-ver"
                   className="inline-flex items-center gap-2 text-black font-semibold px-4 py-2 rounded-full text-sm"
                   style={{ backgroundColor: '#FFFD02' }}
                 >
-                  Probar recomendador →
+                  {t('Probar recomendador →', 'Experimentar o recomendador →')}
                 </Link>
               </div>
             </section>
@@ -1425,11 +1461,11 @@ export default function HomeClient() {
             />
           ) : (
             <section className="mb-12">
-              <h2 className="text-lg sm:text-xl font-bold text-white mb-4">Continuá donde dejaste</h2>
+              <h2 className="text-lg sm:text-xl font-bold text-white mb-4">{t('Continuá donde dejaste', 'Continue de onde parou')}</h2>
               <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl px-5 py-4 flex items-center justify-between gap-3">
-                <p className="text-sm text-[#A0A0B0]">Tu watchlist está vacía. Agregá películas que quieras ver.</p>
+                <p className="text-sm text-[#A0A0B0]">{t('Tu watchlist está vacía. Agregá películas que quieras ver.', 'Sua lista Ver depois está vazia. Adicione filmes que você quer ver.')}</p>
                 <Link href="/que-ver" className="text-sm font-semibold shrink-0 transition-colors hover:opacity-80" style={{ color: '#FFFD02' }}>
-                  Explorar →
+                  {t('Explorar →', 'Explorar →')}
                 </Link>
               </div>
             </section>
@@ -1471,9 +1507,9 @@ export default function HomeClient() {
             <Compass size={30} className="text-black" />
           </div>
           <div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2">¿No sabés qué ver?</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2">{t('¿No sabés qué ver?', 'Não sabe o que ver?')}</h2>
             <p className="text-[#A0A0B0] text-sm sm:text-base">
-              Respondé 3 preguntas y te decimos exactamente qué ver hoy
+              {t('Respondé 3 preguntas y te decimos exactamente qué ver hoy', 'Responda a algumas perguntas e dizemos exatamente o que ver hoje')}
             </p>
           </div>
           <Link
@@ -1481,7 +1517,7 @@ export default function HomeClient() {
             className="inline-flex items-center gap-2 bg-[#FFFD02] hover:bg-[#E5EB00] text-black font-semibold px-6 py-3 rounded-full transition-colors active:scale-95 text-sm"
           >
             <Compass size={16} />
-            Probar recomendador →
+            {t('Probar recomendador →', 'Experimentar o recomendador →')}
           </Link>
         </div>
       </div>
@@ -1520,17 +1556,17 @@ export default function HomeClient() {
         <div className="border-t border-[#2A2A3A] bg-[#13131A]">
           <div className="max-w-3xl mx-auto px-4 py-14 text-center">
             <h2 className="text-2xl sm:text-3xl font-bold text-white mb-3">
-              Creá tu cuenta gratis y llevá registro de todo lo que ves
+              {t('Creá tu cuenta gratis y llevá registro de todo lo que ves', 'Crie sua conta grátis e registre tudo o que você vê')}
             </h2>
             <p className="text-[#A0A0B0] text-sm sm:text-base mb-7 max-w-lg mx-auto">
-              Marcá películas, creá listas, seguí a amigos y recibí recomendaciones personalizadas.
+              {t('Marcá películas, creá listas, seguí a amigos y recibí recomendaciones personalizadas.', 'Marque filmes, crie listas, siga amigos e receba recomendações personalizadas.')}
             </p>
             <Link
               href="/auth?mode=register"
               className="inline-flex items-center gap-2 text-black font-semibold px-8 py-3.5 rounded-full transition-all active:scale-95 hover:opacity-90"
               style={{ backgroundColor: '#FFFD02' }}
             >
-              Crear cuenta gratis →
+              {t('Crear cuenta gratis →', 'Criar conta grátis →')}
             </Link>
           </div>
         </div>

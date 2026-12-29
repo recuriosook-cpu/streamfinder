@@ -17,8 +17,27 @@
     </table>
   </td></tr>
 </table>
+{{ else if and .Data.idioma (eq .Data.idioma "pt") }}
+<!-- Português do Brasil: o app ou o site estava em português ao criar a conta (user_metadata.idioma = "pt"). -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0A0A0F;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
+  <tr><td align="center">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#13131A;border:1px solid #2A2A3A;border-radius:16px;padding:32px;">
+      <tr><td style="color:#FFFD02;font-size:22px;font-weight:bold;padding-bottom:16px;">Glynbox</td></tr>
+      <tr><td style="color:#FFFFFF;font-size:18px;font-weight:bold;padding-bottom:12px;">Confirme sua conta</td></tr>
+      <tr><td style="color:#A0A0B0;font-size:15px;line-height:22px;padding-bottom:24px;">
+        Que bom ter você no Glynbox. Toque no botão para confirmar seu e-mail e começar a registrar o que você vê.
+      </td></tr>
+      <tr><td align="center" style="padding-bottom:24px;">
+        <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#FFFD02;color:#0A0A0F;font-size:15px;font-weight:bold;text-decoration:none;padding:14px 28px;border-radius:12px;">Confirmar minha conta</a>
+      </td></tr>
+      <tr><td style="color:#6B6B7B;font-size:12px;line-height:18px;">
+        Se você não criou uma conta no Glynbox, ignore este e-mail.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
 {{ else }}
-<!-- Castellano: todo el que no tenga idioma "en" en los datos de la cuenta, incluidas las cuentas de antes de la 1.0.16. -->
+<!-- Castellano: todo el que no tenga idioma "en" ni "pt" en los datos de la cuenta, incluidas las cuentas de antes de la 1.0.16. -->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0A0A0F;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
   <tr><td align="center">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#13131A;border:1px solid #2A2A3A;border-radius:16px;padding:32px;">

@@ -1,3 +1,5 @@
+import type { Idioma } from '@/lib/idioma'
+
 /**
  * Niveles de usuario. Los puntos ya no se suman desde el cliente: los da la
  * base con triggers sobre cada acción (vista, reseña, follow, like), una sola
@@ -12,6 +14,13 @@ export const LEVELS = [
   { level: 4, name: 'Experto',    emoji: '🎭',  min: 700,  max: 1500 },
   { level: 5, name: 'Maestro',    emoji: '🏆',  min: 1500, max: null },
 ] as const
+
+const NOMBRES_PT: Record<string, string> = { Experto: 'Especialista', Maestro: 'Mestre' }
+
+/** El nombre de un nivel ("Experto", "Nivel 4: Experto") en el idioma de la página. */
+export function nombreNivel(nombre: string, idioma: Idioma): string {
+  return idioma === 'pt' ? nombre.replace(/Experto|Maestro/, n => NOMBRES_PT[n]) : nombre
+}
 
 export function getLevelInfo(level: number, points: number) {
   const info = LEVELS[(level ?? 1) - 1] ?? LEVELS[0]

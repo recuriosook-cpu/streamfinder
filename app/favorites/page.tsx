@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/components/useRouter'
 import MediaCard from '@/components/MediaCard'
 import { Heart } from 'lucide-react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 
 interface Favorite {
   id: string
@@ -21,6 +22,7 @@ export default function FavoritesPage() {
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
   const router = useRouter()
+  const t = useTr()
   const supabase = createClient()
 
   useEffect(() => {
@@ -59,15 +61,15 @@ export default function FavoritesPage() {
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="flex items-center gap-3 mb-8">
         <Heart size={24} className="text-red-500" fill="currentColor" />
-        <h1 className="text-2xl font-bold">Mis Favoritos</h1>
+        <h1 className="text-2xl font-bold">{t('Mis Favoritos', 'Meus favoritos')}</h1>
       </div>
 
       {favorites.length === 0 ? (
         <div className="text-center py-20">
           <Heart size={48} className="mx-auto text-zinc-700 mb-4" />
-          <p className="text-[#A0A0B0] text-lg mb-4">No tenés favoritos guardados todavía</p>
+          <p className="text-[#A0A0B0] text-lg mb-4">{t('No tenés favoritos guardados todavía', 'Você ainda não tem favoritos salvos')}</p>
           <Link href="/" className="inline-flex items-center gap-2 bg-[#FFFD02] hover:bg-[#E5EB00] text-black px-4 py-2 rounded-lg transition-colors">
-            Explorar contenido
+            {t('Explorar contenido', 'Explorar conteúdo')}
           </Link>
         </div>
       ) : (
@@ -85,7 +87,7 @@ export default function FavoritesPage() {
               <button
                 onClick={() => removeFavorite(fav.id)}
                 className="absolute top-2 left-2 bg-red-600 hover:bg-red-700 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
-                title="Eliminar de favoritos"
+                title={t('Eliminar de favoritos', 'Remover dos favoritos')}
               >
                 <Heart size={12} fill="currentColor" />
               </button>

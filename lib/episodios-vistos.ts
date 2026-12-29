@@ -65,6 +65,10 @@ export function textoProgreso(p: Progreso, idioma: Idioma = 'es'): string {
     `${p.vistos} of ${p.total} ${p.total === 1 ? 'episode' : 'episodes'} watched`,
     p.ultimo ? `Last watched: S${p.ultimo.temporada} E${p.ultimo.capitulo}` : null,
   ].filter(Boolean).join(' · ')
+  if (idioma === 'pt') return [
+    `Você viu ${p.vistos} de ${p.total} ${p.total === 1 ? 'episódio' : 'episódios'}`,
+    p.ultimo ? `Você está no T${p.ultimo.temporada} E${p.ultimo.capitulo}` : null,
+  ].filter(Boolean).join(' · ')
   return [
     `Viste ${p.vistos} de ${p.total} ${p.total === 1 ? 'capítulo' : 'capítulos'}`,
     p.ultimo ? `Vas por T${p.ultimo.temporada} E${p.ultimo.capitulo}` : null,

@@ -149,7 +149,7 @@ export default function Historias({ pantallas, perfil, anio, idioma, final }: Pr
       <section
         className="relative w-full"
         style={{ containerType: 'inline-size' }}
-        aria-roledescription={idioma === 'en' ? 'story' : 'historia'}
+        aria-roledescription={t.historias.rol}
         aria-label={`${actual + 1} / ${pantallas.length}`}
         onPointerDown={alApretar}
         onPointerUp={alSoltar}

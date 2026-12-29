@@ -1,3 +1,4 @@
+import { idiomaTmdb, type Idioma } from '@/lib/idioma'
 import { idCanonico, type PlatformConfig } from '@/lib/providers'
 import { plataformaDeId, plataformasDelPais, PLATAFORMAS_DE_RESPALDO, type PlataformaPais } from '@/lib/plataformas-pais'
 
@@ -150,18 +151,18 @@ const fromTv = (t: RawTv): TasteItem =>
  * por cada serie, alternadas. Sin géneros, populares a secas; si las series
  * fallan, sólo películas.
  */
-export async function getTasteGrid(genreNames: string[]): Promise<TasteItem[]> {
+export async function getTasteGrid(genreNames: string[], idioma: Idioma = 'es'): Promise<TasteItem[]> {
   const movieGenres = genreIdsFromNames(genreNames)
   const tvGenres = [...new Set(movieGenres.map(id => TV_GENRE_OF[id]).filter(Boolean))]
   const withoutShows = movieGenres.length > 0 && tvGenres.length === 0
 
   const movieParams: Record<string, string | number | boolean> = {
-    language: 'es-AR', include_adult: false, sort_by: 'popularity.desc', 'vote_count.gte': 1000,
+    language: idiomaTmdb(idioma), include_adult: false, sort_by: 'popularity.desc', 'vote_count.gte': 1000,
   }
   if (movieGenres.length > 0) movieParams.with_genres = movieGenres.join('|')
 
   const tvParams: Record<string, string | number | boolean> = {
-    language: 'es-AR', sort_by: 'popularity.desc', 'vote_count.gte': 500, without_genres: TV_EXCLUDED_GENRES,
+    language: idiomaTmdb(idioma), sort_by: 'popularity.desc', 'vote_count.gte': 500, without_genres: TV_EXCLUDED_GENRES,
   }
   if (tvGenres.length > 0) tvParams.with_genres = tvGenres.join('|')
 
@@ -210,15 +211,15 @@ const RECOMMENDATION_MIN = 6
 const RECOMMENDATION_LIMIT = 12
 
 /** `/recommendations`, con `/similar` de respaldo si trae pocas. Como la ficha de la app. */
-async function recommendationsOf(item: TasteItem): Promise<TasteItem[]> {
+async function recommendationsOf(item: TasteItem, idioma: Idioma): Promise<TasteItem[]> {
   const map = (rows: (RawMovie | RawTv)[]) =>
     rows.map(r => (item.type === 'movie' ? fromMovie(r as RawMovie) : fromTv(r as RawTv)))
 
-  const rec = await tmdb<Page<RawMovie | RawTv>>(`/${item.type}/${item.id}/recommendations`, { language: 'es-AR', page: 1 })
+  const rec = await tmdb<Page<RawMovie | RawTv>>(`/${item.type}/${item.id}/recommendations`, { language: idiomaTmdb(idioma), page: 1 })
   const withPoster = map(rec.results ?? []).filter(r => r.posterPath)
   if (withPoster.length >= RECOMMENDATION_MIN) return withPoster.slice(0, RECOMMENDATION_LIMIT)
 
-  const similar = await tmdb<Page<RawMovie | RawTv>>(`/${item.type}/${item.id}/similar`, { language: 'es-AR', page: 1 }).catch(() => null)
+  const similar = await tmdb<Page<RawMovie | RawTv>>(`/${item.type}/${item.id}/similar`, { language: idiomaTmdb(idioma), page: 1 }).catch(() => null)
   if (!similar) return withPoster
   const already = new Set(withPoster.map(r => r.id))
   const extra = map(similar.results ?? []).filter(r => r.posterPath && !already.has(r.id))
@@ -252,7 +253,9 @@ export async function getFirstRecommendations(input: {
   platformIds: number[]
   genreNames: string[]
   country: string
+  idioma?: Idioma
 }): Promise<FirstRecommendation[]> {
+  const idioma = input.idioma ?? 'es'
   // Las de su país: lo que eligió y acá no existe no sirve para buscar. Si TMDB
   // no responde, las conocidas que eligió.
   const lista = await plataformasDelPais(input.country).catch(() => PLATAFORMAS_DE_RESPALDO)
@@ -260,7 +263,7 @@ export async function getFirstRecommendations(input: {
   const excluded = new Set(input.liked.map(keyOf))
 
   const lists = await Promise.all(
-    input.liked.slice(-SEED_LIMIT).map(seed => recommendationsOf(seed).catch(() => [] as TasteItem[])),
+    input.liked.slice(-SEED_LIMIT).map(seed => recommendationsOf(seed, idioma).catch(() => [] as TasteItem[])),
   )
 
   // Puntaje: cuántas semillas la traen, y como desempate lo arriba que vino.
@@ -290,7 +293,7 @@ export async function getFirstRecommendations(input: {
   try {
     const genres = genreIdsFromNames(input.genreNames)
     const params: Record<string, string | number | boolean> = {
-      language: 'es-AR',
+      language: idiomaTmdb(idioma),
       include_adult: false,
       sort_by: 'popularity.desc',
       'vote_count.gte': 300,

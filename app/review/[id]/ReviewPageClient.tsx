@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import Link from '@/components/Enlace'
+import { useRouter } from '@/components/useRouter'
 import { ArrowLeft, Flag, Heart, MessageSquare, Send, Share2, Trash2, X } from 'lucide-react'
 import { getPosterUrl } from '@/lib/tmdb'
 import { createClient } from '@/lib/supabase'
@@ -18,7 +18,9 @@ import ReportModal from '@/components/ReportModal'
 import MeGustaComentario from '@/components/comentarios/MeGustaComentario'
 import { useMeGustaComentarios } from '@/lib/comentarios'
 import { toast } from 'sonner'
-import { avisoDeLinks, esRechazoPorLinks, MENSAJE_SIN_LINKS } from '@/lib/sin-links'
+import { avisoDeLinksEn, esRechazoPorLinks, mensajeSinLinks } from '@/lib/sin-links'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { localeDe } from '@/lib/idioma'
 
 // ── Render @mentions as yellow links ──────────────────────────────────────
 function WithMentions({ text }: { text: string }) {
@@ -81,10 +83,12 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
   const supabase    = useRef(createClient()).current
   const inputRef    = useRef<HTMLTextAreaElement>(null)
   const router      = useRouter()
+  const idioma      = useIdioma()
+  const t           = useTr()
   const displayName = review.authorDisplayName ?? review.authorUsername
   const initials    = displayName[0]?.toUpperCase() ?? '?'
 
-  const formattedDate = new Date(review.date).toLocaleDateString('es-AR', {
+  const formattedDate = new Date(review.date).toLocaleDateString(localeDe(idioma), {
     day: 'numeric', month: 'long', year: 'numeric',
   })
 
@@ -96,14 +100,15 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
 
   // ── Share URLs ─────────────────────────────────────────────────
   // Con www: es el dominio que abre la app en iPhone (ver public/.well-known).
+  // Sin `/pt`: esos links no abren la app. A quien entra de Brasil o Portugal la web lo pasa sola al portugués.
   const reviewUrl  = `https://www.glynbox.com/review/${review.id}`
   const ratingStr  = review.rating ? `${review.rating}⭐` : ''
   const bodySlice100 = (review.body ?? '').slice(0, 100)
   const bodySlice80  = (review.body ?? '').slice(0, 80)
-  const whatsappText = (link: string) => `${review.authorUsername} le dio ${ratingStr} a "${review.mediaTitle}" en Glynbox\n"${bodySlice100}${(review.body ?? '').length > 100 ? '...' : ''}"\n👉 ${link}`
+  const whatsappText = (link: string) => `${shareText}\n"${bodySlice100}${(review.body ?? '').length > 100 ? '...' : ''}"\n👉 ${link}`
   const stars      = review.rating ? '★'.repeat(Math.floor(review.rating)) + (review.rating % 1 >= 0.5 ? '½' : '') : ''
-  const tweetText  = `Mi reseña de ${stars} de "${review.mediaTitle}" en @Glynboxapp`
-  const shareText  = `${review.authorUsername} le dio ${ratingStr} a "${review.mediaTitle}" en Glynbox`
+  const tweetText  = t(`Mi reseña de ${stars} de "${review.mediaTitle}" en @Glynboxapp`, `Minha resenha de ${stars} para "${review.mediaTitle}" no @Glynboxapp`)
+  const shareText  = t(`${review.authorUsername} le dio ${ratingStr} a "${review.mediaTitle}" en Glynbox`, `${review.authorUsername} deu ${ratingStr} para "${review.mediaTitle}" no Glynbox`)
 
   // ── Comments state ─────────────────────────────────────────────
   const [commentsOpen,    setCommentsOpen]    = useState(false)
@@ -183,7 +188,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
 
   async function submitComment() {
     if (!currentUserId || !newComment.trim() || submitting) return
-    const aviso = avisoDeLinks('comentario', newComment)
+    const aviso = avisoDeLinksEn(idioma, 'comentario', newComment)
     if (aviso) { toast.error(aviso); return }
     setSubmitting(true)
 
@@ -197,7 +202,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
       })
       .select('id, user_id, parent_id, content, created_at')
       .single()
-    if (esRechazoPorLinks(error)) toast.error(MENSAJE_SIN_LINKS.comentario)
+    if (esRechazoPorLinks(error)) toast.error(mensajeSinLinks('comentario', idioma))
 
     if (!error && data) {
       const { data: myProfile } = await supabase
@@ -256,7 +261,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
   }
 
   async function deleteComment(commentId: string) {
-    if (!window.confirm('¿Eliminar este comentario?')) return
+    if (!window.confirm(t('¿Eliminar este comentario?', 'Excluir este comentário?'))) return
     await supabase.from('review_comments').delete().eq('id', commentId)
     setComments(prev => prev.filter(c => c.id !== commentId && c.parent_id !== commentId))
   }
@@ -264,7 +269,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
   function startReply(comment: CommentData) {
     setReplyTo({
       id:       comment.id,
-      username: comment.author?.username ?? 'usuario',
+      username: comment.author?.username ?? t('usuario', 'usuário'),
       authorId: comment.user_id,
     })
     setNewComment('')
@@ -289,7 +294,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
           className="flex items-center gap-2 text-sm text-[#A0A0B0] hover:text-white transition-colors mb-6"
         >
           <ArrowLeft size={16} />
-          Volver
+          {t('Volver', 'Voltar')}
         </button>
 
         {/* ── Main card ───────────────────────────────────────── */}
@@ -297,7 +302,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
 
           {/* Header */}
           <div className="p-6">
-            {destacada && <EtiquetaDestacada className="mb-4" />}
+            {destacada && <EtiquetaDestacada idioma={idioma} className="mb-4" />}
             <div className="flex items-start justify-between gap-4">
 
               {/* Author info */}
@@ -387,10 +392,10 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
               } disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
-              <span>{likeCount > 0 ? `${likeCount} me gusta` : 'Me gusta'}</span>
+              <span>{likeCount > 0 ? t(`${likeCount} me gusta`, `${likeCount} ${likeCount === 1 ? 'curtida' : 'curtidas'}`) : t('Me gusta', 'Curtir')}</span>
             </button>
 
-            <Lecturas cantidad={lecturas} size={16} className="text-sm" />
+            <Lecturas cantidad={lecturas} idioma={idioma} size={16} className="text-sm" />
 
             <button
               onClick={toggleComments}
@@ -401,7 +406,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
               <MessageSquare size={16} />
               <span>
                 {commentsFetched && commentCount > 0
-                  ? `${commentCount} comentario${commentCount !== 1 ? 's' : ''}`
+                  ? t(`${commentCount} comentario${commentCount !== 1 ? 's' : ''}`, `${commentCount} ${commentCount === 1 ? 'comentário' : 'comentários'}`)
                   : 'Comentar'}
               </span>
             </button>
@@ -417,13 +422,13 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
               trigger={
                 <span className="flex items-center gap-2">
                   <Share2 size={16} />
-                  Compartir
+                  {t('Compartir', 'Compartilhar')}
                 </span>
               }
               // La imagen sólo para la reseña propia.
               image={currentUserId === review.authorId ? {
-                historia:    reviewImagePath(review.id, 'historia', review.updatedAt),
-                publicacion: reviewImagePath(review.id, 'publicacion', review.updatedAt),
+                historia:    reviewImagePath(review.id, 'historia', review.updatedAt, idioma),
+                publicacion: reviewImagePath(review.id, 'publicacion', review.updatedAt, idioma),
                 nombre:      'glynbox-resena',
               } : undefined}
             />
@@ -439,7 +444,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
                   {replyTo && (
                     <div className="flex items-center gap-1.5 mb-2 text-xs text-[#A0A0B0]">
                       <span>
-                        Respondiendo a{' '}
+                        {t('Respondiendo a', 'Respondendo a')}{' '}
                         <span className="text-zinc-300 font-medium">@{replyTo.username}</span>
                       </span>
                       <button
@@ -458,7 +463,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
                       onKeyDown={e => {
                         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitComment() }
                       }}
-                      placeholder={replyTo ? `Responder a @${replyTo.username}...` : 'Escribí un comentario...'}
+                      placeholder={replyTo ? `Responder a @${replyTo.username}...` : t('Escribí un comentario...', 'Escreva um comentário...')}
                       rows={2}
                       className="flex-1 bg-[#1C1C27] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 outline-none resize-none"
                     />
@@ -481,13 +486,13 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
                     <div className="w-5 h-5 border-2 border-[#FFFD02] border-t-transparent rounded-full animate-spin" />
                   </div>
                 ) : topLevel.length === 0 && commentsFetched ? (
-                  <p className="text-sm text-zinc-600 text-center py-4">Sin comentarios todavía.</p>
+                  <p className="text-sm text-zinc-600 text-center py-4">{t('Sin comentarios todavía.', 'Ainda não há comentários.')}</p>
                 ) : (
                   <div className="space-y-4">
                     {topLevel.map(comment => {
                       const replies = repliesMap[comment.id] ?? []
-                      const cName   = comment.author?.display_name ?? comment.author?.username ?? 'Usuario'
-                      const cDate   = new Date(comment.created_at).toLocaleDateString('es-AR', {
+                      const cName   = comment.author?.display_name ?? comment.author?.username ?? t('Usuario', 'Usuário')
+                      const cDate   = new Date(comment.created_at).toLocaleDateString(localeDe(idioma), {
                         day: 'numeric', month: 'short', year: 'numeric',
                       })
                       return (
@@ -518,7 +523,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
                                   <button
                                     onClick={() => deleteComment(comment.id)}
                                     className="ml-auto opacity-0 group-hover/comment:opacity-100 text-[#A0A0B0] hover:text-red-400 transition-all"
-                                    title="Eliminar comentario"
+                                    title={t('Eliminar comentario', 'Excluir comentário')}
                                   >
                                     <Trash2 size={13} />
                                   </button>
@@ -526,7 +531,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
                                   <button
                                     onClick={() => setReporte({ id: comment.id, authorId: comment.user_id })}
                                     className="ml-auto opacity-0 group-hover/comment:opacity-100 text-[#A0A0B0] hover:text-[#FFFD02] transition-all"
-                                    title="Reportar comentario"
+                                    title={t('Reportar comentario', 'Denunciar comentário')}
                                   >
                                     <Flag size={12} />
                                   </button>
@@ -557,8 +562,8 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
                           {replies.length > 0 && (
                             <div className="ml-10 mt-3 space-y-3 border-l-2 border-[#2A2A3A] pl-4">
                               {replies.map(reply => {
-                                const rName = reply.author?.display_name ?? reply.author?.username ?? 'Usuario'
-                                const rDate = new Date(reply.created_at).toLocaleDateString('es-AR', {
+                                const rName = reply.author?.display_name ?? reply.author?.username ?? t('Usuario', 'Usuário')
+                                const rDate = new Date(reply.created_at).toLocaleDateString(localeDe(idioma), {
                                   day: 'numeric', month: 'short',
                                 })
                                 return (
@@ -588,7 +593,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
                                           <button
                                             onClick={() => deleteComment(reply.id)}
                                             className="ml-auto opacity-0 group-hover/reply:opacity-100 text-[#A0A0B0] hover:text-red-400 transition-all"
-                                            title="Eliminar respuesta"
+                                            title={t('Eliminar respuesta', 'Excluir resposta')}
                                           >
                                             <Trash2 size={12} />
                                           </button>
@@ -596,7 +601,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
                                           <button
                                             onClick={() => setReporte({ id: reply.id, authorId: reply.user_id })}
                                             className="ml-auto opacity-0 group-hover/reply:opacity-100 text-[#A0A0B0] hover:text-[#FFFD02] transition-all"
-                                            title="Reportar comentario"
+                                            title={t('Reportar comentario', 'Denunciar comentário')}
                                           >
                                             <Flag size={11} />
                                           </button>

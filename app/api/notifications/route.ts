@@ -19,7 +19,7 @@ import {
   notificationUrl,
   type NotificationRow,
 } from '@/lib/notification-content'
-import { normalizarIdioma } from '@/lib/idioma'
+import { normalizarIdioma, tr } from '@/lib/idioma'
 
 /**
  * GET /api/notifications — la campanita de la app nativa.
@@ -51,7 +51,7 @@ import { normalizarIdioma } from '@/lib/idioma'
  *
  * ── El idioma ──────────────────────────────────────────────────────────────
  *
- * `?lang=en` redacta en inglés; sin parámetro, en castellano. Lo manda la app
+ * `?lang=en` redacta en inglés y `?lang=pt` en portugués; sin parámetro, en castellano. Lo manda la app
  * desde la 1.0.16 con el idioma que está mostrando, que es el que tiene que
  * ver la campanita aunque `profiles.idioma` todavía no se haya actualizado.
  */
@@ -190,7 +190,7 @@ export async function GET(req: NextRequest) {
       type,
       read: row.read === true,
       createdAt: String(row.created_at ?? ''),
-      title: idioma === 'en' ? 'You have something new' : 'Tenés una novedad',
+      title: tr(idioma, 'Tenés una novedad', 'Você tem uma novidade', 'You have something new'),
       body: '',
       accion: null,
       url: notificationUrl(type, row, null),

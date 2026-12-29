@@ -1,6 +1,7 @@
 import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
 import { ALL_PLATFORMS, FAMILIAS_DE_PLATAFORMA, PLATAFORMAS_GRANDES, idCanonico, nombreBase } from '@/lib/providers'
 import { COUNTRIES } from '@/lib/countries'
+import { enumerarEn } from '@/lib/idioma'
 
 /**
  * "Dónde ver" en texto: el título y la descripción de las fichas y el bloque
@@ -124,6 +125,7 @@ export function tituloDondeVer(titulo: string, anio: string | undefined, ar: Dis
  *
  *   "Interstellar (2014): reseñas y dónde ver — 4,4★ en Glynbox (409 calificaciones)"
  *   "Interstellar (2014): reviews & where to watch — 4.4★ on Glynbox (409 ratings)"
+ *   "Interestelar (2014): onde assistir e resenhas — 4,4★ no Glynbox (409 avaliações)"
  */
 export function tituloPropio(o: {
   titulo: string
@@ -131,12 +133,19 @@ export function tituloPropio(o: {
   nota?: { avg: number; count: number } | null
   /** Reseñas que la ficha muestra en ese idioma. */
   resenas: number
-  idioma: 'es' | 'en'
+  idioma: 'es' | 'en' | 'pt'
   minNotas: number
 }): string | null {
   const en = o.idioma === 'en'
   const cabeza = `${o.titulo}${o.anio ? ` (${o.anio})` : ''}`
   const conNota = o.nota && o.nota.count >= o.minNotas
+  if (o.idioma === 'pt') {
+    if (conNota) {
+      const { avg, count } = o.nota!
+      return `${cabeza}: onde assistir e ${o.resenas > 0 ? 'resenhas' : 'nota'} — ${avg.toFixed(1).replace('.', ',')}★ no Glynbox (${count.toLocaleString('pt-BR')} ${count === 1 ? 'avaliação' : 'avaliações'})`
+    }
+    return o.resenas > 0 ? `${cabeza}: onde assistir e ${o.resenas} resenha${o.resenas === 1 ? '' : 's'} | Glynbox` : null
+  }
   if (conNota) {
     const n = o.nota!
     const que = o.resenas > 0
@@ -246,6 +255,75 @@ export function fraseEstadosUnidos(titulo: string, us: DisponibilidadPais, tipo:
     frases.push(frases.length ? `You can also ${tiendas}.` : `In the United States, ${cosa} isn't included with any subscription, but you can ${tiendas}.`)
   }
   if (!frases.length) frases.push(`${titulo} isn't available on any streaming service in the United States right now.`)
+  return frases
+}
+
+/**
+ * El <title> de la ficha en portugués, con la misma lógica que `tituloDondeVer`:
+ * "Onde assistir A Origem (2010): HBO Max, Netflix | Glynbox". `br` es la
+ * disponibilidad en Brasil.
+ */
+export function tituloDondeVerPt(titulo: string, anio: string | undefined, br: DisponibilidadPais): string {
+  const base = `Onde assistir ${titulo}${anio ? ` (${anio})` : ''}`
+  const plataformas = [...br.suscripcion, ...br.gratis]
+  let detalle = ''
+  if (plataformas.length > 3) detalle = `${plataformas.slice(0, 3).join(', ')} e mais`
+  else if (plataformas.length > 0) detalle = plataformas.join(', ')
+  else if (br.alquiler.length || br.compra.length) detalle = br.alquiler.length ? 'aluguel e compra' : 'compra digital'
+  return `${base}${detalle ? `: ${detalle}` : ''} | Glynbox`
+}
+
+/** `dondeVerCorto` en portugués, para Brasil. */
+export function dondeVerCortoPt(br: DisponibilidadPais): string {
+  const lista = (xs: string[]) => enumerarEn(xs, 'pt')
+  const partes: string[] = []
+  if (br.suscripcion.length) partes.push(`${lista(br.suscripcion.slice(0, 3))} (assinatura)`)
+  if (br.gratis.length) partes.push(`${lista(br.gratis.slice(0, 2))} (grátis)`)
+  const tiendas = br.alquiler.length ? br.alquiler : br.compra
+  if (tiendas.length && partes.length < 2) partes.push(`${lista(tiendas.slice(0, 2))} (${br.alquiler.length ? 'aluguel' : 'compra'})`)
+  return partes.length ? `Onde assistir no Brasil: ${partes.join('; ')}.` : 'Por enquanto não está no streaming no Brasil.'
+}
+
+/** `descripcionDondeVer` en portugués: mismo orden y mismo largo máximo. */
+export function descripcionDondeVerPt(o: {
+  titulo: string
+  anio?: string
+  autor?: { rol: 'de' | 'criada por'; nombre: string } | null
+  br: DisponibilidadPais
+  nota?: { avg: number; count: number } | null
+  /** Reseñas que cuentan en portugués. */
+  resenas?: number
+  sinopsis?: string | null
+}): string {
+  const MAX = 160
+  const cabeza = `${o.titulo}${o.anio ? ` (${o.anio})` : ''}${o.autor ? `, ${o.autor.rol} ${o.autor.nombre}` : ''}.`
+  const r = o.resenas ? `${o.resenas} resenha${o.resenas === 1 ? '' : 's'}` : ''
+  const propio = o.nota && o.nota.count >= MIN_NOTAS_INDEXABLE
+    ? ` Nota no Glynbox: ${o.nota.avg.toFixed(1).replace('.', ',')}/5 (${o.nota.count.toLocaleString('pt-BR')} avaliações${r ? `, ${r}` : ''}).`
+    : r ? ` ${r} no Glynbox.` : ''
+  let texto = recortar(`${cabeza}${propio} ${dondeVerCortoPt(o.br)}`, MAX)
+  const resto = MAX - texto.length - 1
+  if (o.sinopsis && resto > 40) texto += ` ${recortar(o.sinopsis, resto)}`
+  return texto
+}
+
+/** Las frases del bloque "Onde assistir X no Brasil", como `fraseArgentina`. */
+export function fraseBrasil(titulo: string, br: DisponibilidadPais, tipo: 'movie' | 'tv'): string[] {
+  const lista = (xs: string[]) => enumerarEn(xs, 'pt')
+  const frases: string[] = []
+  if (br.suscripcion.length) frases.push(`No Brasil, dá para assistir a ${titulo} por assinatura em ${lista(br.suscripcion)}.`)
+  if (br.gratis.length) frases.push(`${frases.length ? 'Também está' : `No Brasil, ${titulo} está`} grátis em ${lista(br.gratis)}.`)
+  const alquila = br.alquiler.length > 0, compra = br.compra.length > 0
+  if (alquila || compra) {
+    const mismas = alquila && compra && lista(br.alquiler) === lista(br.compra)
+    const tiendas = mismas
+      ? `alugar ou comprar em ${lista(br.alquiler)}`
+      : [alquila && `alugar em ${lista(br.alquiler)}`, compra && `comprar em ${lista(br.compra)}`].filter(Boolean).join(' ou ')
+    frases.push(frases.length
+      ? `Também dá para ${tiendas}.`
+      : `No Brasil, ${tipo === 'movie' ? 'o filme não está incluído' : 'a série não está incluída'} em nenhuma assinatura, mas dá para ${tiendas}.`)
+  }
+  if (!frases.length) frases.push(`Por enquanto, ${titulo} não está em nenhuma plataforma de streaming no Brasil.`)
   return frases
 }
 

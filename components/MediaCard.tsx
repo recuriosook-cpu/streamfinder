@@ -1,7 +1,8 @@
 'use client'
 
 import { memo } from 'react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 import Image from 'next/image'
 import { Star } from 'lucide-react'
 import { getPosterUrl } from '@/lib/tmdb'
@@ -16,6 +17,7 @@ interface MediaCardProps {
 }
 
 function MediaCard({ id, title, posterPath, rating, year, mediaType }: MediaCardProps) {
+  const t = useTr()
   const href = mediaType === 'movie' ? `/movie/${id}` : `/tv/${id}`
 
   return (
@@ -31,7 +33,7 @@ function MediaCard({ id, title, posterPath, rating, year, mediaType }: MediaCard
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-zinc-600 text-sm text-center px-2">
-            Sin imagen
+            {t('Sin imagen', 'Sem imagem')}
           </div>
         )}
 
@@ -41,7 +43,7 @@ function MediaCard({ id, title, posterPath, rating, year, mediaType }: MediaCard
             className="text-[10px] px-1.5 py-0.5 rounded font-medium text-white"
             style={{ backgroundColor: mediaType === 'movie' ? '#2563eb' : '#7c3aed' }}
           >
-            {mediaType === 'movie' ? 'Peli' : 'Serie'}
+            {mediaType === 'movie' ? t('Peli', 'Filme') : t('Serie', 'Série')}
           </span>
         </div>
 
@@ -56,10 +58,10 @@ function MediaCard({ id, title, posterPath, rating, year, mediaType }: MediaCard
         {/* Desktop-only action overlay */}
         <div className="absolute inset-0 bg-black/60 opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-end pb-3 gap-1.5">
           <span className="w-4/5 flex items-center justify-center gap-1 bg-white/20 hover:bg-white/30 text-white text-[10px] font-medium py-1 rounded-full transition-colors">
-            + Para ver
+            {t('+ Para ver', '+ Para ver')}
           </span>
           <span className="w-4/5 flex items-center justify-center gap-1 bg-white/20 hover:bg-white/30 text-white text-[10px] font-medium py-1 rounded-full transition-colors">
-            ♥ Me gusta
+            {t('♥ Me gusta', '♥ Curtir')}
           </span>
         </div>
       </div>

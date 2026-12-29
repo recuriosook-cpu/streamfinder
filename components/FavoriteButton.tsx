@@ -3,9 +3,9 @@
 import { useState, useEffect } from 'react'
 import { Heart } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/components/useRouter'
 import { useCountry } from '@/context/CountryContext'
-import { useIdioma } from '@/components/useIdioma'
+import { useTr } from '@/components/useIdioma'
 
 interface Props {
   mediaId: number
@@ -34,7 +34,7 @@ export default function FavoriteButton({
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
   const router = useRouter()
-  const en = useIdioma() === 'en'
+  const t = useTr()
   const { country } = useCountry()
   const proveedor = proveedoresPorPais?.[country]?.flatrate?.[0]
   const supabase = createClient()
@@ -95,7 +95,7 @@ export default function FavoriteButton({
       }`}
     >
       <Heart size={18} fill={isFav ? 'currentColor' : 'none'} />
-      {en ? (isFav ? 'Favorited' : 'Favorite') : (isFav ? 'Me gusta' : 'Me gusta')}
+      {t('Me gusta', isFav ? 'Curtido' : 'Curtir', isFav ? 'Favorited' : 'Favorite')}
     </button>
   )
 }

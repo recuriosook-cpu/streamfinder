@@ -18,9 +18,11 @@ import { darDeBaja, tokenValido } from '@/lib/mail-baja'
 
 export const runtime = 'nodejs'
 
+const idiomaDelLink = (l: unknown) => (l === 'en' || l === 'pt' ? l : 'es')
+
 export async function POST(req: NextRequest) {
   let token: unknown = req.nextUrl.searchParams.get('t')
-  let idioma = req.nextUrl.searchParams.get('l') === 'en' ? 'en' : 'es'
+  let idioma = idiomaDelLink(req.nextUrl.searchParams.get('l'))
   let desdeLaPagina = false
 
   const tipo = req.headers.get('content-type') ?? ''
@@ -29,13 +31,13 @@ export async function POST(req: NextRequest) {
     if (form?.get('desde') === 'pagina') {
       desdeLaPagina = true
       token = form.get('t') ?? token
-      idioma = form.get('l') === 'en' ? 'en' : idioma
+      idioma = form.has('l') ? idiomaDelLink(form.get('l')) : idioma
     }
   }
 
   const volver = (estado: 'listo' | 'invalido' | 'error') =>
     NextResponse.redirect(
-      new URL(`/mail/baja?${new URLSearchParams({ estado, ...(idioma === 'en' ? { l: 'en' } : {}) })}`, req.nextUrl.origin),
+      new URL(`/mail/baja?${new URLSearchParams({ estado, ...(idioma === 'es' ? {} : { l: idioma }) })}`, req.nextUrl.origin),
       303,
     )
 

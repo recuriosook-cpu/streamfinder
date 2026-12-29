@@ -3,8 +3,8 @@
 import { useState, useEffect } from 'react'
 import { Bookmark } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
-import { useRouter } from 'next/navigation'
-import { useIdioma } from '@/components/useIdioma'
+import { useRouter } from '@/components/useRouter'
+import { useTr } from '@/components/useIdioma'
 
 interface Props {
   mediaId: number
@@ -18,7 +18,7 @@ export default function WatchlistButton({ mediaId, mediaType, title, posterPath 
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
   const router = useRouter()
-  const en = useIdioma() === 'en'
+  const t = useTr()
   const supabase = createClient()
 
   useEffect(() => {
@@ -71,7 +71,7 @@ export default function WatchlistButton({ mediaId, mediaType, title, posterPath 
       }`}
     >
       <Bookmark size={18} fill={inList ? 'currentColor' : 'none'} />
-      {en ? (inList ? 'On watchlist' : 'Watchlist') : (inList ? 'En mi lista' : 'Ver después')}
+      {inList ? t('En mi lista', 'Na minha lista', 'On watchlist') : t('Ver después', 'Ver depois', 'Watchlist')}
     </button>
   )
 }

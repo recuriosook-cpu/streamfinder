@@ -1,4 +1,7 @@
+import { tr, type Idioma } from '@/lib/idioma'
+
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+const MESES_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 /**
  * Momento de una notificación para la bandeja: `14:30`, `Ayer 14:30`,
@@ -15,7 +18,7 @@ const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'o
  * Una fecha en el futuro (reloj del dispositivo atrasado) cae en el caso de
  * hoy y muestra solo la hora.
  */
-export function formatNotifTime(iso: string | null): string {
+export function formatNotifTime(iso: string | null, idioma: Idioma = 'es'): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
@@ -28,8 +31,8 @@ export function formatNotifTime(iso: string | null): string {
 
   const ayer = new Date(hoy)
   ayer.setDate(ayer.getDate() - 1)
-  if (d >= ayer) return `Ayer ${hora}`
+  if (d >= ayer) return `${tr(idioma, 'Ayer', 'Ontem')} ${hora}`
 
   const anio = d.getFullYear() === hoy.getFullYear() ? '' : ` ${d.getFullYear()}`
-  return `${d.getDate()} ${MESES[d.getMonth()]}${anio} ${hora}`
+  return `${d.getDate()} ${tr(idioma, MESES, MESES_PT)[d.getMonth()]}${anio} ${hora}`
 }

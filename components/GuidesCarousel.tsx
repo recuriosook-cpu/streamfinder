@@ -1,7 +1,8 @@
 'use client'
 
 import { memo, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useIdioma, useTr } from '@/components/useIdioma'
 import Image from 'next/image'
 import { ChevronLeft, ChevronRight, BookOpen } from 'lucide-react'
 import type { GuideFrontmatter } from '@/lib/guides'
@@ -10,25 +11,30 @@ const SCROLL_AMOUNT = 480
 
 const CATEGORY_ACCENT: Record<string, string> = {
   'Cine por país':     '#9b59b6',
+  'Cinema por país':   '#9b59b6',
   'Cine de animación': '#3498db',
+  'Cinema de animação': '#3498db',
   'Sagas y universos': '#e74c3c',
+  'Sagas e universos': '#e74c3c',
   'Streaming':         '#27ae60',
 }
 
 function GuidesCarousel() {
+  const idioma = useIdioma()
+  const t = useTr()
   const scrollRef = useRef<HTMLDivElement>(null)
   const [guides, setGuides] = useState<GuideFrontmatter[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch('/api/guides')
+    fetch(idioma === 'pt' ? '/api/guides/pt' : '/api/guides')
       .then(r => r.ok ? r.json() : { guides: [] })
       .then((d: { guides: GuideFrontmatter[] }) => {
         setGuides(d.guides ?? [])
         setLoading(false)
       })
       .catch(() => setLoading(false))
-  }, [])
+  }, [idioma])
 
   function scroll(dir: 'left' | 'right') {
     scrollRef.current?.scrollBy({ left: dir === 'right' ? SCROLL_AMOUNT : -SCROLL_AMOUNT, behavior: 'smooth' })
@@ -43,16 +49,16 @@ function GuidesCarousel() {
         <div>
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <BookOpen size={18} className="text-[#FFFD02]" />
-            Guías de Glynbox
+            {t('Guías de Glynbox', 'Guias do Glynbox')}
           </h2>
-          <p className="text-xs text-zinc-500 mt-0.5">Recomendaciones curadas por @Ferlageok para descubrir el mejor cine</p>
+          <p className="text-xs text-zinc-500 mt-0.5">{t('Recomendaciones curadas por @Ferlageok para descubrir el mejor cine', 'Recomendações selecionadas por @Ferlageok para descobrir o melhor do cinema')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Link
             href="/guias"
             className="hidden sm:block text-xs font-semibold text-[#FFFD02] hover:text-[#FFF84D] transition-colors"
           >
-            Ver todas →
+            {t('Ver todas →', 'Ver todos →')}
           </Link>
           <div className="hidden sm:flex items-center gap-1">
             <button

@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { alternativasDe } from "@/lib/idioma";
 
 /**
  * Los términos y condiciones en inglés, para la app en inglés (1.0.16) y la
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   description: "Read the terms and conditions for using Glynbox.",
   alternates: {
     canonical: "/en/terms",
-    languages: { es: "/terminos", en: "/en/terms" },
+    languages: alternativasDe("/terminos"),
   },
 };
 

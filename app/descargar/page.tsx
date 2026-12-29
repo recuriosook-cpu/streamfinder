@@ -1,9 +1,4 @@
-import type { Metadata } from 'next'
-import { headers } from 'next/headers'
-import { detectarDispositivo } from '@/lib/device'
-import { campanaDeSrc } from '@/lib/tiendas'
-import { obtenerPostersPopulares } from './posters'
-import DescargarClient from './DescargarClient'
+import ContenidoDescargar, { metadataDescargar, type Props } from './contenido'
 
 /**
  * `/descargar` — la pantalla a la que apuntan las campañas.
@@ -56,49 +51,8 @@ import DescargarClient from './DescargarClient'
  * bueno. La ruta ya era dinámica, así que no cuesta nada.
  */
 
-export const metadata: Metadata = {
-  title: 'Descargá Glynbox — Encontrá dónde ver cualquier peli o serie',
-  description:
-    'Encontrá dónde ver cualquier película o serie en tu país. Gratis. Descargá la app de Glynbox o entrá desde el navegador.',
-  alternates: { canonical: 'https://www.glynbox.com/descargar' },
-  openGraph: {
-    type: 'website',
-    url: 'https://www.glynbox.com/descargar',
-    siteName: 'Glynbox',
-    title: '¿No sabés qué ver hoy?',
-    description: 'Encontrá dónde ver cualquier peli o serie en tu país. Gratis.',
-    images: [{ url: 'https://www.glynbox.com/logo.png', width: 1200, height: 630, alt: 'Glynbox' }],
-  },
-}
+export const metadata = metadataDescargar('es')
 
-export default async function DescargarPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ src?: string | string[] }>
-}) {
-  // En paralelo: el veredicto del user-agent no depende de los posters ni al
-  // revés, y encadenarlos sumaría la espera de TMDB a la de los headers.
-  const [cabeceras, posters, query] = await Promise.all([
-    headers(),
-    obtenerPostersPopulares(),
-    searchParams,
-  ])
-
-  const dispositivo = detectarDispositivo(cabeceras.get('user-agent'))
-
-  return (
-    <>
-      {/*
-        Las imágenes del mosaico salen de otro dominio, así que sin esto el
-        navegador recién abre la conexión —DNS, TCP y TLS— cuando encuentra el
-        primer `<img>`. React 19 lo sube solo al `<head>`.
-      */}
-      <link rel="preconnect" href="https://image.tmdb.org" />
-      <DescargarClient
-        dispositivoInicial={dispositivo}
-        posters={posters}
-        campana={campanaDeSrc(query.src)}
-      />
-    </>
-  )
+export default function DescargarPage(props: Props) {
+  return <ContenidoDescargar {...props} idioma="es" />
 }

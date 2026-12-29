@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase'
 import { useCountry } from '@/context/CountryContext'
 import { countryName } from '@/lib/countries'
-import { useIdioma } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { enumerarEn, sinIdioma } from '@/lib/idioma'
 import PlatformPicker, { alternarPlataforma } from '@/components/PlatformPicker'
 import { traerPlataformas } from '@/lib/use-plataformas-pais'
 import { juntarNombres, separarElegidas, type PlataformaPais } from '@/lib/plataformas-pais'
@@ -26,7 +27,7 @@ const SIN_AVISO = ['/onboarding', '/ajustes/plataformas']
 export default function AvisoPlataformasPais() {
   const { cambio } = useCountry()
   const idioma = useIdioma()
-  const en = idioma === 'en'
+  const t = useTr()
 
   const [aviso, setAviso] = useState<{
     userId: string
@@ -39,7 +40,7 @@ export default function AvisoPlataformasPais() {
 
   const n = cambio?.n
   useEffect(() => {
-    if (!cambio || SIN_AVISO.some(ruta => window.location.pathname.startsWith(ruta))) return
+    if (!cambio || SIN_AVISO.some(ruta => sinIdioma(window.location.pathname).startsWith(ruta))) return
     const { a } = cambio
     let vivo = true
     void (async () => {
@@ -76,16 +77,21 @@ export default function AvisoPlataformasPais() {
     const { error } = await createClient()
       .from('profiles').update({ favorite_platforms: elegidas.map(String) }).eq('id', aviso.userId)
     setGuardando(false)
-    if (error) { toast.error(en ? "We couldn't save your services. Please try again." : 'No pudimos guardar tus plataformas. Probá de nuevo.'); return }
-    toast.success(en ? 'Services saved' : 'Plataformas guardadas')
+    if (error) { toast.error(t('No pudimos guardar tus plataformas. Probá de nuevo.', 'Não conseguimos salvar suas plataformas. Tente de novo.', "We couldn't save your services. Please try again.")); return }
+    toast.success(t('Plataformas guardadas', 'Plataformas salvas', 'Services saved'))
     setAviso(null)
   }
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="aviso-plataformas-titulo">
       <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-[#2A2A3A] bg-[#13131A] p-5">
-        <h2 id="aviso-plataformas-titulo" className="text-lg font-bold text-white">{en ? `Your services in ${pais}` : <>Tus plataformas en {pais}</>}</h2>
-        {en ? (
+        <h2 id="aviso-plataformas-titulo" className="text-lg font-bold text-white">{t<ReactNode>(<>Tus plataformas en {pais}</>, <>Suas plataformas: {pais}</>, `Your services in ${pais}`)}</h2>
+        {idioma === 'pt' ? (
+          <p className="mt-1 text-sm leading-relaxed text-[#A0A0B0]">
+            {aviso.faltan.length > 0 ? enumerarEn(aviso.faltan, 'pt') : 'Algumas das suas plataformas'}{' '}
+            {plural || aviso.faltan.length === 0 ? 'não estão disponíveis' : 'não está disponível'} neste país ({pais}). Escolha as que você tem aqui.
+          </p>
+        ) : idioma === 'en' ? (
           <p className="mt-1 text-sm leading-relaxed text-[#A0A0B0]">
             {aviso.faltan.length > 0 ? juntarNombres(aviso.faltan) : 'Some of your services'}{' '}
             {plural || aviso.faltan.length === 0 ? "aren't" : "isn't"} available in {pais}. Pick the ones you have here.
@@ -110,7 +116,7 @@ export default function AvisoPlataformasPais() {
             onClick={() => setAviso(null)}
             className="flex-1 rounded-full border border-[#2A2A3A] py-2.5 text-sm font-semibold text-white hover:border-zinc-500"
           >
-            {en ? 'Not now' : 'Ahora no'}
+            {t('Ahora no', 'Agora não', 'Not now')}
           </button>
           <button
             type="button"
@@ -118,7 +124,7 @@ export default function AvisoPlataformasPais() {
             disabled={guardando}
             className="flex-1 rounded-full bg-[#FFFD02] py-2.5 text-sm font-bold text-black hover:bg-[#E5EB00] disabled:opacity-60"
           >
-            {guardando ? (en ? 'Saving…' : 'Guardando…') : (en ? 'Save' : 'Guardar')}
+            {guardando ? t('Guardando…', 'Salvando…', 'Saving…') : t('Guardar', 'Salvar', 'Save')}
           </button>
         </div>
       </div>

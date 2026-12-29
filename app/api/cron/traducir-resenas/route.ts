@@ -4,8 +4,8 @@ import { traducirResenas } from '@/lib/traducir-resenas'
 import { FaltaClaveDeepL } from '@/lib/deepl'
 
 /**
- * /api/cron/traducir-resenas — las reseñas de @Ferlageok al inglés con DeepL
- * (`lib/traducir-resenas.ts`).
+ * /api/cron/traducir-resenas — las reseñas de @Ferlageok al inglés y al
+ * portugués con DeepL (`lib/traducir-resenas.ts`), sin pasar el plan gratis.
  *
  * - POST `{ id }`: la llama el trigger `reviews_traducir` de la base cuando él
  *   publica o edita una reseña (supabase-resenas-en-ingles-2026-11.sql).

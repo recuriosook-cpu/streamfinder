@@ -1,8 +1,10 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 
 export default function NotFound() {
+  const t = useTr()
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center px-4 text-center"
@@ -32,13 +34,13 @@ export default function NotFound() {
 
         {/* Title */}
         <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight">
-          Esta página no existe
+          {t('Esta página no existe', 'Esta página não existe')}
         </h1>
 
         {/* Subtitle */}
         <p className="text-[#A0A0B0] text-sm sm:text-base leading-relaxed">
-          La película que buscás no está en nuestra base de datos...
-          <br />o quizás nunca existió.
+          {t('La película que buscás no está en nuestra base de datos...', 'O filme que você procura não está na nossa base de dados...')}
+          <br />{t('o quizás nunca existió.', 'ou talvez nunca tenha existido.')}
         </p>
 
         {/* CTAs */}
@@ -50,13 +52,13 @@ export default function NotFound() {
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = '#E5EB00' }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = '#FFFD02' }}
           >
-            Volver al inicio
+            {t('Volver al inicio', 'Voltar ao início')}
           </Link>
           <Link
             href="/que-ver"
             className="px-6 py-3 rounded-xl text-sm font-semibold text-white border border-[#2A2A3A] hover:border-[#FFFD02] hover:text-[#FFFD02] transition-colors text-center"
           >
-            Buscar algo
+            {t('Buscar algo', 'Buscar algo')}
           </Link>
         </div>
 

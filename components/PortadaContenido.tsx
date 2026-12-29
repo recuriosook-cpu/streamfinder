@@ -1,6 +1,7 @@
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import GuiaTarjeta from '@/components/GuiaTarjeta'
 import { PLATAFORMAS_ESTRENOS } from '@/lib/estrenos-paginas'
+import { tr, type Idioma } from '@/lib/idioma'
 import { getPosterUrl } from '@/lib/tmdb'
 import type { GuideFrontmatter } from '@/lib/guides'
 import type { RecomendacionPortada, ResenaPortada } from '@/lib/portada-contenido'
@@ -12,11 +13,11 @@ import type { RecomendacionPortada, ResenaPortada } from '@/lib/portada-contenid
  * `lib/portada-contenido.ts`.
  */
 
-function Estrellas({ nota }: { nota: number }) {
+function Estrellas({ nota, idioma }: { nota: number; idioma: Idioma }) {
   const llenas = Math.floor(nota)
   const media = nota - llenas >= 0.5
   return (
-    <span className="text-[13px] tracking-tight text-[#FFFD02]" aria-label={`${nota} de 5 estrellas`}>
+    <span className="text-[13px] tracking-tight text-[#FFFD02]" aria-label={`${nota} de 5 ${tr(idioma, 'estrellas', 'estrelas')}`}>
       {'★'.repeat(llenas)}{media ? '½' : ''}
       <span className="text-zinc-700">{'★'.repeat(5 - llenas - (media ? 1 : 0))}</span>
     </span>
@@ -39,18 +40,27 @@ function Encabezado({ id, titulo, bajada, href, link }: { id: string; titulo: st
   )
 }
 
-const PASOS = [
+const PASOS: { titulo: [es: string, pt: string]; texto: [es: string, pt: string] }[] = [
   {
-    titulo: 'Elegí tus plataformas',
-    texto: 'Marcás qué servicios tenés y Glynbox te muestra sólo lo que podés ver hoy en tu país, sin buscar título por título.',
+    titulo: ['Elegí tus plataformas', 'Escolha suas plataformas'],
+    texto: [
+      'Marcás qué servicios tenés y Glynbox te muestra sólo lo que podés ver hoy en tu país, sin buscar título por título.',
+      'Você marca os serviços que tem e o Glynbox mostra só o que dá para ver hoje no seu país, sem buscar título por título.',
+    ],
   },
   {
-    titulo: 'Calificá lo que viste',
-    texto: 'Cada estrella y cada reseña afina tus recomendaciones. Tus listas, tu historial y lo que querés ver quedan en un solo lugar.',
+    titulo: ['Calificá lo que viste', 'Dê nota ao que você viu'],
+    texto: [
+      'Cada estrella y cada reseña afina tus recomendaciones. Tus listas, tu historial y lo que querés ver quedan en un solo lugar.',
+      'Cada estrela e cada resenha afinam suas recomendações. Suas listas, seu histórico e o que você quer ver ficam em um só lugar.',
+    ],
   },
   {
-    titulo: 'Seguí a gente con tu gusto',
-    texto: 'Leé reseñas de otros cinéfilos, compartí listas y recibí las recomendaciones en video de Fer Lage.',
+    titulo: ['Seguí a gente con tu gusto', 'Siga quem tem o seu gosto'],
+    texto: [
+      'Leé reseñas de otros cinéfilos, compartí listas y recibí las recomendaciones en video de Fer Lage.',
+      'Leia resenhas de outros cinéfilos, compartilhe listas e receba as recomendações em vídeo de Fer Lage.',
+    ],
   },
 ]
 
@@ -58,21 +68,24 @@ export default function PortadaContenido({
   resenas,
   recomendaciones,
   guias,
+  idioma,
 }: {
   resenas: ResenaPortada[]
   recomendaciones: RecomendacionPortada[]
   guias: GuideFrontmatter[]
+  idioma: Idioma
 }) {
+  const t = (es: string, pt: string) => tr(idioma, es, pt)
   return (
     <div className="relative z-10 mx-auto w-full max-w-5xl space-y-14 px-4 pb-6 pt-12 sm:px-6">
       <section aria-labelledby="como-funciona">
-        <h2 id="como-funciona" className="mb-5 text-xl font-bold text-white sm:text-2xl">Cómo funciona Glynbox</h2>
+        <h2 id="como-funciona" className="mb-5 text-xl font-bold text-white sm:text-2xl">{t('Cómo funciona Glynbox', 'Como o Glynbox funciona')}</h2>
         <ol className="grid gap-4 sm:grid-cols-3">
           {PASOS.map((p, i) => (
-            <li key={p.titulo} className="rounded-xl border border-[#2A2A3A] bg-[#13131A] p-5">
+            <li key={p.titulo[0]} className="rounded-xl border border-[#2A2A3A] bg-[#13131A] p-5">
               <p className="text-xs font-bold text-[#FFFD02]">{i + 1}</p>
-              <h3 className="mt-1 font-semibold text-white">{p.titulo}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-400">{p.texto}</p>
+              <h3 className="mt-1 font-semibold text-white">{t(...p.titulo)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-400">{t(...p.texto)}</p>
             </li>
           ))}
         </ol>
@@ -81,10 +94,10 @@ export default function PortadaContenido({
       <section aria-labelledby="estrenos-portada">
         <Encabezado
           id="estrenos-portada"
-          titulo="Estrenos de la semana"
-          bajada="Lo que llegó a cada plataforma en los últimos 7 días, por país."
+          titulo={t('Estrenos de la semana', 'Estreias da semana')}
+          bajada={t('Lo que llegó a cada plataforma en los últimos 7 días, por país.', 'O que chegou a cada plataforma nos últimos 7 dias, por país.')}
           href="/estrenos"
-          link="Ver todos →"
+          link={t('Ver todos →', 'Ver todas →')}
         />
         <ul className="flex flex-wrap gap-2">
           {PLATAFORMAS_ESTRENOS.map(p => (
@@ -102,8 +115,8 @@ export default function PortadaContenido({
         <section aria-labelledby="recomendaciones-fer">
           <Encabezado
             id="recomendaciones-fer"
-            titulo="Lo último que recomendó Fer Lage"
-            bajada="Películas y series que Fer reseña en video en Instagram (@ferlageok). En cada ficha está su video."
+            titulo={t('Lo último que recomendó Fer Lage', 'As últimas recomendações de Fer Lage')}
+            bajada={t('Películas y series que Fer reseña en video en Instagram (@ferlageok). En cada ficha está su video.', 'Filmes e séries que Fer comenta em vídeo no Instagram (@ferlageok), em espanhol. O vídeo está na página de cada título.')}
           />
           <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-8">
             {recomendaciones.map(r => (
@@ -134,10 +147,10 @@ export default function PortadaContenido({
         <section aria-labelledby="resenas-comunidad">
           <Encabezado
             id="resenas-comunidad"
-            titulo="Reseñas de la comunidad"
-            bajada="Lo que escriben quienes usan Glynbox sobre lo que acaban de ver."
+            titulo={t('Reseñas de la comunidad', 'Resenhas da comunidade')}
+            bajada={t('Lo que escriben quienes usan Glynbox sobre lo que acaban de ver.', 'O que quem usa o Glynbox escreve sobre o que acabou de ver, cada um no seu idioma.')}
             href="/comunidad"
-            link="Ver más →"
+            link={t('Ver más →', 'Ver mais →')}
           />
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {resenas.map(r => (
@@ -156,12 +169,12 @@ export default function PortadaContenido({
                   <Link href={`/${r.mediaType}/${r.mediaId}`} prefetch={false} className="line-clamp-1 text-sm font-semibold text-white hover:text-[#FFFD02]">
                     {r.titulo}
                   </Link>
-                  {r.nota != null && r.nota > 0 && <Estrellas nota={r.nota} />}
+                  {r.nota != null && r.nota > 0 && <Estrellas nota={r.nota} idioma={idioma} />}
                   <blockquote className="mt-1.5 line-clamp-4 text-sm leading-relaxed text-zinc-300">{r.texto}</blockquote>
                   <p className="mt-2 text-xs text-zinc-500">
                     <Link href={`/usuario/${r.username}`} prefetch={false} className="hover:text-white">{r.autor}</Link>
                     {' · '}
-                    <Link href={`/review/${r.id}`} prefetch={false} className="hover:text-white">Ver reseña</Link>
+                    <Link href={`/review/${r.id}`} prefetch={false} className="hover:text-white">{t('Ver reseña', 'Ver resenha')}</Link>
                   </p>
                 </div>
               </li>
@@ -174,10 +187,10 @@ export default function PortadaContenido({
         <section aria-labelledby="guias-portada">
           <Encabezado
             id="guias-portada"
-            titulo="Guías de cine y series"
-            bajada="Recorridos escritos por Fer Lage: por dónde empezar, en qué orden y qué no perderse."
+            titulo={t('Guías de cine y series', 'Guias de filmes e séries')}
+            bajada={t('Recorridos escritos por Fer Lage: por dónde empezar, en qué orden y qué no perderse.', 'Roteiros escritos por Fer Lage: por onde começar, em que ordem e o que não perder.')}
             href="/guias"
-            link="Ver todas →"
+            link={t('Ver todas →', 'Ver todos →')}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {guias.map(g => <GuiaTarjeta key={g.slug} guia={g} />)}

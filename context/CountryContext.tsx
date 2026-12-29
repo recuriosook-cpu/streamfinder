@@ -4,7 +4,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef } f
 import { COUNTRIES, DEFAULT_COUNTRY, getCountry, type Country } from '@/lib/countries'
 import { createClient } from '@/lib/supabase'
 import { usePathname } from 'next/navigation'
-import { esRutaEnIngles, paisDeFicha } from '@/lib/idioma'
+import { idiomaDeRuta, paisDeFicha } from '@/lib/idioma'
 
 const LS_KEY = 'glynbox_country'
 
@@ -24,11 +24,11 @@ const CountryContext = createContext<CountryCtx>({
 })
 
 export function CountryProvider({ children }: { children: React.ReactNode }) {
-  // En las fichas en inglés (`/en/...`) se arranca con Estados Unidos: es el
-  // país con que el servidor arma el HTML. Después, como siempre, manda lo
+  // En inglés (`/en/...`) se arranca con Estados Unidos y en portugués
+  // (`/pt/...`) con Brasil: es el país con que el servidor arma el HTML. Después, como siempre, manda lo
   // guardado o lo que detecta el servidor por la IP.
-  const enIngles = esRutaEnIngles(usePathname())
-  const [country, setCountryState] = useState(enIngles ? paisDeFicha('en') : DEFAULT_COUNTRY)
+  const idioma = idiomaDeRuta(usePathname())
+  const [country, setCountryState] = useState(idioma === 'es' ? DEFAULT_COUNTRY : paisDeFicha(idioma))
   const [cambio, setCambio] = useState<CountryCtx['cambio']>(null)
   const actual = useRef(country)
   useEffect(() => { actual.current = country }, [country])

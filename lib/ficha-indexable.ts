@@ -26,24 +26,28 @@ export interface ContenidoPropio {
   /** Reseñas con texto escritas en Glynbox (sin las de Letterboxd). */
   resenas_propias: number
   resenas_en: number
+  resenas_pt: number
   recomendaciones: number
 }
+
+/** Las reseñas que cuentan en cada idioma. */
+const COLUMNA = { es: 'resenas_propias', en: 'resenas_en', pt: 'resenas_pt' } as const
 
 /**
  * En castellano: alguna reseña escrita en Glynbox o una recomendación de creador.
  *
- * En inglés las reseñas están en castellano salvo las de @Ferlageok, que
- * tienen traducción: cuentan sólo ésas.
+ * En inglés y en portugués las reseñas están en castellano salvo las de
+ * @Ferlageok, que tienen traducción: cuentan sólo ésas.
  */
-export function esIndexable(d: ContenidoPropio | null | undefined, idioma: 'es' | 'en'): boolean {
+export function esIndexable(d: ContenidoPropio | null | undefined, idioma: 'es' | 'en' | 'pt'): boolean {
   if (!d) return false
   if (d.recomendaciones > 0) return true
-  return idioma === 'en' ? d.resenas_en > 0 : d.resenas_propias > 0
+  return d[COLUMNA[idioma]] > 0
 }
 
 /** El filtro de PostgREST (`or=(…)`) que corresponde a `esIndexable`. */
-export function filtroIndexable(idioma: 'es' | 'en'): string {
-  return `(recomendaciones.gt.0,${idioma === 'en' ? 'resenas_en' : 'resenas_propias'}.gt.0)`
+export function filtroIndexable(idioma: 'es' | 'en' | 'pt'): string {
+  return `(recomendaciones.gt.0,${COLUMNA[idioma]}.gt.0)`
 }
 
 /** Desde cuántos caracteres una reseña es "larga": los mismos que dan los puntos de reseña larga. */

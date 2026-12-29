@@ -93,7 +93,7 @@ function Tarjetas({ vista, ancho, alto, gap, titulo, valor }: {
           <div style={{ display: 'flex', fontFamily: 'Manrope', fontWeight: 600, fontSize: titulo, color: 'rgba(255,255,255,0.6)' }}>
             {c.titulo}
           </div>
-          {c.clave === 'persona' ? (
+          {c.clave === 'persona' || c.largo ? (
             // Un nombre no entra con la letra de los números: más chica y hasta dos renglones.
             <div style={{ display: 'flex', fontFamily: 'Inter Tight', fontWeight: 800, fontSize: Math.round(valor * 0.77), lineHeight: 1.08, color: '#fff' }}>
               {c.valor.length > 28 ? `${c.valor.slice(0, 27)}…` : c.valor}

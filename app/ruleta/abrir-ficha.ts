@@ -1,4 +1,5 @@
 import { detectarDispositivo, refinarDispositivo } from '@/lib/device'
+import { rutaFicha, type Idioma } from '@/lib/idioma'
 import { navegadorEmbebido } from '@/lib/navegador-embebido'
 
 /**
@@ -27,12 +28,12 @@ import { navegadorEmbebido } from '@/lib/navegador-embebido'
 const PAQUETE = 'com.glynbox.app'
 const ESPERA_IOS = 1500
 
-export function abrirFichaEnApp(id: number): boolean {
+export function abrirFichaEnApp(id: number, idioma: Idioma): boolean {
   const ua = navigator.userAgent ?? ''
   const dispositivo = refinarDispositivo(detectarDispositivo(ua))
   if (dispositivo === 'desktop' || navegadorEmbebido(ua)) return false
 
-  const web = `${window.location.origin}/movie/${id}?sugerir_app=1`
+  const web = `${window.location.origin}${rutaFicha(idioma, 'movie', id)}?sugerir_app=1`
 
   if (dispositivo === 'android') {
     window.location.href =

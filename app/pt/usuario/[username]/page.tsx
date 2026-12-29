@@ -1,0 +1,10 @@
+import type { Metadata } from 'next'
+import { metadataPerfil, PaginaPerfil, type PropsPerfil } from '@/app/usuario/[username]/contenido'
+
+export async function generateMetadata({ params }: PropsPerfil): Promise<Metadata> {
+  return metadataPerfil((await params).username, 'pt')
+}
+
+export default async function UserProfilePagePt({ params }: PropsPerfil) {
+  return <PaginaPerfil username={(await params).username} idioma="pt" />
+}

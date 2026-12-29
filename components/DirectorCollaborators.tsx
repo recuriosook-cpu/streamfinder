@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { idiomaTmdb } from '@/lib/idioma'
 
 interface FilmRef { id: number; mediaType: 'movie' | 'tv' }
 interface Collaborator { id: number; name: string; profilePath: string | null; count: number }
 
 export default function DirectorCollaborators({ films }: { films: FilmRef[] }) {
+  const idioma = useIdioma()
+  const t = useTr()
   const [data, setData] = useState<Collaborator[] | null>(null)
   const key = process.env.NEXT_PUBLIC_TMDB_API_KEY
 
@@ -17,7 +21,7 @@ export default function DirectorCollaborators({ films }: { films: FilmRef[] }) {
 
     Promise.all(
       batch.map(f =>
-        fetch(`https://api.themoviedb.org/3/${f.mediaType}/${f.id}/credits?api_key=${key}&language=es-AR`)
+        fetch(`https://api.themoviedb.org/3/${f.mediaType}/${f.id}/credits?api_key=${key}&language=${idiomaTmdb(idioma)}`)
           .then(r => r.ok ? r.json() : { cast: [] })
           .catch(() => ({ cast: [] }))
       )
@@ -54,7 +58,7 @@ export default function DirectorCollaborators({ films }: { films: FilmRef[] }) {
   if (data === null) {
     return (
       <section className="mb-10">
-        <h2 className="text-xl font-bold mb-4">Actores frecuentes</h2>
+        <h2 className="text-xl font-bold mb-4">{t('Actores frecuentes', 'Atores frequentes')}</h2>
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-4 animate-pulse">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="flex flex-col items-center gap-2">
@@ -72,7 +76,7 @@ export default function DirectorCollaborators({ films }: { films: FilmRef[] }) {
 
   return (
     <section className="mb-10">
-      <h2 className="text-xl font-bold mb-4">Actores frecuentes</h2>
+      <h2 className="text-xl font-bold mb-4">{t('Actores frecuentes', 'Atores frequentes')}</h2>
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
         {data.map(actor => (
           <Link prefetch={false}
@@ -98,7 +102,7 @@ export default function DirectorCollaborators({ films }: { films: FilmRef[] }) {
             <p className="text-xs font-semibold text-white leading-tight line-clamp-2 group-hover:text-[#FFFD02] transition-colors">
               {actor.name}
             </p>
-            <p className="text-[10px] text-[#A0A0B0] mt-0.5">{actor.count} proyectos</p>
+            <p className="text-[10px] text-[#A0A0B0] mt-0.5">{actor.count} {t('proyectos', 'projetos')}</p>
           </Link>
         ))}
       </div>

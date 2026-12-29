@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useSyncExternalStore } from 'react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { track, flushAnalytics, marcarOrigen } from '@/lib/analytics'
+import { useTr } from '@/components/useIdioma'
 import { BadgesTiendas } from '@/components/BadgesTiendas'
 import { MosaicoPosters } from './MosaicoPosters'
 import { SeccionPotion } from './SeccionPotion'
@@ -78,6 +79,9 @@ import { propsDeEntrada } from '@/lib/referencia'
  */
 type Destino = 'app_store' | 'play_store' | 'glynbox_web'
 
+/** Un texto en castellano y en portugués. */
+type Texto = [es: string, pt: string]
+
 
 /**
  * Una de las dos cosas que puede haber en cada ranura de la pantalla.
@@ -94,10 +98,10 @@ type Destino = 'app_store' | 'play_store' | 'glynbox_web'
  * `normal` —el del pie— cuando es el de abajo.
  */
 type Accion =
-  | { tipo: 'boton'; texto: string; href: string; externo: boolean; destino: Destino }
+  | { tipo: 'boton'; texto: Texto; href: string; externo: boolean; destino: Destino }
   | { tipo: 'badges'; tamano: 'normal' | 'grande' }
-  | { tipo: 'link';  texto: string; href: string; externo: boolean; destino: Destino }
-  | { tipo: 'nota';  texto: string }
+  | { tipo: 'link';  texto: Texto; href: string; externo: boolean; destino: Destino }
+  | { tipo: 'nota';  texto: Texto }
 
 interface Variante {
   principal:  Accion
@@ -118,18 +122,18 @@ const VARIANTES: Record<Dispositivo, Variante> = {
   // pone App Store en iPhone y Google Play en Android.
   android: {
     principal:  { tipo: 'badges', tamano: 'grande' },
-    secundario: { tipo: 'link', texto: 'O usala desde el navegador', href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
+    secundario: { tipo: 'link', texto: ['O usala desde el navegador', 'Ou use pelo navegador'], href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
   },
 
   ios: {
     principal:  { tipo: 'badges', tamano: 'grande' },
-    secundario: { tipo: 'link', texto: 'O usala desde el navegador', href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
+    secundario: { tipo: 'link', texto: ['O usala desde el navegador', 'Ou use pelo navegador'], href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
   },
 
   // En escritorio no se puede instalar nada, pero los badges igual sirven: es
   // gente que después agarra el teléfono, y no sabemos cuál tiene.
   desktop: {
-    principal:  { tipo: 'boton', texto: 'Entrar a Glynbox', href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
+    principal:  { tipo: 'boton', texto: ['Entrar a Glynbox', 'Entrar no Glynbox'], href: '/?explorar=1', externo: false, destino: 'glynbox_web' },
     secundario: { tipo: 'badges', tamano: 'normal' },
   },
 }
@@ -268,6 +272,7 @@ export default function DescargarClient({
     }
   }, [])
 
+  const t = useTr()
   const { principal, secundario } = VARIANTES[dispositivo]
 
   /**
@@ -327,7 +332,7 @@ export default function DescargarClient({
             onClick={() => registrarClick(accion.destino, ranura, true)}
             className={claseBoton}
           >
-            {accion.texto}
+            {t(...accion.texto)}
           </a>
         ) : (
           <Link
@@ -335,7 +340,7 @@ export default function DescargarClient({
             onClick={() => registrarClick(accion.destino, ranura, false)}
             className={claseBoton}
           >
-            {accion.texto}
+            {t(...accion.texto)}
           </Link>
         )
 
@@ -348,7 +353,7 @@ export default function DescargarClient({
             onClick={() => registrarClick(accion.destino, ranura, true)}
             className={claseLinkChico}
           >
-            {accion.texto}
+            {t(...accion.texto)}
           </a>
         ) : (
           <Link
@@ -356,12 +361,12 @@ export default function DescargarClient({
             onClick={() => registrarClick(accion.destino, ranura, false)}
             className={claseLinkChico}
           >
-            {accion.texto}
+            {t(...accion.texto)}
           </Link>
         )
 
       case 'nota':
-        return <p className="text-[0.8125rem] text-[#6B6B7B]">{accion.texto}</p>
+        return <p className="text-[0.8125rem] text-[#6B6B7B]">{t(...accion.texto)}</p>
     }
   }
 
@@ -425,11 +430,11 @@ export default function DescargarClient({
         <div className="w-full max-w-sm text-center sm:max-w-lg">
 
           <h1 className="text-[2rem] font-bold leading-[1.1] tracking-tight text-white sm:text-[2.6rem]">
-            ¿No sabés qué ver hoy?
+            {t('¿No sabés qué ver hoy?', 'Não sabe o que ver hoje?')}
           </h1>
 
           <p className="mx-auto mt-4 max-w-[19rem] text-[0.975rem] leading-relaxed text-[#A0A0B0] sm:max-w-none sm:text-base">
-            Encontrá dónde ver cualquier peli o serie en tu país. Gratis.
+            {t('Encontrá dónde ver cualquier peli o serie en tu país. Gratis.', 'Encontre onde assistir qualquer filme ou série no seu país. Grátis.')}
           </p>
 
           <div className="mx-auto mt-9 w-full max-w-sm sm:mt-10">

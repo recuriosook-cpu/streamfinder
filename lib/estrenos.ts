@@ -4,6 +4,8 @@ import { cache } from 'react'
 import { diaArgentina } from './cron-tmdb'
 import { PAGINAS_ESTRENOS, type PaginaEstrenos } from './estrenos-paginas'
 import { getAdminClient } from './service-role'
+import { localeDe, tr, type Idioma } from './idioma'
+import { titulosPt } from './titulos-pt'
 
 /**
  * Los datos de `/estrenos` y `/estrenos/[plataforma]/[pais]`: lo que llegó a
@@ -12,6 +14,9 @@ import { getAdminClient } from './service-role'
  *
  * Si la base falla, tiran: con ISR, Next se queda con la última página buena.
  */
+
+/** Cuántos lista cada página (y cuántos se piden en portugués). Prime Video suma cientos en una semana: van los más nuevos. */
+export const MAXIMO_EN_LISTA = 100
 
 /** Con menos que esto en la semana, la página va `noindex` y fuera del sitemap. */
 export const MIN_TITULOS_INDEXABLE = 5
@@ -67,10 +72,19 @@ export interface SemanaEstrenos extends Estado {
 }
 
 /** `cache`: la metadata y la página piden lo mismo en el mismo render. */
-export const semanaDe = cache(async (plataforma: string, codigoPais: string): Promise<SemanaEstrenos> => {
+export const semanaDe = cache(async (plataforma: string, codigoPais: string, idioma: Idioma = 'es'): Promise<SemanaEstrenos> => {
   const { data, error } = await getAdminClient().rpc('estrenos_pagina', { p_plataforma: plataforma, p_pais: codigoPais }, { get: true })
   if (error) throw new Error(`estrenos_pagina: ${error.message}`)
   const d = data as Estado & { titulos: TituloEstreno[] }
+  if (idioma === 'pt') {
+    // La foto del catálogo guarda los títulos en castellano.
+    const esperada = d.titulos.reduce<TituloEstreno[]>((max, t) => (t.ver_despues > (max[0]?.ver_despues ?? 0) ? [t] : max), [])
+    const pt = await titulosPt([...d.titulos.slice(0, MAXIMO_EN_LISTA), ...esperada])
+    d.titulos = d.titulos.map(t => {
+      const x = pt[`${t.tipo}/${t.id}`]
+      return x ? { ...t, titulo: x.titulo, poster: x.poster ?? t.poster } : t
+    })
+  }
   const fin = d.hasta ?? diaArgentina()
   return {
     ...d, fin, desde: sumarDias(fin, -6),
@@ -94,21 +108,22 @@ export const indiceEstrenos = cache(async (): Promise<PaginaConEstado[]> => {
   })
 })
 
-// ── Fechas en castellano ─────────────────────────────────────────────────────
+// ── Fechas en texto ───────────────────────────────────────────────────────────
 
-const enTexto = (dia: string, o: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('es-AR', { ...o, timeZone: 'UTC' }).format(new Date(`${dia}T12:00:00Z`))
+const enTexto = (dia: string, idioma: Idioma, o: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(localeDe(idioma), { ...o, timeZone: 'UTC' }).format(new Date(`${dia}T12:00:00Z`))
 
-/** "2 al 8 de enero", "28 de diciembre al 3 de enero". */
-export function rangoSemana(desde: string, hasta: string): string {
-  const mes = (d: string) => enTexto(d, { month: 'long' })
+/** "2 al 8 de enero", "28 de diciembre al 3 de enero" ("2 a 8 de janeiro" en portugués). */
+export function rangoSemana(desde: string, hasta: string, idioma: Idioma = 'es'): string {
+  const al = tr(idioma, 'al', 'a')
+  const mes = (d: string) => enTexto(d, idioma, { month: 'long' })
   const n = (d: string) => Number(d.slice(8))
   return mes(desde) === mes(hasta)
-    ? `${n(desde)} al ${n(hasta)} de ${mes(hasta)}`
-    : `${n(desde)} de ${mes(desde)} al ${n(hasta)} de ${mes(hasta)}`
+    ? `${n(desde)} ${al} ${n(hasta)} de ${mes(hasta)}`
+    : `${n(desde)} de ${mes(desde)} ${al} ${n(hasta)} de ${mes(hasta)}`
 }
 
-/** "lunes 4 de enero". */
-export function diaLargo(dia: string): string {
-  return `${enTexto(dia, { weekday: 'long' })} ${Number(dia.slice(8))} de ${enTexto(dia, { month: 'long' })}`
+/** "lunes 4 de enero" ("segunda-feira, 4 de janeiro" en portugués). */
+export function diaLargo(dia: string, idioma: Idioma = 'es'): string {
+  return `${enTexto(dia, idioma, { weekday: 'long' })}${tr(idioma, '', ',')} ${Number(dia.slice(8))} de ${enTexto(dia, idioma, { month: 'long' })}`
 }

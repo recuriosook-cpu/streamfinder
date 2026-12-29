@@ -2,11 +2,15 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { ArrowLeft, Star } from 'lucide-react'
 import { getPosterUrl, getProviderCatalog, getProviderTopMovies, getProviderTopTV } from '@/lib/tmdb'
 import TopRankedCard from '@/components/TopRankedCard'
 import MediaCard from '@/components/MediaCard'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { nombreGenero } from '@/app/generos/[id]/genre-constants'
+import { countryName } from '@/lib/countries'
+import { idiomaTmdb, paisDeFicha } from '@/lib/idioma'
 import { useCountry } from '@/context/CountryContext'
 import CountrySelector from '@/components/CountrySelector'
 import { usePlataformasPais } from '@/lib/use-plataformas-pais'
@@ -45,12 +49,12 @@ interface FilteredItem {
 
 // ── Static data ────────────────────────────────────────────────────────────
 
-const CONTENT_TYPES: { id: ContentType; label: string }[] = [
-  { id: 'movies',     label: 'Películas'    },
-  { id: 'series',     label: 'Series'       },
-  { id: 'miniseries', label: 'Miniseries'   },
-  { id: 'docs',       label: 'Documentales' },
-  { id: 'anime',      label: 'Anime'        },
+const CONTENT_TYPES: { id: ContentType; label: string; labelPt: string }[] = [
+  { id: 'movies',     label: 'Películas',    labelPt: 'Filmes'        },
+  { id: 'series',     label: 'Series',       labelPt: 'Séries'        },
+  { id: 'miniseries', label: 'Miniseries',   labelPt: 'Minisséries'   },
+  { id: 'docs',       label: 'Documentales', labelPt: 'Documentários' },
+  { id: 'anime',      label: 'Anime',        labelPt: 'Anime'         },
 ]
 
 const GENRES = [
@@ -72,9 +76,6 @@ const GENRES = [
   { id: 10752, name: 'Guerra'          },
 ]
 
-/** El país de lo que arma `app/platform/[slug]/page.tsx`: sin sesión ni navegador, no sabe otro. */
-const PAIS_DEL_SERVIDOR = 'AR'
-
 // ── URL builder ────────────────────────────────────────────────────────────
 
 function buildUrl(
@@ -83,6 +84,7 @@ function buildUrl(
   genres: number[],
   country: string,
   page: number,
+  lenguaje: string,
 ): string {
   const isTV = contentType === 'series' || contentType === 'miniseries' || contentType === 'anime'
   const endpoint = isTV ? 'tv' : 'movie'
@@ -90,7 +92,7 @@ function buildUrl(
   const key = process.env.NEXT_PUBLIC_TMDB_API_KEY!
 
   url.searchParams.set('api_key', key)
-  url.searchParams.set('language', 'es-AR')
+  url.searchParams.set('language', lenguaje)
   url.searchParams.set('include_adult', 'false')
   url.searchParams.set('sort_by', 'popularity.desc')
   url.searchParams.set('with_watch_providers', String(providerId))
@@ -128,17 +130,23 @@ export default function PlatformPageClient({
   topTV,
   catalog,
 }: Props) {
-  const { country, countryData } = useCountry()
+  const { country } = useCountry()
+  const idioma = useIdioma()
+  const t = useTr()
+  const lenguaje = idiomaTmdb(idioma)
+  const nombrePais = countryName(country, idioma)
+  // El país de lo que arma el servidor (`contenido.tsx`): sin sesión ni navegador, no sabe otro.
+  const paisDelServidor = paisDeFicha(idioma)
   // Prime Video no tiene el mismo id en todos los países: los del elegido.
   const { plataformas: plataformasPais, cargando: cargandoLista } = usePlataformasPais(country)
   const enElPais = plataformaDeId(plataformasPais, platform.id)
   const idsEnElPais = enElPais?.ids.join('|') ?? platform.id
 
-  // Lo que viene armado del servidor es de Argentina (`PAIS_DEL_SERVIDOR`). Para
-  // cualquier otro país, el top y el catálogo se piden acá.
+  // Lo que viene armado del servidor es de `paisDelServidor`. Para cualquier otro
+  // país, el top y el catálogo se piden acá.
   const [delPais, setDelPais] = useState<{ pais: string; ids: string; topMovies: Props['topMovies']; topTV: Props['topTV']; catalog: CatalogItem[] } | null>(null)
   const claveIds = String(idsEnElPais)
-  const esDelServidor = country === PAIS_DEL_SERVIDOR
+  const esDelServidor = country === paisDelServidor
   const vista = esDelServidor
     ? { topMovies, topTV, catalog }
     : delPais?.pais === country && delPais.ids === claveIds ? delPais : null
@@ -150,10 +158,10 @@ export default function PlatformPageClient({
     const conTipo = (filas: CatalogItem[] | undefined, tipo: 'movie' | 'tv') =>
       (filas ?? []).map(f => ({ ...f, _mediaType: tipo }))
     Promise.all([
-      getProviderTopMovies(claveIds, country),
-      getProviderTopTV(claveIds, country),
-      getProviderCatalog(claveIds, 'movie', 1, country),
-      getProviderCatalog(claveIds, 'tv', 1, country),
+      getProviderTopMovies(claveIds, country, lenguaje),
+      getProviderTopTV(claveIds, country, lenguaje),
+      getProviderCatalog(claveIds, 'movie', 1, country, lenguaje),
+      getProviderCatalog(claveIds, 'tv', 1, country, lenguaje),
     ])
       .then(([top, topSeries, cine, tv]) => {
         if (!vivo) return
@@ -171,7 +179,7 @@ export default function PlatformPageClient({
         if (vivo) setDelPais({ pais: country, ids: claveIds, topMovies: [], topTV: [], catalog: [] })
       })
     return () => { vivo = false }
-  }, [esDelServidor, cargandoLista, claveIds, country])
+  }, [esDelServidor, cargandoLista, claveIds, country, lenguaje])
 
   const logoDelPais = enElPais?.logoPath ?? logoPath
   const nombreDelPais = enElPais?.name ?? platform.name
@@ -210,7 +218,7 @@ export default function PlatformPageClient({
     const isTV: boolean = type === 'series' || type === 'miniseries' || type === 'anime'
     const mediaType: 'movie' | 'tv' = isTV ? 'tv' : 'movie'
 
-    fetch(buildUrl(idsEnElPais, type, genres, country, filtPage), { signal: ac.signal })
+    fetch(buildUrl(idsEnElPais, type, genres, country, filtPage, lenguaje), { signal: ac.signal })
       .then(r => r.json())
       .then(data => {
         const mapped: FilteredItem[] = (data.results ?? [])
@@ -278,7 +286,7 @@ export default function PlatformPageClient({
             href="/"
             className="inline-flex items-center gap-2 text-[#A0A0B0] hover:text-white text-sm mb-5 transition-colors"
           >
-            <ArrowLeft size={15} /> Inicio
+            <ArrowLeft size={15} /> {t('Inicio', 'Início')}
           </Link>
           <div className="flex items-center gap-4">
             {logoDelPais ? (
@@ -300,7 +308,7 @@ export default function PlatformPageClient({
             <div>
               <h1 className="text-3xl font-bold text-white">{nombreDelPais}</h1>
               <div className="flex items-center gap-1.5 mt-1">
-                <span className="text-[#A0A0B0] text-sm">Disponible en</span>
+                <span className="text-[#A0A0B0] text-sm">{t('Disponible en', 'Disponível:')}</span>
                 <CountrySelector variant="compact" align="left" />
               </div>
             </div>
@@ -323,7 +331,7 @@ export default function PlatformPageClient({
                       : 'bg-[#1C1C27] text-zinc-300 hover:bg-zinc-700 hover:text-white'
                   }`}
                 >
-                  {ct.label}
+                  {t(ct.label, ct.labelPt)}
                 </button>
               ))}
               {isFiltered && (
@@ -331,7 +339,7 @@ export default function PlatformPageClient({
                   onClick={clearFilters}
                   className="px-3 py-1.5 text-xs text-[#A0A0B0] hover:text-zinc-300 transition-colors underline"
                 >
-                  Limpiar
+                  {t('Limpiar', 'Limpar')}
                 </button>
               )}
             </div>
@@ -348,7 +356,7 @@ export default function PlatformPageClient({
                       : 'bg-[#1C1C27] text-[#A0A0B0] hover:bg-zinc-700 hover:text-zinc-200'
                   }`}
                 >
-                  {g.name}
+                  {idioma === 'pt' ? nombreGenero(g.id, idioma) : g.name}
                 </button>
               ))}
             </div>
@@ -367,12 +375,12 @@ export default function PlatformPageClient({
                 className="w-1 h-6 rounded-full inline-block"
                 style={{ backgroundColor: platform.color }}
               />
-              Resultados filtrados
+              {t('Resultados filtrados', 'Resultados filtrados')}
             </h2>
 
             {filteredItems.length === 0 && !filtLoading && (
               <p className="text-[#A0A0B0] text-sm py-10 text-center">
-                Sin resultados para los filtros seleccionados.
+                {t('Sin resultados para los filtros seleccionados.', 'Não há resultados com os filtros selecionados.')}
               </p>
             )}
 
@@ -424,7 +432,7 @@ export default function PlatformPageClient({
 
             <div ref={sentinelRef} className="h-4 mt-4" />
             {!filtHasMore && filteredItems.length > 0 && (
-              <p className="text-zinc-700 text-xs text-center mt-6">— Fin de los resultados —</p>
+              <p className="text-zinc-700 text-xs text-center mt-6">{t('— Fin de los resultados —', '— Fim dos resultados —')}</p>
             )}
           </section>
 
@@ -432,7 +440,7 @@ export default function PlatformPageClient({
           /* ── Default layout: Top 10s + Catalog ── */
           <>
             {cargandoPais && (
-              <div className="flex justify-center py-16" role="status" aria-label={`Buscando en ${countryData.name}`}>
+              <div className="flex justify-center py-16" role="status" aria-label={`${t('Buscando en', 'Buscando:')} ${nombrePais}`}>
                 <div className="w-10 h-10 border-2 border-[#FFFD02] border-t-transparent rounded-full animate-spin" />
               </div>
             )}
@@ -441,7 +449,7 @@ export default function PlatformPageClient({
               <section>
                 <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-3">
                   <span className="w-1 h-6 rounded-full inline-block" style={{ backgroundColor: platform.color }} />
-                  Top 10 Películas
+                  {t('Top 10 Películas', 'Top 10 filmes')}
                 </h2>
                 <div className="flex gap-1 overflow-x-auto no-scrollbar pb-3">
                   {vista.topMovies.map((movie, i) => (
@@ -462,7 +470,7 @@ export default function PlatformPageClient({
               <section>
                 <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-3">
                   <span className="w-1 h-6 rounded-full inline-block" style={{ backgroundColor: platform.color }} />
-                  Top 10 Series
+                  {t('Top 10 Series', 'Top 10 séries')}
                 </h2>
                 <div className="flex gap-1 overflow-x-auto no-scrollbar pb-3">
                   {vista.topTV.map((show, i) => (
@@ -482,8 +490,8 @@ export default function PlatformPageClient({
             {vista && <section>
               <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-3">
                 <span className="w-1 h-6 rounded-full inline-block" style={{ backgroundColor: platform.color }} />
-                Catálogo completo
-                <span className="text-[#A0A0B0] text-sm font-normal">· ordenado por fecha de estreno</span>
+                {t('Catálogo completo', 'Catálogo completo')}
+                <span className="text-[#A0A0B0] text-sm font-normal">{t('· ordenado por fecha de estreno', '· ordenado por data de estreia')}</span>
               </h2>
               {vista.catalog.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
@@ -501,7 +509,7 @@ export default function PlatformPageClient({
                 </div>
               ) : (
                 <p className="text-[#A0A0B0] text-sm">
-                  No se encontró contenido disponible en {countryData.name} para esta plataforma.
+                  {t(`No se encontró contenido disponible en ${nombrePais} para esta plataforma.`, `Não há conteúdo desta plataforma disponível para ${nombrePais}.`)}
                 </p>
               )}
             </section>}

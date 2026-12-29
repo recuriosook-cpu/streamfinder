@@ -1,12 +1,13 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/components/useRouter'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase'
 import { StarIcon } from '@/components/StarDisplay'
 import { sinEstrenar } from '@/lib/seasons'
-import { useIdioma } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { decimal } from '@/lib/decimal'
 
 /**
  * Calificación de capítulos en la página de una temporada (tabla
@@ -47,7 +48,7 @@ export function EpisodeRatingsProvider({
   children: ReactNode
 }) {
   const router = useRouter()
-  const en = useIdioma() === 'en'
+  const t = useTr()
   const [supabase] = useState(createClient)
   const [listo, setListo] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
@@ -123,7 +124,7 @@ export function EpisodeRatingsProvider({
     Promise.resolve(guardar).then(async ({ error }) => {
       if (error) {
         console.error('[episode_ratings] guardar:', error)
-        toast.error(en ? "We couldn't save your rating. Please try again." : 'No pudimos guardar tu nota. Probá de nuevo.')
+        toast.error(t('No pudimos guardar tu nota. Probá de nuevo.', 'Não conseguimos salvar sua nota. Tente de novo.', "We couldn't save your rating. Please try again."))
         setMias(prev => {
           const m = new Map(prev)
           if (anterior === 0) m.delete(episodio)
@@ -136,7 +137,7 @@ export function EpisodeRatingsProvider({
       // devuelve la base viene redondeado y no alcanza para sumar y restar.
       setResumen(await traerResumen())
     })
-  }, [userId, mias, supabase, seriesId, seasonNumber, seriesTitle, router, traerResumen, en])
+  }, [userId, mias, supabase, seriesId, seasonNumber, seriesTitle, router, traerResumen, t])
 
   return (
     <EpisodeRatingsContext.Provider value={{ listo, userId, resumen, mias, calificar }}>
@@ -147,10 +148,11 @@ export function EpisodeRatingsProvider({
 
 /** "★ 8.4 TMDB": el puntaje de TMDB, sobre 10. */
 function PuntajeTmdb({ valor }: { valor: number }) {
+  const idioma = useIdioma()
   return (
     <span className="shrink-0 inline-flex items-center gap-1 text-xs text-[#A0A0B0]">
       <StarIcon fill="full" size={12} />
-      <span className="text-white font-semibold">{valor.toFixed(1)}</span> TMDB
+      <span className="text-white font-semibold">{decimal(valor, idioma, 1)}</span> TMDB
     </span>
   )
 }
@@ -179,7 +181,8 @@ export function EpisodeRating({
 }) {
   const ctx = useContext(EpisodeRatingsContext)
   const [hover, setHover] = useState(0)
-  const en = useIdioma() === 'en'
+  const idioma = useIdioma()
+  const t = useTr()
   const tmdb = tmdbScore !== null ? <PuntajeTmdb valor={tmdbScore} /> : null
 
   // Mientras carga (y en el HTML del servidor) va una fila del mismo alto con
@@ -205,7 +208,7 @@ export function EpisodeRating({
             <button
               key={s}
               type="button"
-              aria-label={en ? `Rate episode ${episodeNumber} ${s - 0.5} or ${s} stars` : `Calificar el capítulo ${episodeNumber} con ${s - 0.5} o ${s} estrellas`}
+              aria-label={t(`Calificar el capítulo ${episodeNumber} con ${s - 0.5} o ${s} estrellas`, `Dar ${decimal(s - 0.5, 'pt')} ou ${s} ${s === 1 ? 'estrela' : 'estrelas'} ao episódio ${episodeNumber}`, `Rate episode ${episodeNumber} ${s - 0.5} or ${s} stars`)}
               onMouseMove={e => {
                 const rect = e.currentTarget.getBoundingClientRect()
                 setHover(e.clientX - rect.left < rect.width / 2 ? s - 0.5 : s)
@@ -221,7 +224,7 @@ export function EpisodeRating({
             </button>
           )
         })}
-        {mia > 0 && <span className="text-xs text-[#A0A0B0] ml-1.5">{en ? 'Your rating: ' : 'Tu nota: '}{mia}</span>}
+        {mia > 0 && <span className="text-xs text-[#A0A0B0] ml-1.5">{t('Tu nota: ', 'Sua nota: ', 'Your rating: ')}{mia}</span>}
       </div>
       {(tmdb || glynbox) && (
         <div className="flex items-center gap-3">
@@ -229,8 +232,8 @@ export function EpisodeRating({
           {glynbox && (
             <span className="shrink-0 inline-flex items-center gap-1 text-xs text-[#A0A0B0]">
               <StarIcon fill="full" size={12} />
-              <span className="text-white font-semibold">{glynbox.promedio.toFixed(1)}</span>
-              Glynbox · {glynbox.votos} {en ? (glynbox.votos === 1 ? 'vote' : 'votes') : (glynbox.votos === 1 ? 'voto' : 'votos')}
+              <span className="text-white font-semibold">{decimal(glynbox.promedio, idioma, 1)}</span>
+              Glynbox · {glynbox.votos} {glynbox.votos === 1 ? t('voto', 'voto', 'vote') : t('votos', 'votos', 'votes')}
             </span>
           )}
         </div>

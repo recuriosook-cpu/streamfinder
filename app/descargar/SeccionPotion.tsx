@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { track, flushAnalytics } from '@/lib/analytics'
+import { useTr } from '@/components/useIdioma'
 import { GooglePlayBadge } from '@/components/GooglePlayBadge'
 import { AppStoreBadge } from '@/components/AppStoreBadge'
 import type { Dispositivo } from '@/lib/device'
@@ -43,6 +44,7 @@ type Destino = 'play_store' | 'app_store' | 'elegir'
 type Desde = 'banner' | 'boton' | 'badge'
 
 export function SeccionPotion({ dispositivo }: { dispositivo: Dispositivo }) {
+  const t = useTr()
   const [eligiendo, setEligiendo] = useState(false)
 
   const registrar = (destino: Destino, desde: Desde) => {
@@ -86,7 +88,7 @@ export function SeccionPotion({ dispositivo }: { dispositivo: Dispositivo }) {
           id="potion-titulo"
           className="mb-5 text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-[#6B6B7B]"
         >
-          Probá nuestro juego
+          {t('Probá nuestro juego', 'Experimente nosso jogo')}
         </p>
 
         {urlDirecta ? (
@@ -94,14 +96,14 @@ export function SeccionPotion({ dispositivo }: { dispositivo: Dispositivo }) {
             <a
               href={urlDirecta}
               onClick={() => registrar(destinoDirecto, 'banner')}
-              aria-label="Jugar a Potion Bottle"
+              aria-label={t('Jugar a Potion Bottle', 'Jogar Potion Bottle')}
               className="group block"
             >
               {banner}
             </a>
             <div className="mx-auto mt-6 w-full max-w-sm">
               <a href={urlDirecta} onClick={() => registrar(destinoDirecto, 'boton')} className={claseBoton}>
-                Jugar
+                {t('Jugar', 'Jogar')}
               </a>
             </div>
           </>
@@ -110,7 +112,7 @@ export function SeccionPotion({ dispositivo }: { dispositivo: Dispositivo }) {
             <button
               type="button"
               onClick={() => { setEligiendo(true); registrar('elegir', 'banner') }}
-              aria-label="Jugar a Potion Bottle"
+              aria-label={t('Jugar a Potion Bottle', 'Jogar Potion Bottle')}
               aria-expanded={eligiendo}
               aria-controls="potion-tiendas"
               className="group block w-full cursor-pointer"
@@ -125,7 +127,7 @@ export function SeccionPotion({ dispositivo }: { dispositivo: Dispositivo }) {
                 aria-controls="potion-tiendas"
                 className={`${claseBoton} cursor-pointer`}
               >
-                Jugar
+                {t('Jugar', 'Jogar')}
               </button>
             </div>
             <div id="potion-tiendas" hidden={!eligiendo} className="mt-5">

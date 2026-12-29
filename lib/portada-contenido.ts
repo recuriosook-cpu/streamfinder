@@ -1,5 +1,8 @@
 import { getMovieDetails, getTVDetails } from '@/lib/tmdb'
+import { FERLAGE_ID, textoDeResena } from '@/lib/ferlage'
 import { getAllGuides, type GuideFrontmatter } from '@/lib/guides'
+import { tr, type Idioma } from '@/lib/idioma'
+import { titulosPt } from '@/lib/titulos-pt'
 
 /**
  * Lo propio de Glynbox que la portada pública manda ya escrito en el HTML:
@@ -85,7 +88,7 @@ function sirveDeVidriera(texto: string): boolean {
  * Hasta `cuantas` reseñas recientes para la portada: sin spoilers, con póster,
  * de autores con usuario y que no ocultan su actividad, y una por autor.
  */
-export async function resenasDestacadas(cuantas = 6): Promise<ResenaPortada[]> {
+export async function resenasDestacadas(cuantas = 6, idioma: Idioma = 'es'): Promise<ResenaPortada[]> {
   type Fila = {
     id: string; user_id: string; media_id: number; media_type: 'movie' | 'tv'
     title: string | null; poster_path: string | null; rating: number | null; body: string | null
@@ -130,11 +133,36 @@ export async function resenasDestacadas(cuantas = 6): Promise<ResenaPortada[]> {
     })
     if (elegidas.length >= cuantas) break
   }
-  return elegidas
+  return idioma === 'pt' ? resenasEnPortugues(elegidas, new Map(candidatas.map(f => [f.id, f.user_id]))) : elegidas
+}
+
+/**
+ * Con los títulos de TMDB en portugués y, en las de Ferlage, su traducción. El
+ * texto de los demás queda como lo escribieron. `body_pt` va en un pedido
+ * aparte: si no se puede leer, quedan las reseñas con su texto original.
+ */
+async function resenasEnPortugues(resenas: ResenaPortada[], autorDe: Map<string, string>): Promise<ResenaPortada[]> {
+  const deFerlage = resenas.filter(r => autorDe.get(r.id) === FERLAGE_ID).map(r => r.id)
+  const [titulos, traducidas] = await Promise.all([
+    titulosPt(resenas.map(r => ({ tipo: r.mediaType, id: r.mediaId }))),
+    deFerlage.length
+      ? supabaseRest<{ id: string; body_pt: string | null }[]>(`reviews?select=id,body_pt&id=in.(${deFerlage.join(',')})`, RESENAS_SEGUNDOS)
+      : null,
+  ])
+  return resenas.map(r => {
+    const x = titulos[`${r.mediaType}/${r.mediaId}`]
+    const body_pt = traducidas?.find(f => f.id === r.id)?.body_pt
+    return {
+      ...r,
+      titulo: x?.titulo ?? r.titulo,
+      posterPath: x?.poster ?? r.posterPath,
+      texto: textoDeResena({ user_id: autorDe.get(r.id) ?? '', body: r.texto, body_pt }, 'pt')?.trim() ?? r.texto,
+    }
+  })
 }
 
 /** Las últimas recomendaciones de creadores (hoy, Fer Lage), con título y póster de TMDB. */
-export async function ultimasRecomendaciones(cuantas = 8): Promise<RecomendacionPortada[]> {
+export async function ultimasRecomendaciones(cuantas = 8, idioma: Idioma = 'es'): Promise<RecomendacionPortada[]> {
   type Fila = {
     tmdb_id: number; media_type: 'movie' | 'tv'; instagram_code: string
     creators: { name: string } | null
@@ -145,10 +173,11 @@ export async function ultimasRecomendaciones(cuantas = 8): Promise<Recomendacion
   )
   if (!filas?.length) return []
 
+  const language = tr(idioma, undefined, 'pt-BR')
   const conDatos = await Promise.all(
     filas.map(async (f): Promise<RecomendacionPortada | null> => {
       try {
-        const d = await (f.media_type === 'movie' ? getMovieDetails(f.tmdb_id) : getTVDetails(f.tmdb_id))
+        const d = await (f.media_type === 'movie' ? getMovieDetails(f.tmdb_id, language) : getTVDetails(f.tmdb_id, language))
         const titulo = (d?.title ?? d?.name) as string | undefined
         if (!titulo) return null
         const fecha = (d.release_date ?? d.first_air_date) as string | undefined
@@ -169,9 +198,9 @@ export async function ultimasRecomendaciones(cuantas = 8): Promise<Recomendacion
   return conDatos.filter((r): r is RecomendacionPortada => r !== null)
 }
 
-export function guiasRecientes(cuantas = 4): GuideFrontmatter[] {
+export function guiasRecientes(cuantas = 4, idioma: Idioma = 'es'): GuideFrontmatter[] {
   try {
-    return getAllGuides().slice(0, cuantas)
+    return getAllGuides(idioma).slice(0, cuantas)
   } catch {
     return []
   }

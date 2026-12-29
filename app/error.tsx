@@ -1,6 +1,7 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 
 interface Props {
   error: Error & { digest?: string }
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export default function GlobalError({ reset }: Props) {
+  const t = useTr()
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center px-4 text-center"
@@ -34,12 +36,12 @@ export default function GlobalError({ reset }: Props) {
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight">
-          Algo salió mal
+          {t('Algo salió mal', 'Algo deu errado')}
         </h1>
 
         <p className="text-[#A0A0B0] text-sm sm:text-base leading-relaxed">
-          Ocurrió un error inesperado.
-          <br />Podés intentar de nuevo o volver al inicio.
+          {t('Ocurrió un error inesperado.', 'Aconteceu um erro inesperado.')}
+          <br />{t('Podés intentar de nuevo o volver al inicio.', 'Você pode tentar de novo ou voltar ao início.')}
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto mt-2">
@@ -50,13 +52,13 @@ export default function GlobalError({ reset }: Props) {
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = '#E5EB00' }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = '#FFFD02' }}
           >
-            Intentar de nuevo
+            {t('Intentar de nuevo', 'Tentar de novo')}
           </button>
           <Link
             href="/"
             className="px-6 py-3 rounded-xl text-sm font-semibold text-white border border-[#2A2A3A] hover:border-[#FFFD02] hover:text-[#FFFD02] transition-colors text-center"
           >
-            Volver al inicio
+            {t('Volver al inicio', 'Voltar ao início')}
           </Link>
         </div>
 

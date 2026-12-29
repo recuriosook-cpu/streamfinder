@@ -1,4 +1,5 @@
 import { getPopularMovies, getPopularTV } from '@/lib/tmdb'
+import { idiomaTmdb, type Idioma } from '@/lib/idioma'
 
 /**
  * Los posters que alimentan el mosaico de `/descargar`.
@@ -69,11 +70,14 @@ function rutasDePosters(respuesta: unknown): string[] {
  * otra: concatenadas, las tres filas quedarían con las 24 primeras posiciones
  * de películas y las series no aparecerían nunca. Intercaladas, cada fila
  * muestra de las dos.
+ *
+ * En portugués, los posters en portugués.
  */
-export async function obtenerPostersPopulares(): Promise<string[]> {
+export async function obtenerPostersPopulares(idioma: Idioma = 'es'): Promise<string[]> {
+  const opciones = { revalidate: CACHE_SEGUNDOS, language: idiomaTmdb(idioma) }
   const [pelis, series] = await Promise.all([
-    getPopularMovies(1, { revalidate: CACHE_SEGUNDOS }).catch(() => null),
-    getPopularTV(1, { revalidate: CACHE_SEGUNDOS }).catch(() => null),
+    getPopularMovies(1, opciones).catch(() => null),
+    getPopularTV(1, opciones).catch(() => null),
   ])
 
   const dePelis = rutasDePosters(pelis)

@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { enforceRateLimit } from '@/lib/rate-limit'
 import { normalizarIdioma } from '@/lib/idioma'
 import { GENEROS_EN } from '@/lib/generos-en'
+import { GENRE_NAMES_PT } from '@/app/generos/[id]/genre-constants'
 
 /**
  * Estadísticas de perfil para clientes sin backend propio (la app nativa).
@@ -191,8 +192,9 @@ export async function GET(
   if (limited) return limited
 
   const { userId } = await params
-  // La app en inglés (1.0.16) manda `lang=en`: el género favorito en inglés.
-  const en = normalizarIdioma(req.nextUrl.searchParams.get('lang')) === 'en'
+  // La app manda `lang=en` (1.0.16) o `lang=pt` (1.0.29): el género favorito en ese idioma.
+  const idioma = normalizarIdioma(req.nextUrl.searchParams.get('lang'))
+  const generos = { es: GENRE_MAP, en: GENEROS_EN, pt: GENRE_NAMES_PT }[idioma]
 
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !TMDB_KEY) {
     return NextResponse.json(
@@ -286,7 +288,7 @@ export async function GET(
       totalMinutes += minutes
 
       for (const genre of details.genres ?? []) {
-        const name = (en ? GENEROS_EN : GENRE_MAP)[genre.id] ?? genre.name
+        const name = generos[genre.id] ?? genre.name
         genreCount[name] = (genreCount[name] ?? 0) + 1
       }
 

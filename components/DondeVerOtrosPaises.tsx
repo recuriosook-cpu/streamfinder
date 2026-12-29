@@ -1,8 +1,8 @@
 import Image from 'next/image'
-import { countryName, getCountry } from '@/lib/countries'
-import { LATAM, enumerar, enumerate, plataformasConLogo, type RegionTMDB } from '@/lib/donde-ver'
-import { estadoEstreno, fechaEstreno, hoyArgentina, hoyEstadosUnidos, type EstrenoRef } from '@/lib/estreno-pais'
-import type { Idioma } from '@/lib/idioma'
+import { countryName } from '@/lib/countries'
+import { LATAM, plataformasConLogo, type RegionTMDB } from '@/lib/donde-ver'
+import { estadoEstreno, fechaEstreno, hoyDeFicha, type EstrenoRef } from '@/lib/estreno-pais'
+import { enumerarEn, tr, type Idioma } from '@/lib/idioma'
 import { FlagCircle } from '@/components/CountrySelector'
 
 /** Primero estos, en este orden. */
@@ -31,6 +31,15 @@ const PAISES_EN = [
   ...PAISES.filter(code => code !== 'US' && !PRINCIPALES_EN.includes(code)),
 ]
 
+/** En portugués, lo mismo: Portugal primero, con Argentina y sin Brasil (que tiene su bloque). */
+const PRINCIPALES_PT = ['PT', 'US', 'AR', 'MX', 'ES', 'CL', 'CO', 'UY', 'PY']
+const PAISES_PT = [
+  ...PRINCIPALES_PT,
+  ...PAISES
+    .filter(code => code !== 'BR' && !PRINCIPALES_PT.includes(code))
+    .sort((a, b) => countryName(a, 'pt').localeCompare(countryName(b, 'pt'), 'pt')),
+]
+
 /** Los países que en inglés llevan "the" ("in the United Kingdom"). */
 const CON_THE = new Set(['GB', 'US', 'DO', 'BS', 'TC', 'NL', 'CZ'])
 
@@ -47,8 +56,7 @@ type Fila =
  * (`lib/estreno-pais.ts`). `null` si no hay nada de eso.
  */
 function fila(code: string, region: RegionTMDB | undefined, estreno: EstrenoRef | undefined, hoy: string, idioma: Idioma = 'es'): Fila | null {
-  const en = idioma === 'en'
-  const pais = en ? countryName(code, 'en') : getCountry(code).name
+  const pais = countryName(code, idioma)
   const suscripcion = plataformasConLogo([...(region?.flatrate ?? []), ...(region?.ads ?? []), ...(region?.free ?? [])])
   if (suscripcion.length) return { code, pais, tipo: 'suscripcion', plataformas: suscripcion }
   const alquiler = plataformasConLogo([...(region?.rent ?? []), ...(region?.buy ?? [])])
@@ -56,9 +64,9 @@ function fila(code: string, region: RegionTMDB | undefined, estreno: EstrenoRef 
   const estado = estreno ? estadoEstreno(estreno, code, hoy) : null
   // "Todavía no se estrenó" sin fecha no dice nada útil y alarga la lista.
   if (!estado || estado.tipo === 'proximoSinFecha') return null
-  const texto = en
-    ? (estado.tipo === 'proximo' ? `Comes out ${fechaEstreno(estado.fecha, hoy, 'en')}` : 'Only in theaters')
-    : (estado.tipo === 'proximo' ? `Se estrena el ${fechaEstreno(estado.fecha, hoy)}` : 'Solo en cines')
+  const texto = estado.tipo === 'proximo'
+    ? `${tr(idioma, 'Se estrena el', 'Estreia em', 'Comes out')} ${fechaEstreno(estado.fecha, hoy, idioma)}`
+    : tr(idioma, 'Solo en cines', 'Só nos cinemas', 'Only in theaters')
   return { code, pais, tipo: 'estreno', texto }
 }
 
@@ -68,11 +76,17 @@ function textoAccesible(f: Fila, idioma: Idioma = 'es'): string {
     // "In the United Kingdom", "In Canada".
     const en = `In ${CON_THE.has(f.code) ? 'the ' : ''}${f.pais}`
     if (f.tipo === 'estreno') return `${en}: ${f.texto.charAt(0).toLowerCase()}${f.texto.slice(1)}.`
-    const nombresEn = enumerate(f.plataformas.map(p => p.nombre))
+    const nombresEn = enumerarEn(f.plataformas.map(p => p.nombre), 'en')
     return f.tipo === 'alquiler' ? `${en}: rent or buy on ${nombresEn}.` : `${en}: ${nombresEn}.`
   }
+  // En portugués, sin preposición: cambia con cada país ("no Chile", "na Colômbia", "em Cuba").
+  if (idioma === 'pt') {
+    if (f.tipo === 'estreno') return `${f.pais}: ${f.texto.toLowerCase()}.`
+    const nombresPt = enumerarEn(f.plataformas.map(p => p.nombre), 'pt')
+    return f.tipo === 'alquiler' ? `${f.pais}: aluguel ou compra em ${nombresPt}.` : `${f.pais}: ${nombresPt}.`
+  }
   if (f.tipo === 'estreno') return `En ${f.pais}: ${f.texto.toLowerCase()}.`
-  const nombres = enumerar(f.plataformas.map(p => p.nombre))
+  const nombres = enumerarEn(f.plataformas.map(p => p.nombre), 'es')
   return f.tipo === 'alquiler' ? `En ${f.pais}: alquiler o compra en ${nombres}.` : `En ${f.pais}: ${nombres}.`
 }
 
@@ -89,19 +103,18 @@ export default function DondeVerOtrosPaises({ titulo, results, estreno, idioma =
   titulo: string
   results: Record<string, RegionTMDB>
   estreno?: EstrenoRef
-  /** En inglés: otros países y orden, y las fechas de Estados Unidos. */
+  /** En inglés y en portugués: otros países y orden, y las fechas de Estados Unidos o de Brasil. */
   idioma?: Idioma
 }) {
-  const en = idioma === 'en'
-  const hoy = en ? hoyEstadosUnidos() : hoyArgentina()
-  const filas = (en ? PAISES_EN : PAISES).map(code => fila(code, results[code], estreno, hoy, idioma)).filter((f): f is Fila => f !== null)
+  const hoy = hoyDeFicha(idioma)
+  const filas = tr(idioma, PAISES, PAISES_PT, PAISES_EN).map(code => fila(code, results[code], estreno, hoy, idioma)).filter((f): f is Fila => f !== null)
   if (filas.length === 0) return null
 
   return (
     <details className="group mt-3 bg-[#13131A] border border-[#2A2A3A] rounded-xl">
       <summary className="cursor-pointer list-none flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white hover:text-[#FFFD02] transition-colors [&::-webkit-details-marker]:hidden">
         <span className="transition-transform group-open:rotate-90" aria-hidden="true">›</span>
-        <h2 className="inline min-w-0 truncate">{en ? `Where to watch ${titulo} in other countries` : <>Dónde ver {titulo} en otros países</>}</h2>
+        <h2 className="inline min-w-0 truncate">{idioma === 'en' ? `Where to watch ${titulo} in other countries` : idioma === 'pt' ? <>Onde assistir {titulo} em outros países</> : <>Dónde ver {titulo} en otros países</>}</h2>
       </summary>
       <ul className="divide-y divide-[#2A2A3A] px-5 pb-3">
         {filas.map(f => (
@@ -134,7 +147,7 @@ export default function DondeVerOtrosPaises({ titulo, results, estreno, idioma =
                   <span className="text-xs text-[#A0A0B0]">+{f.plataformas.length - MAX_LOGOS}</span>
                 )}
                 {f.tipo === 'alquiler' && (
-                  <span className="ml-1 text-[11px] text-[#A0A0B0]">{en ? 'Rent' : 'Alquiler'}</span>
+                  <span className="ml-1 text-[11px] text-[#A0A0B0]">{tr(idioma, 'Alquiler', 'Aluguel', 'Rent')}</span>
                 )}
               </span>
             )}

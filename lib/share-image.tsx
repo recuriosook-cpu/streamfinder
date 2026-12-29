@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { ReactElement } from 'react'
 import { ImageResponse } from 'next/og'
 import sharp from 'sharp'
+import { tr, type Idioma } from '@/lib/idioma'
 
 /**
  * Imágenes para compartir: reseñas (historia y publicación), fichas de
@@ -379,11 +380,11 @@ function backdropUrl(m: ShareMedia) {
   return null
 }
 
-function Quote({ review, max, fontSize }: { review: ShareReview; max: number; fontSize: number }) {
+function Quote({ review, max, fontSize, idioma }: { review: ShareReview; max: number; fontSize: number; idioma?: Idioma }) {
   if (review.hasSpoiler) {
     return (
       <div style={{ display: 'flex', fontSize: fontSize * 0.85, color: C.muted, fontFamily: 'Manrope', fontWeight: 600 }}>
-        Contiene spoilers · leela completa en Glynbox
+        {tr(idioma ?? 'es', 'Contiene spoilers · leela completa en Glynbox', 'Contém spoilers · leia completa no Glynbox')}
       </div>
     )
   }
@@ -409,7 +410,7 @@ function Quote({ review, max, fontSize }: { review: ShareReview; max: number; fo
 // ---------------------------------------------------------------------------
 
 /** Reseña, 1080 × 1920: historias de Instagram y Facebook, estados de WhatsApp. */
-export function ReviewStory({ review, logo }: { review: ShareReview; logo: string }) {
+export function ReviewStory({ review, logo, idioma }: { review: ShareReview; logo: string; idioma?: Idioma }) {
   const { width, height } = SIZES.historia
   const m = review.media
   return (
@@ -456,7 +457,7 @@ export function ReviewStory({ review, logo }: { review: ShareReview; logo: strin
           </div>
         )}
         <div style={{ display: 'flex', marginTop: 48, textAlign: 'center', justifyContent: 'center' }}>
-          <Quote review={review} max={170} fontSize={42} />
+          <Quote review={review} max={170} fontSize={42} idioma={idioma} />
         </div>
         <div style={{ display: 'flex', flexGrow: 1 }} />
         <Author username={review.username} avatarUrl={review.avatarUrl} verified={review.verified} size={76} />
@@ -469,7 +470,7 @@ export function ReviewStory({ review, logo }: { review: ShareReview; logo: strin
 }
 
 /** Reseña, 1080 × 1350: publicación de Instagram y Facebook (4:5). */
-export function ReviewPost({ review, logo }: { review: ShareReview; logo: string }) {
+export function ReviewPost({ review, logo, idioma }: { review: ShareReview; logo: string; idioma?: Idioma }) {
   const { width, height } = SIZES.publicacion
   const m = review.media
   return (
@@ -510,7 +511,7 @@ export function ReviewPost({ review, logo }: { review: ShareReview; logo: string
           </div>
         </div>
         <div style={{ display: 'flex', marginTop: 64 }}>
-          <Quote review={review} max={210} fontSize={38} />
+          <Quote review={review} max={210} fontSize={38} idioma={idioma} />
         </div>
         <div style={{ display: 'flex', flexGrow: 1 }} />
         <Author username={review.username} avatarUrl={review.avatarUrl} verified={review.verified} size={68} />
@@ -524,7 +525,7 @@ export function ReviewPost({ review, logo }: { review: ShareReview; logo: string
  * texto manda, así que el póster es más chico que en `ReviewPost` y la letra se
  * achica según el largo para que entre casi entera.
  */
-export function DestacadaPost({ review, logo }: { review: ShareReview; logo: string }) {
+export function DestacadaPost({ review, logo, idioma }: { review: ShareReview; logo: string; idioma?: Idioma }) {
   const { width, height } = SIZES.publicacion
   const m = review.media
   const largo = Math.min(review.body?.trim().length ?? 0, 420)
@@ -543,7 +544,7 @@ export function DestacadaPost({ review, logo }: { review: ShareReview; logo: str
             <svg width={32} height={32} viewBox="0 0 24 24">
               <path d="M12 1.8l3.09 6.26 6.91 1-5 4.87 1.18 6.88L12 17.56l-6.18 3.25L7 13.93l-5-4.87 6.91-1z" fill={C.bg} />
             </svg>
-            Reseña destacada
+            {tr(idioma ?? 'es', 'Reseña destacada', 'Resenha em destaque')}
           </div>
           <Logo src={logo} height={50} />
         </div>
@@ -571,7 +572,7 @@ export function DestacadaPost({ review, logo }: { review: ShareReview; logo: str
           </div>
         </div>
         <div style={{ display: 'flex', flexGrow: 1, alignItems: 'center' }}>
-          <Quote review={review} max={420} fontSize={letra} />
+          <Quote review={review} max={420} fontSize={letra} idioma={idioma} />
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Author username={review.username} avatarUrl={review.avatarUrl} verified={review.verified} size={76} />
@@ -584,7 +585,11 @@ export function DestacadaPost({ review, logo }: { review: ShareReview; logo: str
   )
 }
 
-function Score({ score, size }: { score: number; size: number }) {
+function nombreTipo(kind: 'movie' | 'tv', idioma: Idioma = 'es'): string {
+  return kind === 'tv' ? tr(idioma, 'Serie', 'Série') : tr(idioma, 'Película', 'Filme')
+}
+
+function Score({ score, size, idioma }: { score: number; size: number; idioma?: Idioma }) {
   return (
     <div
       style={{
@@ -599,7 +604,7 @@ function Score({ score, size }: { score: number; size: number }) {
     >
       <Star fill={1} size={size} />
       <div style={{ display: 'flex', fontSize: size, color: C.white, fontFamily: 'Inter Tight', fontWeight: 800 }}>
-        {score.toFixed(1)}
+        {idioma === 'pt' ? score.toFixed(1).replace('.', ',') : score.toFixed(1)}
       </div>
       <div style={{ display: 'flex', fontSize: size * 0.6, color: C.muted, fontFamily: 'Manrope', fontWeight: 700 }}>
         TMDB
@@ -609,7 +614,7 @@ function Score({ score, size }: { score: number; size: number }) {
 }
 
 /** Ficha de película o serie, 1080 × 1920: "mirá esta" para pasarle a alguien. */
-export function MediaStory({ media: m, logo }: { media: ShareMedia; logo: string }) {
+export function MediaStory({ media: m, logo, idioma }: { media: ShareMedia; logo: string; idioma?: Idioma }) {
   const { width, height } = SIZES.historia
   return (
     <div style={{ display: 'flex', width, height, position: 'relative', background: C.bg }}>
@@ -645,11 +650,11 @@ export function MediaStory({ media: m, logo }: { media: ShareMedia; logo: string
           {m.title}
         </div>
         <div style={{ display: 'flex', marginTop: 18, fontSize: 40, color: C.muted, fontFamily: 'Manrope', fontWeight: 600 }}>
-          {[m.kind === 'tv' ? 'Serie' : 'Película', m.year].filter(Boolean).join(' · ')}
+          {[nombreTipo(m.kind, idioma), m.year].filter(Boolean).join(' · ')}
         </div>
         {m.tmdbScore !== null && (
           <div style={{ display: 'flex', marginTop: 44 }}>
-            <Score score={m.tmdbScore} size={52} />
+            <Score score={m.tmdbScore} size={52} idioma={idioma} />
           </div>
         )}
         <div style={{ display: 'flex', flexGrow: 1 }} />
@@ -665,7 +670,7 @@ export function MediaStory({ media: m, logo }: { media: ShareMedia; logo: string
             fontWeight: 800,
           }}
         >
-          Mirala en glynbox.com
+          {tr(idioma ?? 'es', 'Mirala en glynbox.com', 'Veja em glynbox.com')}
         </div>
       </div>
     </div>
@@ -677,10 +682,12 @@ export function LinkPreview({
   media: m,
   logo,
   review,
+  idioma,
 }: {
   media: ShareMedia
   logo: string
   review?: ShareReview
+  idioma?: Idioma
 }) {
   const { width, height } = SIZES.link
   return (
@@ -709,13 +716,13 @@ export function LinkPreview({
             {m.title}
           </div>
           <div style={{ display: 'flex', marginTop: 12, fontSize: 30, color: C.muted, fontFamily: 'Manrope', fontWeight: 600 }}>
-            {[m.kind === 'tv' ? 'Serie' : 'Película', m.year].filter(Boolean).join(' · ')}
+            {[nombreTipo(m.kind, idioma), m.year].filter(Boolean).join(' · ')}
           </div>
           <div style={{ display: 'flex', marginTop: 30 }}>
             {review?.rating != null ? (
               <Stars rating={review.rating} size={56} gap={8} />
             ) : m.tmdbScore !== null ? (
-              <Score score={m.tmdbScore} size={40} />
+              <Score score={m.tmdbScore} size={40} idioma={idioma} />
             ) : null}
           </div>
         </div>
@@ -733,7 +740,7 @@ export function LinkPreview({
 // Instagram, que no deja poner un link: tiene que decir qué es y dónde.
 
 /** El pie de las historias de compartir. */
-function PieMarca({ logo, texto = 'Descubrí qué ver en Glynbox' }: { logo: string; texto?: string }) {
+function PieMarca({ logo, texto }: { logo: string; texto: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 26 }}>
       <Logo src={logo} height={60} />
@@ -825,7 +832,7 @@ export type ShareCalificacion = {
 }
 
 /** "Compartí tu calificación", 1080 × 1920: póster grande, estrellas, @usuario y la frase. */
-export function CalificacionStory({ c, logo }: { c: ShareCalificacion; logo: string }) {
+export function CalificacionStory({ c, logo, idioma }: { c: ShareCalificacion; logo: string; idioma?: Idioma }) {
   const { width, height } = SIZES.historia
   const m = c.media
   return (
@@ -882,7 +889,7 @@ export function CalificacionStory({ c, logo }: { c: ShareCalificacion; logo: str
           </div>
         )}
         <div style={{ display: 'flex', flexGrow: 1 }} />
-        <PieMarca logo={logo} />
+        <PieMarca logo={logo} texto={tr(idioma ?? 'es', 'Descubrí qué ver en Glynbox', 'Descubra o que ver no Glynbox')} />
       </div>
     </div>
   )
@@ -1190,7 +1197,7 @@ function ColumnaLinea({
  * debajo del título, una línea de tiempo con los años en vez de números si es
  * cronológica, y el pie amarillo con el logo.
  */
-export function ListaStory({ l, logo, logoOscuro }: { l: ShareLista; logo: string; logoOscuro: string }) {
+export function ListaStory({ l, logo, logoOscuro, idioma }: { l: ShareLista; logo: string; logoOscuro: string; idioma?: Idioma }) {
   const { width, height } = SIZES.historia
   const { margen } = LISTA
   const esGuia = l.autor === null
@@ -1279,7 +1286,7 @@ export function ListaStory({ l, logo, logoOscuro }: { l: ShareLista; logo: strin
               fontWeight: 800,
             }}
           >
-            GUÍA GLYNBOX
+            {tr(idioma ?? 'es', 'GUÍA GLYNBOX', 'GUIA GLYNBOX')}
           </div>
         )}
         <div
@@ -1366,7 +1373,9 @@ export function ListaStory({ l, logo, logoOscuro }: { l: ShareLista; logo: strin
             fontWeight: 700,
           }}
         >
-          +{resto} más en Glynbox
+          {idioma === 'pt' ? 'Mais ' : '+'}
+          {resto}
+          {idioma === 'pt' ? ' no Glynbox' : ' más en Glynbox'}
         </div>
       )}
 
@@ -1423,6 +1432,7 @@ export type ShareTop5 = {
 const TITULO_TOP3 = {
   es: ['Mi Top 3', 'de Glynbox'],
   en: ['My Glynbox', 'Top 3'],
+  pt: ['Meu Top 3', 'do Glynbox'],
 } as const
 
 /**
@@ -1430,7 +1440,7 @@ const TITULO_TOP3 = {
  * (hasta 3), numeradas. Con 3, la primera grande arriba y las otras dos
  * abajo; con menos, en una fila.
  */
-export function Top5Story({ t, logo, idioma }: { t: ShareTop5; logo: string; idioma: 'es' | 'en' }) {
+export function Top5Story({ t, logo, idioma }: { t: ShareTop5; logo: string; idioma: Idioma }) {
   const { width, height } = SIZES.historia
   const [primera, ...resto] = t.posters
   return (

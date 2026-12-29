@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { track } from '@/lib/analytics'
 import FollowButton from '@/components/FollowButton'
+import { useTr } from '@/components/useIdioma'
 import type { PersonaConTuGusto } from '@/lib/gusto'
 
 /**
@@ -13,6 +14,7 @@ import type { PersonaConTuGusto } from '@/lib/gusto'
  * aparece lo decide `/api/community/gusto` (`lib/gusto.ts`).
  */
 export default function GenteConTuGusto() {
+  const t = useTr()
   const [gente, setGente] = useState<PersonaConTuGusto[] | null>(null)
   const [faltan, setFaltan] = useState<number | null>(null)
 
@@ -35,14 +37,17 @@ export default function GenteConTuGusto() {
   if (gente.length === 0) {
     return faltan ? (
       <p className="mb-6 text-xs text-[#A0A0B0]">
-        Calificá {faltan} {faltan === 1 ? 'título más' : 'títulos más'} y te mostramos gente con tu gusto.
+        {t(
+          <>Calificá {faltan} {faltan === 1 ? 'título más' : 'títulos más'} y te mostramos gente con tu gusto.</>,
+          <>Dê nota a mais {faltan} {faltan === 1 ? 'título' : 'títulos'} e mostramos gente com o seu gosto.</>,
+        )}
       </p>
     ) : null
   }
 
   return (
     <section className="mb-8">
-      <h2 className="mb-3 text-sm font-semibold text-white">Gente con tu gusto</h2>
+      <h2 className="mb-3 text-sm font-semibold text-white">{t('Gente con tu gusto', 'Gente com o seu gosto')}</h2>
       <div className="flex gap-3 overflow-x-auto pb-2">
         {gente.map(p => (
           <div key={p.id} className="w-56 shrink-0 rounded-2xl border border-[#2A2A3A] bg-[#13131A] p-3">
@@ -55,7 +60,7 @@ export default function GenteConTuGusto() {
               <img src={p.avatarUrl} alt="" className="h-11 w-11 rounded-full object-cover" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-white hover:underline">@{p.username}</p>
-                <p className="text-xs font-bold text-[#FFFD02]">Coinciden en {p.porcentaje}%</p>
+                <p className="text-xs font-bold text-[#FFFD02]">{t('Coinciden en', 'Vocês combinam')} {p.porcentaje}%</p>
               </div>
             </Link>
             <div className="mt-3 flex gap-1.5">

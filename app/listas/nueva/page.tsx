@@ -2,11 +2,14 @@
 
 import { Suspense, useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
+import { useRouter } from '@/components/useRouter'
 import { X, Plus, Search, ArrowLeft, Tag, ArrowUp, ArrowDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from 'sonner'
-import { avisoDeLinks, esRechazoPorLinks, MENSAJE_SIN_LINKS } from '@/lib/sin-links'
+import { avisoDeLinksEn, esRechazoPorLinks, mensajeSinLinks } from '@/lib/sin-links'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { idiomaTmdb } from '@/lib/idioma'
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 
@@ -22,6 +25,8 @@ interface SearchResult {
 
 function NuevaListaContent() {
   const router = useRouter()
+  const idioma = useIdioma()
+  const t = useTr()
   const searchParams = useSearchParams()
   const editId = searchParams.get('edit')
   const supabase = useRef(createClient()).current
@@ -81,7 +86,7 @@ function NuevaListaContent() {
       setSearchLoading(true)
       try {
         const res = await fetch(
-          `https://api.themoviedb.org/3/search/multi?api_key=${TMDB_KEY}&language=es-AR&query=${encodeURIComponent(query)}&page=1`
+          `https://api.themoviedb.org/3/search/multi?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}&query=${encodeURIComponent(query)}&page=1`
         )
         const data = await res.json()
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,7 +102,7 @@ function NuevaListaContent() {
       } catch { /* ignore */ }
       setSearchLoading(false)
     }, 300)
-  }, [query])
+  }, [query, idioma])
 
   const addItem = (r: SearchResult) => {
     if (items.some(i => i.media_id === r.id && i.media_type === r.media_type)) return
@@ -121,34 +126,34 @@ function NuevaListaContent() {
   }
 
   const addTag = () => {
-    const t = tagInput.trim().toLowerCase()
-    if (t && !tags.includes(t)) setTags(prev => [...prev, t])
+    const tag = tagInput.trim().toLowerCase()
+    if (tag && !tags.includes(tag)) setTags(prev => [...prev, tag])
     setTagInput('')
   }
 
   const save = async () => {
     if (!title.trim() || !userId || saving) return
-    const aviso = avisoDeLinks('lista', title, description)
+    const aviso = avisoDeLinksEn(idioma, 'lista', title, description)
     if (aviso) { toast.error(aviso); return }
     setSaving(true)
     if (editId) {
       const { error } = await supabase.from('lists').update({ title: title.trim(), description: description.trim() || null, tags, is_public: isPublic, updated_at: new Date().toISOString() }).eq('id', editId)
-      if (esRechazoPorLinks(error)) { toast.error(MENSAJE_SIN_LINKS.lista); setSaving(false); return }
+      if (esRechazoPorLinks(error)) { toast.error(mensajeSinLinks('lista', idioma)); setSaving(false); return }
       await supabase.from('list_items').delete().eq('list_id', editId)
       if (items.length > 0) {
         await supabase.from('list_items').insert(items.map(it => ({ list_id: editId, ...it })))
       }
-      toast.success('Lista actualizada')
+      toast.success(t('Lista actualizada', 'Lista atualizada'))
       router.push(`/listas/${editId}`)
     } else {
       const { data, error } = await supabase.from('lists')
         .insert({ user_id: userId, title: title.trim(), description: description.trim() || null, tags, is_public: isPublic })
         .select('id').single()
-      if (esRechazoPorLinks(error)) { toast.error(MENSAJE_SIN_LINKS.lista); setSaving(false); return }
+      if (esRechazoPorLinks(error)) { toast.error(mensajeSinLinks('lista', idioma)); setSaving(false); return }
       if (data && items.length > 0) {
         await supabase.from('list_items').insert(items.map(it => ({ list_id: data.id, ...it })))
       }
-      toast.success('Lista creada')
+      toast.success(t('Lista creada', 'Lista criada'))
       router.push(data ? `/listas/${data.id}` : '/listas')
     }
     setSaving(false)
@@ -163,23 +168,23 @@ function NuevaListaContent() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
       <button onClick={() => router.back()} className="inline-flex items-center gap-1.5 text-[#A0A0B0] hover:text-white mb-6 transition-colors text-sm">
-        <ArrowLeft size={15} /> Volver
+        <ArrowLeft size={15} /> {t('Volver', 'Voltar')}
       </button>
 
-      <h1 className="text-2xl font-bold text-white mb-8">{editId ? 'Editar lista' : 'Crear lista'}</h1>
+      <h1 className="text-2xl font-bold text-white mb-8">{editId ? t('Editar lista', 'Editar lista') : t('Crear lista', 'Criar lista')}</h1>
 
       <div className="space-y-5">
         {/* Title */}
         <div>
           <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">Título *</label>
-          <input value={title} onChange={e => setTitle(e.target.value)} placeholder="El nombre de tu lista"
+          <input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('El nombre de tu lista', 'O nome da sua lista')}
             className="w-full bg-[#13131A] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-xl px-4 py-3 text-white text-sm outline-none transition-colors" />
         </div>
 
         {/* Description */}
         <div>
-          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">Descripción</label>
-          <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="¿De qué trata esta lista?" rows={3}
+          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">{t('Descripción', 'Descrição')}</label>
+          <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder={t('¿De qué trata esta lista?', 'Sobre o que é esta lista?')} rows={3}
             className="w-full bg-[#13131A] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-xl px-4 py-3 text-white text-sm outline-none resize-none transition-colors" />
         </div>
 
@@ -190,7 +195,7 @@ function NuevaListaContent() {
             {tags.map(tag => (
               <span key={tag} className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border border-[#2A2A3A] text-[#A0A0B0]">
                 <Tag size={10} />{tag}
-                <button onClick={() => setTags(prev => prev.filter(t => t !== tag))} className="text-zinc-600 hover:text-white transition-colors">
+                <button onClick={() => setTags(prev => prev.filter(x => x !== tag))} className="text-zinc-600 hover:text-white transition-colors">
                   <X size={10} />
                 </button>
               </span>
@@ -199,7 +204,7 @@ function NuevaListaContent() {
           <div className="flex gap-2">
             <input value={tagInput} onChange={e => setTagInput(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }}
-              placeholder="Agregar tag (Enter para confirmar)"
+              placeholder={t('Agregar tag (Enter para confirmar)', 'Adicionar tag (Enter para confirmar)')}
               className="flex-1 bg-[#13131A] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-xl px-4 py-2.5 text-white text-sm outline-none transition-colors" />
             <button onClick={addTag} className="px-3 py-2 rounded-xl border border-[#2A2A3A] hover:border-[#FFFD02] text-[#A0A0B0] hover:text-white transition-all">
               <Plus size={16} />
@@ -219,11 +224,11 @@ function NuevaListaContent() {
 
         {/* Search movies/series */}
         <div>
-          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">Agregar títulos</label>
+          <label className="text-xs font-semibold text-[#A0A0B0] uppercase tracking-wider block mb-2">{t('Agregar títulos', 'Adicionar títulos')}</label>
           <div className="relative">
             <div className="flex items-center gap-2 bg-[#13131A] border border-[#2A2A3A] focus-within:border-[#FFFD02] rounded-xl px-4 py-3 transition-colors">
               <Search size={15} className="text-[#A0A0B0] shrink-0" />
-              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar película o serie..."
+              <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Buscar película o serie...', 'Buscar filme ou série...')}
                 className="bg-transparent text-sm text-white placeholder-zinc-600 outline-none flex-1" />
               {searchLoading && <div className="w-4 h-4 border-2 border-[#A0A0B0] border-t-transparent rounded-full animate-spin shrink-0" />}
             </div>
@@ -240,9 +245,9 @@ function NuevaListaContent() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-white truncate">{r.title}</p>
-                        <p className="text-xs text-[#A0A0B0]">{r.year} · {r.media_type === 'movie' ? 'Película' : 'Serie'}</p>
+                        <p className="text-xs text-[#A0A0B0]">{r.year} · {r.media_type === 'movie' ? t('Película', 'Filme') : t('Serie', 'Série')}</p>
                       </div>
-                      {already ? <span className="text-xs text-[#A0A0B0]">Agregada</span> : <Plus size={14} className="text-[#A0A0B0]" />}
+                      {already ? <span className="text-xs text-[#A0A0B0]">{t('Agregada', 'Adicionado')}</span> : <Plus size={14} className="text-[#A0A0B0]" />}
                     </button>
                   )
                 })}
@@ -288,8 +293,8 @@ function NuevaListaContent() {
           <button onClick={save} disabled={!title.trim() || saving}
             className="flex-1 py-3 rounded-xl bg-[#FFFD02] hover:bg-[#E5EB00] disabled:opacity-40 text-black text-sm font-semibold transition-colors">
             {saving
-              ? <span className="flex items-center justify-center gap-2"><span className="w-4 h-4 border-2 border-black/20 border-t-black rounded-full animate-spin" /> Guardando...</span>
-              : editId ? 'Guardar cambios' : 'Crear lista'
+              ? <span className="flex items-center justify-center gap-2"><span className="w-4 h-4 border-2 border-black/20 border-t-black rounded-full animate-spin" /> {t('Guardando...', 'Salvando...')}</span>
+              : editId ? t('Guardar cambios', 'Salvar alterações') : t('Crear lista', 'Criar lista')
             }
           </button>
         </div>

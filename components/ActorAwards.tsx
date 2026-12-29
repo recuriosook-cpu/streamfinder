@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
+import { useTr } from '@/components/useIdioma'
 
 interface AwardEntry {
   award_name:    string
@@ -69,6 +70,7 @@ function groupAwards(entries: AwardEntry[]): AwardGroup[] {
 // ── Modal ──────────────────────────────────────────────────────────────────
 
 function AwardModal({ group, onClose }: { group: AwardGroup; onClose: () => void }) {
+  const t = useTr()
   // Close on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -97,9 +99,9 @@ function AwardModal({ group, onClose }: { group: AwardGroup; onClose: () => void
             <div>
               <h3 className="text-lg font-bold text-white">{group.name}</h3>
               <p className="text-xs text-[#A0A0B0]">
-                {group.wins > 0 && `${group.wins} ${group.wins === 1 ? 'victoria' : 'victorias'}`}
+                {group.wins > 0 && `${group.wins} ${group.wins === 1 ? t('victoria', 'vitória') : t('victorias', 'vitórias')}`}
                 {group.wins > 0 && group.noms > 0 && ' · '}
-                {group.noms > 0 && `${group.noms} ${group.noms === 1 ? 'nominación' : 'nominaciones'}`}
+                {group.noms > 0 && `${group.noms} ${group.noms === 1 ? t('nominación', 'indicação') : t('nominaciones', 'indicações')}`}
               </p>
             </div>
           </div>
@@ -144,7 +146,7 @@ function AwardModal({ group, onClose }: { group: AwardGroup; onClose: () => void
                   ? { backgroundColor: '#FFFD02', color: '#000' }
                   : { backgroundColor: '#2A2A3A', color: '#A0A0B0' }}
               >
-                {e.won ? 'Ganó' : 'Nom.'}
+                {e.won ? t('Ganó', 'Ganhou') : t('Nom.', 'Ind.')}
               </span>
             </div>
           ))}
@@ -172,6 +174,7 @@ function Skeleton() {
 // ── Main component ─────────────────────────────────────────────────────────
 
 export default function ActorAwards({ tmdbId }: { tmdbId: number }) {
+  const t = useTr()
   const [groups,    setGroups]    = useState<AwardGroup[] | null>(null)
   const [loading,   setLoading]   = useState(true)
   const [openGroup, setOpenGroup] = useState<AwardGroup | null>(null)
@@ -190,7 +193,7 @@ export default function ActorAwards({ tmdbId }: { tmdbId: number }) {
   return (
     <>
       <section className="mb-10">
-        <h2 className="text-xl font-bold mb-4">Premios y reconocimientos</h2>
+        <h2 className="text-xl font-bold mb-4">{t('Premios y reconocimientos', 'Prêmios e reconhecimentos')}</h2>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {groups.map(g => (
@@ -212,7 +215,7 @@ export default function ActorAwards({ tmdbId }: { tmdbId: number }) {
               <p className="text-xs font-semibold mt-0.5">
                 {g.wins > 0 && (
                   <span style={{ color: '#FFFD02' }}>
-                    {g.wins} {g.wins === 1 ? 'victoria' : 'victorias'}
+                    {g.wins} {g.wins === 1 ? t('victoria', 'vitória') : t('victorias', 'vitórias')}
                   </span>
                 )}
                 {g.wins > 0 && g.noms > 0 && (
@@ -220,7 +223,7 @@ export default function ActorAwards({ tmdbId }: { tmdbId: number }) {
                 )}
                 {g.noms > 0 && (
                   <span className="text-[#A0A0B0]">
-                    {g.noms} nom.
+                    {t(<>{g.noms} nom.</>, <>{g.noms} {g.noms === 1 ? 'indicação' : 'indicações'}</>)}
                   </span>
                 )}
               </p>
@@ -231,7 +234,7 @@ export default function ActorAwards({ tmdbId }: { tmdbId: number }) {
                 </p>
               )}
 
-              <p className="text-[10px] text-zinc-700 mt-0.5">Ver detalles →</p>
+              <p className="text-[10px] text-zinc-700 mt-0.5">{t('Ver detalles →', 'Ver detalhes →')}</p>
             </button>
           ))}
         </div>

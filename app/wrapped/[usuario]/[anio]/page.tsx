@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Wrapped, { metadataWrapped } from './wrapped'
 
-/** El Wrapped en castellano. La página es `wrapped.tsx`, compartida con `/en/wrapped`. */
+/** El Wrapped en castellano. La página es `wrapped.tsx`, compartida con `/en/wrapped` y `/pt/wrapped`. */
 
 interface Props {
   params: Promise<{ usuario: string; anio: string }>

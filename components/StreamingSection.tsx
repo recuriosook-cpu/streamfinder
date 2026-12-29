@@ -7,7 +7,7 @@ import CountrySelector from '@/components/CountrySelector'
 import VpnSuggestion from '@/components/VpnSuggestion'
 import { estadoEstreno, hoyLocal, mensajeEstreno, type EstrenoRef } from '@/lib/estreno-pais'
 import { countryName } from '@/lib/countries'
-import { useIdioma } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
 
 interface Provider {
   provider_id: number
@@ -54,9 +54,9 @@ function useHoy(hoyServidor: string | undefined): string {
 }
 
 export default function StreamingSection({ results, mediaType, mediaId, estreno, hoyServidor }: Props) {
-  const { country, countryData } = useCountry()
+  const { country } = useCountry()
   const idioma = useIdioma()
-  const en = idioma === 'en'
+  const t = useTr()
   const region = results[country] ?? {}
   const hasData = region.flatrate || region.ads || region.rent || region.buy
   const hoy = useHoy(hoyServidor)
@@ -67,21 +67,23 @@ export default function StreamingSection({ results, mediaType, mediaId, estreno,
   return (
     <div className="mt-10">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-bold">{en ? 'Available to stream' : 'Disponible en streaming'}</h2>
+        <h2 className="text-xl font-bold">{t('Disponible en streaming', 'Disponível em streaming', 'Available to stream')}</h2>
         <CountrySelector variant="full" align="right" />
       </div>
       {!hasData ? (
         <p className="text-[#A0A0B0]">
-          {mensaje ?? (en
-            ? `No streaming information available for ${countryName(country, idioma)}.`
-            : `No hay información de streaming disponible para ${countryData.name}.`)}
+          {mensaje ?? t(
+            `No hay información de streaming disponible para ${countryName(country, idioma)}.`,
+            `Não há informações de streaming para este país (${countryName(country, idioma)}).`,
+            `No streaming information available for ${countryName(country, idioma)}.`,
+          )}
         </p>
       ) : (
         <div className="bg-[#13131A] rounded-xl p-6">
-          <ProviderBadge providers={region.flatrate ?? []} label={en ? 'Included with subscription' : 'Incluido en suscripción'} tmdbLink={region.link} mediaType={mediaType} mediaId={mediaId} />
-          <ProviderBadge providers={region.ads ?? []}      label={en ? 'Free with ads' : 'Gratis con publicidad'} tmdbLink={region.link} mediaType={mediaType} mediaId={mediaId} />
-          <ProviderBadge providers={region.rent ?? []}     label={en ? 'Rent' : 'Alquiler'} tmdbLink={region.link} mediaType={mediaType} mediaId={mediaId} />
-          <ProviderBadge providers={region.buy ?? []}      label={en ? 'Buy' : 'Compra'} tmdbLink={region.link} mediaType={mediaType} mediaId={mediaId} />
+          <ProviderBadge providers={region.flatrate ?? []} label={t('Incluido en suscripción', 'Incluído na assinatura', 'Included with subscription')} tmdbLink={region.link} mediaType={mediaType} mediaId={mediaId} />
+          <ProviderBadge providers={region.ads ?? []}      label={t('Gratis con publicidad', 'Grátis com anúncios', 'Free with ads')} tmdbLink={region.link} mediaType={mediaType} mediaId={mediaId} />
+          <ProviderBadge providers={region.rent ?? []}     label={t('Alquiler', 'Aluguel', 'Rent')} tmdbLink={region.link} mediaType={mediaType} mediaId={mediaId} />
+          <ProviderBadge providers={region.buy ?? []}      label={t('Compra', 'Compra', 'Buy')} tmdbLink={region.link} mediaType={mediaType} mediaId={mediaId} />
         </div>
       )}
       {/*

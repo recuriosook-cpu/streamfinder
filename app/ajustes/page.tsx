@@ -1,14 +1,17 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
+import { useRouter } from '@/components/useRouter'
+import Link from '@/components/Enlace'
 import {
   User, Lock, Shield, Globe, Bell, Download, Upload,
-  FileText, HelpCircle, LogOut, Trash2, ChevronRight, X, RotateCcw, Tv,
+  FileText, HelpCircle, LogOut, Trash2, ChevronRight, X, RotateCcw, Tv, Languages,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import CountrySelector from '@/components/CountrySelector'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { rutaEn, type Idioma } from '@/lib/idioma'
+import { recordarIdioma } from '@/lib/idioma-elegido'
 
 function SectionHeader({ label }: { label: string }) {
   return (
@@ -19,10 +22,48 @@ function SectionHeader({ label }: { label: string }) {
 }
 
 function ComingSoonBadge() {
+  const t = useTr()
   return (
     <span className="text-[10px] font-medium bg-[#2A2A3A] text-[#A0A0B0] px-2 py-0.5 rounded-full shrink-0">
-      Próximamente
+      {t('Próximamente', 'Em breve')}
     </span>
+  )
+}
+
+const IDIOMAS: { id: Idioma; nombre: string; lang: string }[] = [
+  { id: 'es', nombre: 'Español', lang: 'es' },
+  { id: 'pt', nombre: 'Português', lang: 'pt-BR' },
+]
+
+/**
+ * Elegir el idioma del sitio. Como `components/CambiarIdioma.tsx`: guarda la
+ * elección y carga esta página de nuevo en ese idioma (de ahí el `<a>`).
+ */
+function FilaIdioma() {
+  const actual = useIdioma()
+  const t = useTr()
+  return (
+    <div className="flex items-center gap-3 px-4 py-3.5">
+      <span className="shrink-0 text-[#A0A0B0]"><Languages size={16} /></span>
+      <span className="flex-1 text-sm font-medium text-zinc-300">{t('Idioma', 'Idioma')}</span>
+      <div className="flex rounded-lg bg-[#1C1C27] p-0.5">
+        {IDIOMAS.map(({ id, nombre, lang }) => (
+          <a
+            key={id}
+            href={rutaEn(id, '/ajustes') ?? '/ajustes'}
+            hrefLang={lang}
+            lang={lang}
+            aria-current={id === actual ? 'true' : undefined}
+            onClick={() => recordarIdioma(id)}
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+              id === actual ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'
+            }`}
+          >
+            {nombre}
+          </a>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -75,6 +116,9 @@ function SettingsRow({
 export default function AjustesPage() {
   const router = useRouter()
   const supabase = createClient()
+  const t = useTr()
+  /** Lo que hay que escribir para borrar la cuenta. */
+  const palabraClave = t('ELIMINAR', 'EXCLUIR')
 
   const [loading, setLoading] = useState(true)
   const [username, setUsername] = useState<string | null>(null)
@@ -111,7 +155,9 @@ export default function AjustesPage() {
         router.push('/')
       }, 2000)
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : 'Error desconocido')
+      // Lo que contesta el servidor está en castellano.
+      const enCastellano = err instanceof Error ? err.message : 'Error desconocido'
+      setDeleteError(t(enCastellano, 'Não conseguimos excluir a conta. Tente de novo ou escreva para o suporte.'))
       setDeleteLoading(false)
     }
   }
@@ -135,7 +181,7 @@ export default function AjustesPage() {
 
           {/* CUENTA */}
           <div>
-            <SectionHeader label="Cuenta" />
+            <SectionHeader label={t('Cuenta', 'Conta')} />
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl overflow-hidden divide-y divide-[#2A2A3A]/50">
               <SettingsRow
                 icon={<User size={16} />}
@@ -144,17 +190,17 @@ export default function AjustesPage() {
               />
               <SettingsRow
                 icon={<RotateCcw size={16} />}
-                label="Repetir onboarding"
+                label={t('Repetir onboarding', 'Refazer a configuração inicial')}
                 href="/onboarding?force=true"
               />
               <SettingsRow
                 icon={<Lock size={16} />}
-                label="Cambiar contraseña"
+                label={t('Cambiar contraseña', 'Mudar senha')}
                 href="/ajustes/contrasena"
               />
               <SettingsRow
                 icon={<Shield size={16} />}
-                label="Privacidad"
+                label={t('Privacidad', 'Privacidade')}
                 comingSoon
               />
             </div>
@@ -162,7 +208,7 @@ export default function AjustesPage() {
 
           {/* PREFERENCIAS */}
           <div>
-            <SectionHeader label="Preferencias" />
+            <SectionHeader label={t('Preferencias', 'Preferências')} />
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl overflow-hidden divide-y divide-[#2A2A3A]/50">
               {/* País — inline CountrySelector */}
               <div className="flex items-center gap-3 px-4 py-3.5">
@@ -170,14 +216,15 @@ export default function AjustesPage() {
                 <span className="flex-1 text-sm font-medium text-zinc-300">País</span>
                 <CountrySelector variant="full" align="right" />
               </div>
+              <FilaIdioma />
               <SettingsRow
                 icon={<Tv size={16} />}
-                label="Mis plataformas"
+                label={t('Mis plataformas', 'Minhas plataformas')}
                 href="/ajustes/plataformas"
               />
               <SettingsRow
                 icon={<Bell size={16} />}
-                label="Notificaciones"
+                label={t('Notificaciones', 'Notificações')}
                 href="/ajustes/notificaciones"
               />
             </div>
@@ -185,16 +232,16 @@ export default function AjustesPage() {
 
           {/* DATOS */}
           <div>
-            <SectionHeader label="Datos" />
+            <SectionHeader label={t('Datos', 'Dados')} />
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl overflow-hidden divide-y divide-[#2A2A3A]/50">
               <SettingsRow
                 icon={<Download size={16} />}
-                label="Importar desde Letterboxd"
+                label={t('Importar desde Letterboxd', 'Importar do Letterboxd')}
                 href="/importar"
               />
               <SettingsRow
                 icon={<Upload size={16} />}
-                label="Exportar mis datos"
+                label={t('Exportar mis datos', 'Exportar meus dados')}
                 href="/ajustes/exportar"
               />
             </div>
@@ -202,14 +249,14 @@ export default function AjustesPage() {
 
           {/* INFORMACIÓN */}
           <div>
-            <SectionHeader label="Información" />
+            <SectionHeader label={t('Información', 'Informações')} />
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl overflow-hidden divide-y divide-[#2A2A3A]/50">
-              <SettingsRow icon={<FileText size={16} />} label="Política de privacidad" href="/privacidad" />
-              <SettingsRow icon={<FileText size={16} />} label="Términos y condiciones" href="/terminos" />
-              <SettingsRow icon={<HelpCircle size={16} />} label="Soporte" href="/soporte" />
+              <SettingsRow icon={<FileText size={16} />} label={t('Política de privacidad', 'Política de privacidade')} href="/privacidad" />
+              <SettingsRow icon={<FileText size={16} />} label={t('Términos y condiciones', 'Termos e condições')} href="/terminos" />
+              <SettingsRow icon={<HelpCircle size={16} />} label={t('Soporte', 'Suporte')} href="/soporte" />
               <div className="flex items-center gap-3 px-4 py-3.5 text-zinc-500">
                 <span className="shrink-0"><FileText size={16} /></span>
-                <span className="flex-1 text-sm">Versión</span>
+                <span className="flex-1 text-sm">{t('Versión', 'Versão')}</span>
                 <span className="text-xs text-[#A0A0B0]">Glynbox v1.0.0</span>
               </div>
             </div>
@@ -217,17 +264,17 @@ export default function AjustesPage() {
 
           {/* ZONA DE PELIGRO */}
           <div>
-            <SectionHeader label="Zona de peligro" />
+            <SectionHeader label={t('Zona de peligro', 'Zona de perigo')} />
             <div className="bg-[#13131A] border border-red-900/40 rounded-2xl overflow-hidden divide-y divide-red-900/20">
               <SettingsRow
                 icon={<LogOut size={16} />}
-                label="Cerrar sesión"
+                label={t('Cerrar sesión', 'Sair')}
                 onClick={handleSignOut}
                 danger
               />
               <SettingsRow
                 icon={<Trash2 size={16} />}
-                label="Eliminar cuenta"
+                label={t('Eliminar cuenta', 'Excluir conta')}
                 onClick={() => { setShowDeleteModal(true); setDeleteConfirm(''); setDeleteError(null); setDeleteSuccess(false) }}
                 danger
               />
@@ -245,7 +292,7 @@ export default function AjustesPage() {
         >
           <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl w-full max-w-md shadow-2xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#2A2A3A]">
-              <p className="text-sm font-semibold text-red-400">¿Eliminar tu cuenta?</p>
+              <p className="text-sm font-semibold text-red-400">{t('¿Eliminar tu cuenta?', 'Excluir sua conta?')}</p>
               {!deleteLoading && (
                 <button onClick={() => setShowDeleteModal(false)} className="text-[#A0A0B0] hover:text-white transition-colors">
                   <X size={18} />
@@ -256,25 +303,34 @@ export default function AjustesPage() {
             <div className="px-5 py-5 space-y-4">
               {deleteSuccess ? (
                 <div className="text-center py-4">
-                  <p className="text-green-400 font-semibold text-sm">Cuenta eliminada</p>
-                  <p className="text-[#A0A0B0] text-xs mt-1">Redirigiendo...</p>
+                  <p className="text-green-400 font-semibold text-sm">{t('Cuenta eliminada', 'Conta excluída')}</p>
+                  <p className="text-[#A0A0B0] text-xs mt-1">{t('Redirigiendo...', 'Redirecionando...')}</p>
                 </div>
               ) : (
                 <>
                   <p className="text-sm text-zinc-300 leading-relaxed">
-                    Esta acción <strong className="text-white">NO se puede deshacer</strong>. Se eliminarán permanentemente:
-                    tu perfil, reseñas, comentarios, listas, películas vistas, watchlist, favoritos, calificaciones, seguidos,
-                    seguidores y notificaciones.
+                    {t(
+                      <>
+                        Esta acción <strong className="text-white">NO se puede deshacer</strong>. Se eliminarán permanentemente:
+                        tu perfil, reseñas, comentarios, listas, películas vistas, watchlist, favoritos, calificaciones, seguidos,
+                        seguidores y notificaciones.
+                      </>,
+                      <>
+                        Esta ação <strong className="text-white">NÃO pode ser desfeita</strong>. Serão excluídos para sempre:
+                        seu perfil, resenhas, comentários, listas, filmes vistos, Ver depois, favoritos, notas, quem você segue,
+                        seguidores e notificações.
+                      </>,
+                    )}
                   </p>
 
                   <div>
                     <label className="text-xs text-[#A0A0B0] mb-1.5 block">
-                      Para confirmar, escribí <strong className="text-white font-mono">ELIMINAR</strong>
+                      {t('Para confirmar, escribí', 'Para confirmar, digite')} <strong className="text-white font-mono">{palabraClave}</strong>
                     </label>
                     <input
                       value={deleteConfirm}
                       onChange={e => setDeleteConfirm(e.target.value)}
-                      placeholder="ELIMINAR"
+                      placeholder={palabraClave}
                       disabled={deleteLoading}
                       className="w-full bg-[#1C1C27] border border-[#2A2A3A] text-white text-sm rounded-lg px-3 py-2.5 outline-none placeholder-zinc-600 focus:ring-1 focus:ring-red-500 font-mono disabled:opacity-50"
                     />
@@ -296,13 +352,13 @@ export default function AjustesPage() {
                     </button>
                     <button
                       onClick={handleDeleteAccount}
-                      disabled={deleteConfirm !== 'ELIMINAR' || deleteLoading}
+                      disabled={deleteConfirm !== palabraClave || deleteLoading}
                       className="flex-1 py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-sm text-white font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
                       {deleteLoading ? (
-                        <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Eliminando...</>
+                        <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> {t('Eliminando...', 'Excluindo...')}</>
                       ) : (
-                        'Eliminar definitivamente'
+                        t('Eliminar definitivamente', 'Excluir definitivamente')
                       )}
                     </button>
                   </div>

@@ -1,9 +1,4 @@
-import type { Metadata } from 'next'
-import { cookies } from 'next/headers'
-import HomeClient from '@/components/HomeClient'
-import PortadaPublica from '@/components/PortadaPublica'
-import { obtenerPostersPopulares } from './descargar/posters'
-import { guiasRecientes, resenasDestacadas, ultimasRecomendaciones } from '@/lib/portada-contenido'
+import ContenidoInicio, { metadataInicio, type Props } from './inicio'
 
 /**
  * `/`: la portada pública para quien no tiene sesión, el inicio de siempre
@@ -25,38 +20,8 @@ import { guiasRecientes, resenasDestacadas, ultimasRecomendaciones } from '@/lib
  * recomendaciones del de `lib/portada-contenido.ts`.
  */
 
-export const metadata: Metadata = {
-  title: { absolute: 'Glynbox — Descubrí qué ver en tus plataformas' },
-  description:
-    'Glynbox es una app gratuita para encontrar películas y series según tus plataformas de streaming, calificar lo que viste y recibir recomendaciones a tu medida.',
-  // También para `?explorar=1`, que es la misma portada.
-  alternates: { canonical: 'https://www.glynbox.com' },
-}
+export const metadata = metadataInicio('es')
 
-function tieneSesion(nombres: string[]): boolean {
-  return nombres.some(n => n.startsWith('sb-') && /-auth-token(\.\d+)?$/.test(n))
-}
-
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: Promise<{ explorar?: string | string[] }>
-}) {
-  const [almacen, query] = await Promise.all([cookies(), searchParams])
-
-  if (tieneSesion(almacen.getAll().map(c => c.name)) || query.explorar === '1') {
-    return <HomeClient />
-  }
-
-  const [posters, resenas, recomendaciones] = await Promise.all([
-    obtenerPostersPopulares(),
-    resenasDestacadas(),
-    ultimasRecomendaciones(),
-  ])
-  return (
-    <>
-      <link rel="preconnect" href="https://image.tmdb.org" />
-      <PortadaPublica posters={posters} resenas={resenas} recomendaciones={recomendaciones} guias={guiasRecientes()} />
-    </>
-  )
+export default function Home(props: Props) {
+  return <ContenidoInicio {...props} idioma="es" />
 }

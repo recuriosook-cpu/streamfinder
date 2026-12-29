@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { alternativasDe } from "@/lib/idioma";
 
 /**
  * La política de privacidad en inglés, para la app en inglés (1.0.16) y la
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   description: "How Glynbox collects, uses and protects your personal data.",
   alternates: {
     canonical: "/en/privacy",
-    languages: { es: "/privacidad", en: "/en/privacy" },
+    languages: alternativasDe("/privacidad"),
   },
 };
 

@@ -1,14 +1,16 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
+import { useRouter } from '@/components/useRouter'
+import Link from '@/components/Enlace'
 import Papa from 'papaparse'
 import JSZip from 'jszip'
 import { createClient } from '@/lib/supabase'
 import { Upload, CheckCircle, AlertCircle, Loader2, Film, Star, Bookmark, FileText, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { tieneLink } from '@/lib/sin-links'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { idiomaTmdb, type Idioma } from '@/lib/idioma'
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 
@@ -49,18 +51,18 @@ function parseCSV<T>(text: string): T[] {
   return result.data
 }
 
-async function searchTMDB(name: string, year: string): Promise<{ id: number; title: string; poster_path: string | null } | null> {
+async function searchTMDB(name: string, year: string, idioma: Idioma): Promise<{ id: number; title: string; poster_path: string | null } | null> {
   if (!TMDB_KEY) return null
   try {
     const q = encodeURIComponent(name)
-    const url = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&language=es-AR&query=${q}&year=${year}&page=1`
+    const url = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}&query=${q}&year=${year}&page=1`
     const res = await fetch(url)
     if (!res.ok) return null
     const data = await res.json()
     const first = data.results?.[0]
     if (!first) {
       // Retry without year constraint
-      const url2 = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&language=es-AR&query=${q}&page=1`
+      const url2 = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}&query=${q}&page=1`
       const res2 = await fetch(url2)
       if (!res2.ok) return null
       const data2 = await res2.json()
@@ -74,6 +76,8 @@ async function searchTMDB(name: string, year: string): Promise<{ id: number; tit
 
 export default function ImportarPage() {
   const router = useRouter()
+  const idioma = useIdioma()
+  const t = useTr()
   const supabase = useRef(createClient()).current
 
   const [files, setFiles] = useState<{ [k: string]: File | null }>({
@@ -89,10 +93,10 @@ export default function ImportarPage() {
   const logRef = useRef<HTMLDivElement>(null)
 
   const FILE_TYPES = [
-    { key: 'watched',   label: 'watched.csv',   icon: <Film size={16} />,     desc: 'Películas vistas' },
-    { key: 'ratings',   label: 'ratings.csv',   icon: <Star size={16} />,     desc: 'Calificaciones' },
-    { key: 'watchlist', label: 'watchlist.csv',  icon: <Bookmark size={16} />, desc: 'Lista para ver' },
-    { key: 'reviews',   label: 'reviews.csv',    icon: <FileText size={16} />, desc: 'Reseñas escritas' },
+    { key: 'watched',   label: 'watched.csv',   icon: <Film size={16} />,     desc: t('Películas vistas', 'Filmes vistos') },
+    { key: 'ratings',   label: 'ratings.csv',   icon: <Star size={16} />,     desc: t('Calificaciones', 'Notas') },
+    { key: 'watchlist', label: 'watchlist.csv',  icon: <Bookmark size={16} />, desc: t('Lista para ver', 'Lista para ver') },
+    { key: 'reviews',   label: 'reviews.csv',    icon: <FileText size={16} />, desc: t('Reseñas escritas', 'Resenhas escritas') },
   ]
 
   function addLog(msg: string) {
@@ -121,12 +125,12 @@ export default function ImportarPage() {
         if (entry) found[key] = new File([await entry.async('string')], `${key}.csv`, { type: 'text/csv' })
       }
       if (!Object.values(found).some(Boolean)) {
-        setZipError('Ese ZIP no tiene los archivos de Letterboxd (watched.csv, ratings.csv…).')
+        setZipError(t('Ese ZIP no tiene los archivos de Letterboxd (watched.csv, ratings.csv…).', 'Esse ZIP não tem os arquivos do Letterboxd (watched.csv, ratings.csv…).'))
         return
       }
       setFiles(found)
     } catch {
-      setZipError('No pudimos abrir el ZIP. Probá de nuevo o subí los CSV sueltos.')
+      setZipError(t('No pudimos abrir el ZIP. Probá de nuevo o subí los CSV sueltos.', 'Não conseguimos abrir o ZIP. Tente de novo ou envie os CSV avulsos.'))
     }
   }
 
@@ -154,12 +158,12 @@ export default function ImportarPage() {
       const text = await file.text()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       parsed[key] = parseCSV<any>(text)
-      addLog(`📄 ${key}.csv: ${parsed[key].length} registros encontrados`)
+      addLog(`📄 ${key}.csv: ${parsed[key].length} ${t('registros encontrados', 'registros encontrados')}`)
     }
 
     const totalItems = parsed.watched.length + parsed.ratings.length + parsed.watchlist.length + parsed.reviews.length
     setTotal(totalItems)
-    if (totalItems === 0) { addLog('❌ No se encontraron registros en los archivos.'); setPhase('idle'); return }
+    if (totalItems === 0) { addLog(t('❌ No se encontraron registros en los archivos.', '❌ Nenhum registro encontrado nos arquivos.')); setPhase('idle'); return }
 
     // Deduplicate by title+year — build a TMDB cache to avoid re-searching
     const tmdbCache = new Map<string, { id: number; title: string; poster_path: string | null } | null>()
@@ -172,7 +176,7 @@ export default function ImportarPage() {
       const key = `${name}::${year}`
       if (tmdbCache.has(key)) return tmdbCache.get(key)!
       await sleep(250)
-      const found = await searchTMDB(name, year)
+      const found = await searchTMDB(name, year, idioma)
       tmdbCache.set(key, found)
       return found
     }
@@ -181,7 +185,7 @@ export default function ImportarPage() {
     for (const row of parsed.watched) {
       done++; setProgress(done)
       const movie = await getTmdb(row.Name, row.Year)
-      if (!movie) { notFound.push(`${row.Name} (${row.Year})`); addLog(`⚠ No encontrada: ${row.Name} (${row.Year})`); continue }
+      if (!movie) { notFound.push(`${row.Name} (${row.Year})`); addLog(`⚠ ${t('No encontrada', 'Não encontrado')}: ${row.Name} (${row.Year})`); continue }
       const { error } = await supabase.from('watched').upsert({
         user_id: user.id, media_id: movie.id, media_type: 'movie',
         title: movie.title ?? row.Name, poster_path: movie.poster_path ?? null,
@@ -204,7 +208,7 @@ export default function ImportarPage() {
         title: movie.title ?? row.Name, poster_path: movie.poster_path ?? null,
         rating, rated_at: new Date().toISOString(),
       }, { onConflict: 'user_id,media_id,media_type' })
-      if (!error) { res.ratingsImported++; addLog(`★ Calificada: ${movie.title ?? row.Name} — ${rating}/5`) }
+      if (!error) { res.ratingsImported++; addLog(`★ ${t('Calificada', 'Com nota')}: ${movie.title ?? row.Name} — ${rating}/5`) }
     }
 
     // ── watchlist ─────────────────────────────────────────────────────────────
@@ -218,14 +222,14 @@ export default function ImportarPage() {
         added_at: new Date().toISOString(),
         origen: ORIGEN,
       }, { onConflict: 'user_id,media_id,media_type' })
-      if (!error) { res.watchlistImported++; addLog(`🔖 Watchlist: ${movie.title ?? row.Name}`) }
+      if (!error) { res.watchlistImported++; addLog(`🔖 ${t('Watchlist', 'Ver depois')}: ${movie.title ?? row.Name}`) }
     }
 
     // ── reviews ───────────────────────────────────────────────────────────────
     for (const row of parsed.reviews) {
       if (!row.Review?.trim()) continue
       done++; setProgress(done)
-      if (tieneLink(row.Review)) { addLog(`⛔ Reseña con un link, no se importa: ${row.Name}`); continue }
+      if (tieneLink(row.Review)) { addLog(`⛔ ${t('Reseña con un link, no se importa', 'Resenha com link, não será importada')}: ${row.Name}`); continue }
       const movie = await getTmdb(row.Name, row.Year)
       if (!movie) { notFound.push(`${row.Name} (${row.Year})`); continue }
       const rating = row.Rating ? Math.max(0.5, Math.min(5, parseFloat(row.Rating))) : null
@@ -237,7 +241,7 @@ export default function ImportarPage() {
         created_at: new Date().toISOString(),
         origen: ORIGEN,
       }, { onConflict: 'user_id,media_id,media_type' })
-      if (!error) { res.reviewsImported++; addLog(`✍ Reseña importada: ${movie.title ?? row.Name}`) }
+      if (!error) { res.reviewsImported++; addLog(`✍ ${t('Reseña importada', 'Resenha importada')}: ${movie.title ?? row.Name}`) }
     }
 
     res.notFound = [...new Set(notFound)]
@@ -247,9 +251,9 @@ export default function ImportarPage() {
 
     setResult(res)
     setPhase('done')
-    addLog('🎉 Importación completada.')
+    addLog(t('🎉 Importación completada.', '🎉 Importação concluída.'))
     const importedTotal = res.watchedImported + res.ratingsImported + res.watchlistImported + res.reviewsImported
-    toast.success(`Importación completada: ${importedTotal} título${importedTotal !== 1 ? 's' : ''} importado${importedTotal !== 1 ? 's' : ''}`)
+    toast.success(`${t('Importación completada', 'Importação concluída')}: ${importedTotal} título${importedTotal !== 1 ? 's' : ''} importado${importedTotal !== 1 ? 's' : ''}`)
   }
 
   return (
@@ -259,23 +263,23 @@ export default function ImportarPage() {
         {/* Header */}
         <div className="mb-8">
           <Link href="/profile" className="text-xs text-[#A0A0B0] hover:text-white mb-4 inline-flex items-center gap-1 transition-colors">
-            ← Volver al perfil
+            {t('← Volver al perfil', '← Voltar ao perfil')}
           </Link>
           <h1 className="text-3xl font-bold text-white mt-2 mb-2 flex items-center gap-3">
-            <span className="text-4xl">📥</span> Importar desde Letterboxd
+            <span className="text-4xl">📥</span> {t('Importar desde Letterboxd', 'Importar do Letterboxd')}
           </h1>
-          <p className="text-[#A0A0B0]">Traé tu historial completo de Letterboxd a Glynbox en pocos minutos.</p>
+          <p className="text-[#A0A0B0]">{t('Traé tu historial completo de Letterboxd a Glynbox en pocos minutos.', 'Traga todo o seu histórico do Letterboxd para o Glynbox em poucos minutos.')}</p>
         </div>
 
         {/* Instructions */}
         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-6 mb-6">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-[#FFFD02] mb-4">Cómo exportar tus datos de Letterboxd</h2>
+          <h2 className="text-sm font-bold uppercase tracking-wider text-[#FFFD02] mb-4">{t('Cómo exportar tus datos de Letterboxd', 'Como exportar seus dados do Letterboxd')}</h2>
           <ol className="space-y-3">
             {[
-              { n: 1, text: 'Entrá a', link: 'letterboxd.com → Settings → Data', note: 'O directo: letterboxd.com/[tuusuario]/settings/data' },
-              { n: 2, text: 'Hacé clic en "Export Your Data"', note: 'Letterboxd te manda un email con un link de descarga' },
-              { n: 3, text: 'Descargá el ZIP', note: 'No hace falta descomprimirlo' },
-              { n: 4, text: 'Subilo acá abajo', note: 'O, si ya lo descomprimiste, subí los .csv sueltos' },
+              { n: 1, text: t('Entrá a', 'Acesse'), link: 'letterboxd.com → Settings → Data', note: t('O directo: letterboxd.com/[tuusuario]/settings/data', 'Ou direto: letterboxd.com/[seuusuario]/settings/data') },
+              { n: 2, text: t('Hacé clic en "Export Your Data"', 'Clique em "Export Your Data"'), note: t('Letterboxd te manda un email con un link de descarga', 'O Letterboxd envia um e-mail com um link para baixar') },
+              { n: 3, text: t('Descargá el ZIP', 'Baixe o ZIP'), note: t('No hace falta descomprimirlo', 'Não precisa descompactar') },
+              { n: 4, text: t('Subilo acá abajo', 'Envie aqui embaixo'), note: t('O, si ya lo descomprimiste, subí los .csv sueltos', 'Ou, se já descompactou, envie os .csv avulsos') },
             ].map(step => (
               <li key={step.n} className="flex items-start gap-3">
                 <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-black shrink-0 mt-0.5" style={{ backgroundColor: '#FFFD02' }}>{step.n}</span>
@@ -299,11 +303,11 @@ export default function ImportarPage() {
                 onChange={e => { if (e.target.files?.[0]) void handleZip(e.target.files[0]) }}
               />
               <Upload size={22} className="text-[#FFFD02]" />
-              <p className="text-sm font-semibold text-white">Subí el ZIP de Letterboxd</p>
-              <p className="text-xs text-[#A0A0B0]">Tal cual te llega, sin descomprimir</p>
+              <p className="text-sm font-semibold text-white">{t('Subí el ZIP de Letterboxd', 'Envie o ZIP do Letterboxd')}</p>
+              <p className="text-xs text-[#A0A0B0]">{t('Tal cual te llega, sin descomprimir', 'Do jeito que chega, sem descompactar')}</p>
             </label>
             {zipError && <p className="text-xs text-red-400 mb-3">{zipError}</p>}
-            <p className="text-xs text-[#A0A0B0] text-center mb-3">o los archivos sueltos</p>
+            <p className="text-xs text-[#A0A0B0] text-center mb-3">{t('o los archivos sueltos', 'ou os arquivos avulsos')}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
               {FILE_TYPES.map(({ key, label, icon, desc }) => {
                 const file = files[key]
@@ -344,9 +348,9 @@ export default function ImportarPage() {
               style={{ backgroundColor: '#FFFD02' }}
             >
               <Upload size={18} />
-              Importar datos
+              {t('Importar datos', 'Importar dados')}
             </button>
-            <p className="text-xs text-[#A0A0B0] text-center mt-3">Los datos se agregan sin sobreescribir los que ya tenés en Glynbox.</p>
+            <p className="text-xs text-[#A0A0B0] text-center mt-3">{t('Los datos se agregan sin sobreescribir los que ya tenés en Glynbox.', 'Os dados são adicionados sem substituir os que você já tem no Glynbox.')}</p>
           </>
         )}
 
@@ -356,7 +360,7 @@ export default function ImportarPage() {
             <div className="flex items-center gap-3 mb-4">
               <Loader2 size={20} className="animate-spin text-[#FFFD02] shrink-0" />
               <p className="text-white font-semibold">
-                Procesando {progress} de {total} títulos…
+                {t('Procesando', 'Processando')} {progress} de {total} títulos…
               </p>
             </div>
             {total > 0 && (
@@ -385,14 +389,14 @@ export default function ImportarPage() {
             <div className="bg-[#13131A] border border-[#22c55e]/30 rounded-2xl p-6">
               <div className="flex items-center gap-3 mb-5">
                 <CheckCircle size={22} className="text-[#22c55e]" />
-                <h2 className="text-lg font-bold text-white">Importación completada</h2>
+                <h2 className="text-lg font-bold text-white">{t('Importación completada', 'Importação concluída')}</h2>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
-                  { icon: <Film size={16} />, label: 'Películas vistas', value: result.watchedImported, color: '#FFFD02' },
-                  { icon: <Star size={16} />, label: 'Calificaciones', value: result.ratingsImported, color: '#F5A623' },
-                  { icon: <Bookmark size={16} />, label: 'Watchlist', value: result.watchlistImported, color: '#60a5fa' },
-                  { icon: <FileText size={16} />, label: 'Reseñas', value: result.reviewsImported, color: '#a78bfa' },
+                  { icon: <Film size={16} />, label: t('Películas vistas', 'Filmes vistos'), value: result.watchedImported, color: '#FFFD02' },
+                  { icon: <Star size={16} />, label: t('Calificaciones', 'Notas'), value: result.ratingsImported, color: '#F5A623' },
+                  { icon: <Bookmark size={16} />, label: t('Watchlist', 'Ver depois'), value: result.watchlistImported, color: '#60a5fa' },
+                  { icon: <FileText size={16} />, label: t('Reseñas', 'Resenhas'), value: result.reviewsImported, color: '#a78bfa' },
                 ].map(s => (
                   <div key={s.label} className="bg-[#0A0A0F] rounded-xl p-4 text-center">
                     <div className="flex justify-center mb-2" style={{ color: s.color }}>{s.icon}</div>
@@ -408,11 +412,11 @@ export default function ImportarPage() {
               <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-3">
                   <AlertCircle size={16} className="text-amber-400 shrink-0" />
-                  <p className="text-sm font-semibold text-white">{result.notFound.length} título{result.notFound.length !== 1 ? 's' : ''} no encontrado{result.notFound.length !== 1 ? 's' : ''} en TMDB</p>
+                  <p className="text-sm font-semibold text-white">{result.notFound.length} título{result.notFound.length !== 1 ? 's' : ''} {t('no encontrado', 'não encontrado')}{result.notFound.length !== 1 ? 's' : ''} {t('en', 'no')} TMDB</p>
                 </div>
                 <div className="max-h-40 overflow-y-auto space-y-1">
-                  {result.notFound.map((t, i) => (
-                    <p key={i} className="text-xs text-[#A0A0B0]">• {t}</p>
+                  {result.notFound.map((titulo, i) => (
+                    <p key={i} className="text-xs text-[#A0A0B0]">• {titulo}</p>
                   ))}
                 </div>
               </div>
@@ -429,13 +433,13 @@ export default function ImportarPage() {
             {/* Actions */}
             <div className="flex gap-3">
               <Link href="/profile" className="flex-1 py-3 rounded-full text-black font-bold text-sm text-center transition-colors flex items-center justify-center gap-2" style={{ backgroundColor: '#FFFD02' }}>
-                Ver mi perfil <ChevronRight size={16} />
+                {t('Ver mi perfil', 'Ver meu perfil')} <ChevronRight size={16} />
               </Link>
               <button
                 onClick={() => { setPhase('idle'); setFiles({ watched: null, ratings: null, watchlist: null, reviews: null }); setLog([]); setResult(null) }}
                 className="px-5 py-3 rounded-full text-[#A0A0B0] hover:text-white border border-[#2A2A3A] hover:border-zinc-500 text-sm transition-colors"
               >
-                Importar más
+                {t('Importar más', 'Importar mais')}
               </button>
             </div>
           </div>

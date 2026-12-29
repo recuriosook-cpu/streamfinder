@@ -1,6 +1,6 @@
 import { notFound, permanentRedirect } from 'next/navigation'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import type { Metadata } from 'next'
 import { itunesPara } from '@/lib/tiendas'
 import { Calendar, ChevronLeft, ChevronRight, Tv, Star } from 'lucide-react'
@@ -20,10 +20,11 @@ import SeasonReviewPanel from '@/components/SeasonReviewPanel'
 import { EpisodeRating, EpisodeRatingsProvider } from '@/components/EpisodeRatings'
 import Breadcrumb from '@/components/Breadcrumb'
 import CambiarIdioma from '@/components/CambiarIdioma'
-import { rutaFicha, rutaTemporada, type Idioma } from '@/lib/idioma'
+import { conIdioma, idiomaTmdb, rutaFicha, rutaTemporada, tr, type Idioma } from '@/lib/idioma'
 import { alternativasTemporada } from '@/lib/ficha-idioma'
 import { EpisodiosVistosProvider, MarcarTemporada, ProgresoSerie, TildeVisto } from '@/components/EpisodiosVistos'
 import { createServerClient } from '@/lib/supabase-server'
+import { decimal } from '@/lib/decimal'
 
 /**
  * Si la temporada va al índice de Google: sólo con alguna reseña de temporada
@@ -41,8 +42,9 @@ async function temporadaIndexable(serieId: number, n: number): Promise<boolean> 
 }
 
 /**
- * Página de una temporada: /tv/{id}/temporada/{n}, y en inglés
- * /en/tv/{id}/season/{n} (las dos páginas son envoltorios de esto).
+ * Página de una temporada: /tv/{id}/temporada/{n}, en inglés
+ * /en/tv/{id}/season/{n} y en portugués /pt/tv/{id}/temporada/{n} (las tres
+ * páginas son envoltorios de esto).
  *
  * Portada y datos de la temporada, lo de Glynbox (tu nota y reseña, las de la
  * comunidad) y la lista de episodios. Cada episodio muestra número, nombre,
@@ -80,7 +82,7 @@ type Datos = { show: { id: number; name: string; poster_path: string | null; sea
 
 /**
  * La serie y la temporada. `null` si alguna no existe. Si faltan sinopsis en
- * castellano (pasa en series chicas y en especiales), se completan con las de
+ * castellano o en portugués (pasa en series chicas y en especiales), se completan con las de
  * inglés: un pedido más, sólo cuando hace falta.
  */
 async function cargar(id: number, n: number, idioma: Idioma = 'es'): Promise<Datos | null> {
@@ -89,7 +91,7 @@ async function cargar(id: number, n: number, idioma: Idioma = 'es'): Promise<Dat
     if (idioma === 'en') {
       return { show: await getTVDetails(id, 'en-US'), temporada: await getTVSeason(id, n, 'en-US') } as Datos
     }
-    const [show, temporada] = await Promise.all([getTVDetails(id), getTVSeason(id, n)]) as [Datos['show'], Temporada]
+    const [show, temporada] = await Promise.all([getTVDetails(id, idiomaTmdb(idioma)), getTVSeason(id, n, idiomaTmdb(idioma))]) as [Datos['show'], Temporada]
     const falta = !temporada.overview?.trim() || temporada.episodes.some(e => !e.overview?.trim())
     if (falta) {
       try {
@@ -124,16 +126,18 @@ function parsear(p: { id: string; n: string }, idioma: Idioma = 'es') {
 }
 
 export async function metadataTemporada(params: { id: string; n: string }, idioma: Idioma): Promise<Metadata> {
-  const en = idioma === 'en'
   const p = parsear(params, idioma)
   const datos = p && await cargar(p.id, p.n, idioma)
   if (!datos) notFound()
   const nombre = nombreTemporada(datos.temporada, idioma)
   const title = `${datos.show.name}: ${nombre} — Glynbox`
   const description = datos.temporada.overview?.slice(0, 160)
-    || (en
-      ? `${nombre} of ${datos.show.name}: episodes, reviews and ratings on Glynbox.`
-      : `${nombre} de ${datos.show.name}: episodios, reseñas y calificaciones en Glynbox.`)
+    || tr(
+      idioma,
+      `${nombre} de ${datos.show.name}: episodios, reseñas y calificaciones en Glynbox.`,
+      `${nombre} de ${datos.show.name}: episódios, resenhas e notas no Glynbox.`,
+      `${nombre} of ${datos.show.name}: episodes, reviews and ratings on Glynbox.`,
+    )
   const poster = getPosterUrl(datos.temporada.poster_path ?? datos.show.poster_path, 'w500')
   const indexable = await temporadaIndexable(datos.show.id, datos.temporada.season_number)
   return {
@@ -141,9 +145,9 @@ export async function metadataTemporada(params: { id: string; n: string }, idiom
     ...(!indexable && { robots: { index: false, follow: true } }),
     title,
     description,
-    openGraph: { title, description, images: poster ? [{ url: poster, width: 500, height: 750 }] : [] },
+    openGraph: { title, description, images: poster ? [{ url: poster, width: 500, height: 750 }] : [], ...(idioma === 'pt' && { locale: 'pt_BR' }) },
     // Cada versión con su canonical; hreflang sólo si son indexables (la regla
-    // es la misma en los dos idiomas).
+    // es la misma en los tres idiomas).
     alternates: {
       canonical: `https://www.glynbox.com${rutaTemporada(idioma, datos.show.id, datos.temporada.season_number)}`,
       ...(indexable && { languages: alternativasTemporada(datos.show.id, datos.temporada.season_number) }),
@@ -162,7 +166,7 @@ export default async function FichaTemporada({ params, idioma }: { params: { id:
   const { show, temporada } = datos
   const nombre = nombreTemporada(temporada, idioma)
   const fecha = fechaLarga(temporada.air_date, idioma)
-  const queVer = en ? 'What to watch' : 'Qué ver'
+  const queVer = tr(idioma, 'Qué ver', 'O que ver', 'What to watch')
   const poster = temporada.poster_path ?? show.poster_path
 
   // Anterior y siguiente, en el mismo orden que las pestañas (Especiales al final).
@@ -184,7 +188,7 @@ export default async function FichaTemporada({ params, idioma }: { params: { id:
       episodios: temporada.episodes.map(e => ({ numero: e.episode_number, nombre: e.name })),
     }),
     migasLD([
-      { nombre: queVer, ruta: '/que-ver' },
+      { nombre: queVer, ruta: conIdioma(idioma, '/que-ver') },
       { nombre: show.name, ruta: rutaFicha(idioma, 'tv', show.id) },
       { nombre, ruta: rutaTemporada(idioma, show.id, temporada.season_number) },
     ]),
@@ -198,7 +202,7 @@ export default async function FichaTemporada({ params, idioma }: { params: { id:
         { label: show.name, href: rutaFicha(idioma, 'tv', show.id) },
         { label: nombre },
       ]} />
-      <CambiarIdioma idioma={idioma} otra={rutaTemporada(en ? 'es' : 'en', show.id, temporada.season_number)} />
+      <CambiarIdioma />
 
       {/* Capítulos vistos: todo en el navegador, el HTML no lleva nada (ver `EpisodiosVistos`). */}
       <EpisodiosVistosProvider serieId={show.id}>
@@ -217,11 +221,11 @@ export default async function FichaTemporada({ params, idioma }: { params: { id:
             {fecha && <span className="inline-flex items-center gap-1"><Calendar size={14} /> {fecha}</span>}
             {temporada.episodes.length > 0 && (
               <span className="inline-flex items-center gap-1">
-                <Tv size={14} /> {temporada.episodes.length} {en ? (temporada.episodes.length === 1 ? 'episode' : 'episodes') : (temporada.episodes.length === 1 ? 'episodio' : 'episodios')}
+                <Tv size={14} /> {temporada.episodes.length} {temporada.episodes.length === 1 ? tr(idioma, 'episodio', 'episódio', 'episode') : tr(idioma, 'episodios', 'episódios', 'episodes')}
               </span>
             )}
             {!!temporada.vote_average && temporada.vote_average > 0 && (
-              <span className="inline-flex items-center gap-1"><Star size={14} className="text-yellow-400" fill="currentColor" /> {temporada.vote_average.toFixed(1)} TMDB</span>
+              <span className="inline-flex items-center gap-1"><Star size={14} className="text-yellow-400" fill="currentColor" /> {decimal(temporada.vote_average, idioma, 1)} TMDB</span>
             )}
           </div>
           {/* En celular la sinopsis va abajo, a todo el ancho (ver más abajo). */}
@@ -252,23 +256,25 @@ export default async function FichaTemporada({ params, idioma }: { params: { id:
       {/* ── Episodios ── */}
       <section className="mt-10">
         <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="text-xl font-bold">{en ? 'Episodes' : 'Episodios'}</h2>
+          <h2 className="text-xl font-bold">{tr(idioma, 'Episodios', 'Episódios', 'Episodes')}</h2>
           <MarcarTemporada
             temporada={temporada.season_number}
             episodios={temporada.episodes.map(e => ({ episode_number: e.episode_number, air_date: e.air_date }))}
           />
         </div>
         {temporada.episodes.length === 0 ? (
-          <p className="text-sm text-[#A0A0B0]">{en ? "TMDB doesn't have this season's episodes yet." : 'TMDB todavía no tiene los episodios de esta temporada.'}</p>
+          <p className="text-sm text-[#A0A0B0]">{tr(idioma, 'TMDB todavía no tiene los episodios de esta temporada.', 'O TMDB ainda não tem os episódios desta temporada.', "TMDB doesn't have this season's episodes yet.")}</p>
         ) : (
           <EpisodeRatingsProvider seriesId={show.id} seasonNumber={temporada.season_number} seriesTitle={show.name}>
           <ol className="space-y-4">
             {temporada.episodes.map(e => {
               const noSalio = sinEstrenar(e)
               const meta = [
-                en
-                  ? (noSalio ? (e.air_date ? `Airs ${fechaCorta(e.air_date, idioma)}` : 'No date yet') : fechaCorta(e.air_date, idioma))
-                  : (noSalio ? (e.air_date ? `Se estrena el ${fechaCorta(e.air_date)}` : 'Sin fecha') : fechaCorta(e.air_date)),
+                !noSalio
+                  ? fechaCorta(e.air_date, idioma)
+                  : e.air_date
+                    ? `${tr(idioma, 'Se estrena el', 'Estreia em', 'Airs')} ${fechaCorta(e.air_date, idioma)}`
+                    : tr(idioma, 'Sin fecha', 'Sem data', 'No date yet'),
                 duracion(e.runtime),
               ].filter(Boolean).join(' · ')
               return (
@@ -277,7 +283,7 @@ export default async function FichaTemporada({ params, idioma }: { params: { id:
                     {e.still_path ? (
                       <Image
                         src={`https://image.tmdb.org/t/p/w300${e.still_path}`}
-                        alt={e.name ?? `${en ? 'Episode' : 'Episodio'} ${e.episode_number}`}
+                        alt={e.name ?? `${tr(idioma, 'Episodio', 'Episódio', 'Episode')} ${e.episode_number}`}
                         fill
                         sizes="(max-width: 640px) 100vw, 224px"
                         className="object-cover"
@@ -292,7 +298,7 @@ export default async function FichaTemporada({ params, idioma }: { params: { id:
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-semibold text-white">
                         <span className="text-[#A0A0B0] font-normal">E{e.episode_number} · </span>
-                        {e.name?.trim() || `${en ? 'Episode' : 'Episodio'} ${e.episode_number}`}
+                        {e.name?.trim() || `${tr(idioma, 'Episodio', 'Episódio', 'Episode')} ${e.episode_number}`}
                       </h3>
                       <TildeVisto temporada={temporada.season_number} capitulo={e.episode_number} airDate={e.air_date} />
                     </div>

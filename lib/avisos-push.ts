@@ -3,7 +3,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { todasLasFilas } from './todas-las-filas'
 import { buildNotificationContent, type DatosAviso, type NotificationRow } from './notification-content'
-import { idiomasDe } from './idioma'
+import { enParalelo, tituloEnPortugues } from './cron-tmdb'
+import { idiomasDe, tr, type Idioma } from './idioma'
 import { sendPushToUser } from './send-push-notification'
 import type { NotifType } from './notify'
 
@@ -115,6 +116,44 @@ async function pushesRecientes(
   return cuenta
 }
 
+/**
+ * El título en portugués, en `datos.titulo_pt`, sólo para quien usa Glynbox en
+ * portugués: la base guarda los de castellano e inglés. Un pedido a TMDB por
+ * título y por corrida, aunque lo reciban muchos. Si TMDB no lo da, el texto
+ * sale con el de inglés (`lib/notification-content.ts`).
+ */
+async function conTituloEnPortugues(novedades: Novedad[], idiomas: Map<string, Idioma>): Promise<Novedad[]> {
+  const leFalta = (n: Novedad) =>
+    idiomas.get(n.userId) === 'pt' && n.entityType !== 'person' && !!n.datos?.titulo_es && !n.datos.titulo_pt
+  const porTitulo = new Map(novedades.filter(leFalta).map(n => [`${n.entityType}:${n.entityId}`, n]))
+  if (porTitulo.size === 0) return novedades
+  const titulos = new Map(await enParalelo([...porTitulo], 6, async ([clave, n]) =>
+    [clave, await tituloEnPortugues(n.entityType as 'movie' | 'tv', n.entityId)] as const))
+  return novedades.map(n => {
+    const titulo = leFalta(n) ? titulos.get(`${n.entityType}:${n.entityId}`) : null
+    return titulo ? { ...n, datos: { ...n.datos, titulo_pt: titulo } } : n
+  })
+}
+
+/** La push de una persona: la novedad, o el resumen si hay más de una. */
+export function textoDeLaPush(
+  principal: { title: string; body: string },
+  total: number,
+  idioma: Idioma,
+): { title: string; body: string } {
+  const otras = total - 1
+  if (otras === 0) return { title: principal.title, body: principal.body }
+  return {
+    title: tr(idioma, `Tenés ${total} novedades`, `Você tem ${total} novidades`, `You have ${total} updates`),
+    body: tr(
+      idioma,
+      `${principal.title} y ${otras} más`,
+      `${principal.title} e mais ${otras}`,
+      `${principal.title} and ${otras} more`,
+    ),
+  }
+}
+
 type Insertada = NotificationRow & { id: string; user_id: string; type: TipoAviso }
 
 export async function insertarYAvisar(admin: SupabaseClient, novedades: Novedad[]): Promise<ResultadoAvisos> {
@@ -127,13 +166,17 @@ export async function insertarYAvisar(admin: SupabaseClient, novedades: Novedad[
   // Sin repetir: ni lo ya avisado otro día, ni dos veces lo mismo hoy (un
   // famoso que actúa y dirige, dos famosos en la misma película).
   const avisadas = await yaAvisadas(admin, novedades)
-  const nuevas: Novedad[] = []
+  const sinRepetir: Novedad[] = []
   for (const n of novedades) {
     const clave = `${n.userId}|${n.type}|${n.entityId}`
     if (avisadas.has(clave)) { resultado.repetidas++; continue }
     avisadas.add(clave)
-    nuevas.push(n)
+    sinRepetir.push(n)
   }
+  if (sinRepetir.length === 0) return resultado
+
+  const idiomas = await idiomasDe(admin, [...new Set(sinRepetir.map(n => n.userId))])
+  const nuevas = await conTituloEnPortugues(sinRepetir, idiomas)
 
   const insertadas: Insertada[] = []
   for (let i = 0; i < nuevas.length; i += 500) {
@@ -161,7 +204,7 @@ export async function insertarYAvisar(admin: SupabaseClient, novedades: Novedad[
   const usuarios = [...porUsuario.keys()]
   if (usuarios.length === 0) return resultado
 
-  const [recientes, idiomas] = await Promise.all([pushesRecientes(admin, usuarios), idiomasDe(admin, usuarios)])
+  const recientes = await pushesRecientes(admin, usuarios)
 
   for (const [userId, filas] of porUsuario) {
     const c = recientes.get(userId) ?? { dia: 0, semana: 0 }
@@ -174,15 +217,7 @@ export async function insertarYAvisar(admin: SupabaseClient, novedades: Novedad[
     if (!texto) continue
 
     const otras = filas.length - 1
-    const push = otras === 0
-      ? texto
-      : {
-          title: idioma === 'en' ? `You have ${filas.length} updates` : `Tenés ${filas.length} novedades`,
-          body: idioma === 'en'
-            ? `${texto.title} and ${otras} more`
-            : `${texto.title} y ${otras} más`,
-          url: texto.url,
-        }
+    const push = { ...textoDeLaPush(texto, filas.length, idioma), url: texto.url }
 
     // Se marca antes de mandar: si dos corridas se cruzan, el tope ya cuenta.
     const { error } = await admin

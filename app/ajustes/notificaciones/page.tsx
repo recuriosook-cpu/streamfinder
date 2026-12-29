@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
+import { useRouter } from '@/components/useRouter'
+import Link from '@/components/Enlace'
 import { ArrowLeft, Bell, BellOff, Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
+import { useTr } from '@/components/useIdioma'
 import {
   isPushSupported, requestPushPermission,
   unsubscribePush, getCurrentPushEndpoint,
@@ -30,18 +31,19 @@ const DEFAULT_PREFS: NotifPrefs = {
   famosos_proyectos: true, disponibilidad: true, lecturas: true,
 }
 
-const TOGGLES: { key: keyof NotifPrefs; label: string; description: string }[] = [
-  { key: 'likes',          label: 'Likes en mis reseñas',            description: 'Cuando alguien le da me gusta a una reseña tuya' },
-  { key: 'follows',        label: 'Nuevos seguidores',               description: 'Cuando alguien empieza a seguirte' },
-  { key: 'comments',       label: 'Comentarios en mis reseñas',      description: 'Cuando alguien comenta en tus reseñas' },
-  { key: 'replies',        label: 'Respuestas a mis comentarios',    description: 'Cuando alguien responde uno de tus comentarios' },
-  { key: 'mentions',       label: 'Menciones con @',                 description: 'Cuando alguien te menciona en una reseña o comentario' },
-  { key: 'level_up',       label: 'Subida de nivel',                 description: 'Cuando acumulás suficientes puntos para subir de nivel' },
-  { key: 'actor_birthday', label: 'Cumpleaños de famosos que sigo',  description: 'Cuando cumple años un actor o director que seguís' },
-  { key: 'new_release',    label: 'Estrenos de famosos que sigo',    description: 'Cuando se estrena una película o serie de alguien que seguís' },
-  { key: 'famosos_proyectos', label: 'Proyectos nuevos de famosos que sigo', description: 'Cuando se anuncia una película o serie de alguien que seguís' },
-  { key: 'disponibilidad',    label: 'Llega a tus plataformas',          description: 'Cuando algo de tu "Ver después" o de alguien que seguís llega a una de tus plataformas' },
-  { key: 'lecturas',          label: 'Lecturas y reseña destacada',      description: 'Cuánta gente leyó tu reseña en la semana y cuando elegimos una tuya como destacada' },
+/** Cada texto, en castellano y en portugués. */
+const TOGGLES: { key: keyof NotifPrefs; label: [string, string]; description: [string, string] }[] = [
+  { key: 'likes',          label: ['Likes en mis reseñas', 'Curtidas nas minhas resenhas'],            description: ['Cuando alguien le da me gusta a una reseña tuya', 'Quando alguém curte uma resenha sua'] },
+  { key: 'follows',        label: ['Nuevos seguidores', 'Novos seguidores'],               description: ['Cuando alguien empieza a seguirte', 'Quando alguém começa a seguir você'] },
+  { key: 'comments',       label: ['Comentarios en mis reseñas', 'Comentários nas minhas resenhas'],      description: ['Cuando alguien comenta en tus reseñas', 'Quando alguém comenta nas suas resenhas'] },
+  { key: 'replies',        label: ['Respuestas a mis comentarios', 'Respostas aos meus comentários'],    description: ['Cuando alguien responde uno de tus comentarios', 'Quando alguém responde a um comentário seu'] },
+  { key: 'mentions',       label: ['Menciones con @', 'Menções com @'],                 description: ['Cuando alguien te menciona en una reseña o comentario', 'Quando alguém menciona você em uma resenha ou comentário'] },
+  { key: 'level_up',       label: ['Subida de nivel', 'Subida de nível'],                 description: ['Cuando acumulás suficientes puntos para subir de nivel', 'Quando você junta pontos suficientes para subir de nível'] },
+  { key: 'actor_birthday', label: ['Cumpleaños de famosos que sigo', 'Aniversários de famosos que sigo'],  description: ['Cuando cumple años un actor o director que seguís', 'Quando um ator ou diretor que você segue faz aniversário'] },
+  { key: 'new_release',    label: ['Estrenos de famosos que sigo', 'Estreias de famosos que sigo'],    description: ['Cuando se estrena una película o serie de alguien que seguís', 'Quando estreia um filme ou série de alguém que você segue'] },
+  { key: 'famosos_proyectos', label: ['Proyectos nuevos de famosos que sigo', 'Projetos novos de famosos que sigo'], description: ['Cuando se anuncia una película o serie de alguien que seguís', 'Quando é anunciado um filme ou série de alguém que você segue'] },
+  { key: 'disponibilidad',    label: ['Llega a tus plataformas', 'Chega às suas plataformas'],          description: ['Cuando algo de tu "Ver después" o de alguien que seguís llega a una de tus plataformas', 'Quando algo do seu "Ver depois" ou de alguém que você segue chega a uma das suas plataformas'] },
+  { key: 'lecturas',          label: ['Lecturas y reseña destacada', 'Leituras e resenha em destaque'],      description: ['Cuánta gente leyó tu reseña en la semana y cuando elegimos una tuya como destacada', 'Quanta gente leu sua resenha na semana e quando escolhemos uma sua como destaque'] },
 ]
 
 function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
@@ -63,6 +65,7 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
 export default function NotificacionesPage() {
   const router = useRouter()
   const supabase = createClient()
+  const t = useTr()
 
   const [loading,      setLoading]      = useState(true)
   const [userId,       setUserId]       = useState<string | null>(null)
@@ -108,9 +111,9 @@ export default function NotificacionesPage() {
       .from('profiles').update({ notification_preferences: next }).eq('id', userId)
     if (error) {
       setPrefs(prefs)
-      setToast('Error al guardar. Intentá de nuevo.')
+      setToast(t('Error al guardar. Intentá de nuevo.', 'Não conseguimos salvar. Tente de novo.'))
     } else {
-      setToast('Guardado')
+      setToast(t('Guardado', 'Salvo'))
     }
     setSaving(false)
     setTimeout(() => setToast(null), 2000)
@@ -122,9 +125,9 @@ export default function NotificacionesPage() {
     const ok = await requestPushPermission(userId)
     if (ok) {
       setPushActive(true)
-      setToast('Notificaciones activadas')
+      setToast(t('Notificaciones activadas', 'Notificações ativadas'))
     } else {
-      setToast('No se pudo activar. Verificá los permisos del navegador.')
+      setToast(t('No se pudo activar. Verificá los permisos del navegador.', 'Não conseguimos ativar. Confira as permissões do navegador.'))
     }
     setPushBusy(false)
     setTimeout(() => setToast(null), 3000)
@@ -135,7 +138,7 @@ export default function NotificacionesPage() {
     setPushBusy(true)
     await unsubscribePush()
     setPushActive(false)
-    setToast('Notificaciones desactivadas')
+    setToast(t('Notificaciones desactivadas', 'Notificações desativadas'))
     setPushBusy(false)
     setTimeout(() => setToast(null), 2000)
   }
@@ -156,33 +159,33 @@ export default function NotificacionesPage() {
           <Link href="/ajustes" className="text-zinc-400 hover:text-white transition-colors">
             <ArrowLeft size={20} />
           </Link>
-          <h1 className="text-2xl font-bold text-white">Notificaciones</h1>
+          <h1 className="text-2xl font-bold text-white">{t('Notificaciones', 'Notificações')}</h1>
         </div>
 
         {/* ── Push banner ─────────────────────────────────── */}
         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-5">
-          <p className="text-sm font-semibold text-white mb-1">Notificaciones push</p>
+          <p className="text-sm font-semibold text-white mb-1">{t('Notificaciones push', 'Notificações push')}</p>
           <p className="text-xs text-zinc-500 mb-4 leading-relaxed">
-            Recibí notificaciones en este dispositivo aunque no tengas la app abierta.
+            {t('Recibí notificaciones en este dispositivo aunque no tengas la app abierta.', 'Receba notificações neste dispositivo mesmo sem o app aberto.')}
           </p>
 
           {!pushSupported ? (
             <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/50 rounded-lg px-3 py-2.5">
               <BellOff size={14} />
-              Tu navegador no soporta notificaciones push.
+              {t('Tu navegador no soporta notificaciones push.', 'Seu navegador não é compatível com notificações push.')}
             </div>
           ) : pushActive ? (
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm text-green-400">
                 <Bell size={15} />
-                Notificaciones activadas en este dispositivo
+                {t('Notificaciones activadas en este dispositivo', 'Notificações ativadas neste dispositivo')}
               </div>
               <button
                 onClick={handleDeactivatePush}
                 disabled={pushBusy}
                 className="text-xs text-zinc-500 hover:text-white transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {pushBusy ? <Loader2 size={13} className="animate-spin" /> : 'Desactivar'}
+                {pushBusy ? <Loader2 size={13} className="animate-spin" /> : t('Desactivar', 'Desativar')}
               </button>
             </div>
           ) : (
@@ -192,8 +195,8 @@ export default function NotificacionesPage() {
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#FFFD02] hover:bg-[#E5EB00] text-black text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {pushBusy
-                ? <><Loader2 size={14} className="animate-spin" /> Activando...</>
-                : <><Bell size={14} /> Activar notificaciones en este dispositivo</>
+                ? <><Loader2 size={14} className="animate-spin" /> {t('Activando...', 'Ativando...')}</>
+                : <><Bell size={14} /> {t('Activar notificaciones en este dispositivo', 'Ativar notificações neste dispositivo')}</>
               }
             </button>
           )}
@@ -204,8 +207,8 @@ export default function NotificacionesPage() {
           {TOGGLES.map(({ key, label, description }) => (
             <div key={key} className="flex items-center gap-4 px-4 py-4">
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white">{label}</p>
-                <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">{description}</p>
+                <p className="text-sm font-medium text-white">{t(...label)}</p>
+                <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">{t(...description)}</p>
               </div>
               <Toggle on={prefs[key]} onChange={v => handleToggle(key, v)} />
             </div>
@@ -213,7 +216,7 @@ export default function NotificacionesPage() {
         </div>
 
         <p className="text-xs text-zinc-600 text-center">
-          Los cambios se guardan automáticamente.
+          {t('Los cambios se guardan automáticamente.', 'As alterações são salvas automaticamente.')}
         </p>
       </div>
 

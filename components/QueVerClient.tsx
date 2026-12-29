@@ -2,9 +2,12 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { Star, EyeOff } from 'lucide-react'
 import QueVeoHoy from '@/components/QueVeoHoy'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { nombreGenero } from '@/app/generos/[id]/genre-constants'
+import { idiomaTmdb, localeDe } from '@/lib/idioma'
 import { getPosterUrl } from '@/lib/tmdb'
 import { usePlataformasPais } from '@/lib/use-plataformas-pais'
 import { plataformasAMostrar, plataformaDeId } from '@/lib/plataformas-pais'
@@ -42,12 +45,12 @@ interface ResultItem {
 
 // ── Static data ────────────────────────────────────────────────────────────
 
-const CONTENT_TYPES: { id: ContentType; label: string }[] = [
-  { id: 'movies',     label: 'Películas'    },
-  { id: 'docs',       label: 'Documentales' },
-  { id: 'series',     label: 'Series'       },
-  { id: 'miniseries', label: 'Miniseries'   },
-  { id: 'anime',      label: 'Anime'        },
+const CONTENT_TYPES: { id: ContentType; label: string; labelPt: string }[] = [
+  { id: 'movies',     label: 'Películas',    labelPt: 'Filmes' },
+  { id: 'docs',       label: 'Documentales', labelPt: 'Documentários' },
+  { id: 'series',     label: 'Series',       labelPt: 'Séries' },
+  { id: 'miniseries', label: 'Miniseries',   labelPt: 'Minisséries' },
+  { id: 'anime',      label: 'Anime',        labelPt: 'Anime' },
 ]
 
 const MOVIE_GENRES = [
@@ -87,20 +90,20 @@ const TV_GENRES = [
 ]
 
 const SORT_OPTIONS = [
-  { value: 'popularity.desc',           label: 'Más populares'   },
-  { value: 'vote_average.desc',         label: 'Mejor puntuados' },
-  { value: 'primary_release_date.desc', label: 'Más recientes'   },
+  { value: 'popularity.desc',           label: 'Más populares',   labelPt: 'Mais populares' },
+  { value: 'vote_average.desc',         label: 'Mejor puntuados', labelPt: 'Melhores notas' },
+  { value: 'primary_release_date.desc', label: 'Más recientes',   labelPt: 'Mais recentes' },
 ]
 
 // ── URL builder ────────────────────────────────────────────────────────────
 
-function buildDiscoverUrl(p: Params): string {
+function buildDiscoverUrl(p: Params, lenguaje: string): string {
   const isTV = p.contentType === 'series' || p.contentType === 'miniseries' || p.contentType === 'anime'
   const endpoint = isTV ? 'tv' : 'movie'
   const url = new URL(`https://api.themoviedb.org/3/discover/${endpoint}`)
   const key = process.env.NEXT_PUBLIC_TMDB_API_KEY!
   url.searchParams.set('api_key', key)
-  url.searchParams.set('language', 'es-AR')
+  url.searchParams.set('language', lenguaje)
   url.searchParams.set('include_adult', 'false')
   url.searchParams.set('page', String(p.page))
 
@@ -157,6 +160,9 @@ interface Props {
 
 export default function QueVerClient({ initialGenre, initialType }: Props) {
   const { country } = useCountry()
+  const idioma = useIdioma()
+  const t = useTr()
+  const lenguaje = idiomaTmdb(idioma)
   const { plataformas: plataformasPais, fiable: plataformasFiables } = usePlataformasPais(country)
 
   const [params, setParams] = useState<Params>({
@@ -241,7 +247,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
     const isTV = params.contentType === 'series' || params.contentType === 'miniseries'
     const mediaType: 'movie' | 'tv' = isTV ? 'tv' : 'movie'
 
-    fetch(buildDiscoverUrl(params), { signal: ac.signal })
+    fetch(buildDiscoverUrl(params, lenguaje), { signal: ac.signal })
       .then(r => r.json())
       .then(data => {
         const mapped: ResultItem[] = (data.results ?? [])
@@ -266,7 +272,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
       .catch(() => setLoading(false))
 
     return () => ac.abort()
-  }, [params])
+  }, [params, lenguaje])
 
   // Infinite scroll — set up once, read refs so no re-subscription needed
   useEffect(() => {
@@ -341,7 +347,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
                     : 'bg-[#1C1C27] text-zinc-300 hover:bg-zinc-700 hover:text-white'
                 }`}
               >
-                {ct.label}
+                {t(ct.label, ct.labelPt)}
               </button>
             ))}
           </div>
@@ -399,7 +405,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
                     : 'bg-[#1C1C27] text-[#A0A0B0] hover:bg-zinc-700 hover:text-zinc-200'
                 }`}
               >
-                {g.name}
+                {idioma === 'pt' ? nombreGenero(g.id, idioma) : g.name}
               </button>
             ))}
           </div>
@@ -413,17 +419,17 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
               className="bg-[#1C1C27] text-zinc-300 text-sm rounded-lg px-3 py-1.5 border border-[#2A2A3A] outline-none focus:border-[#FFFD02] cursor-pointer"
             >
               {SORT_OPTIONS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                <option key={opt.value} value={opt.value}>{t(opt.label, opt.labelPt)}</option>
               ))}
             </select>
 
             {/* Year range — stacks to column on mobile */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5 text-sm text-[#A0A0B0]">
-              <span className="text-xs text-[#A0A0B0]">Año</span>
+              <span className="text-xs text-[#A0A0B0]">{t('Año', 'Ano')}</span>
               <div className="flex items-center gap-1">
                 <input
                   type="number"
-                  placeholder="Desde"
+                  placeholder={t('Desde', 'De')}
                   value={params.yearFrom}
                   onChange={e => updateFilter({ yearFrom: e.target.value })}
                   className="w-[68px] bg-[#1C1C27] text-zinc-300 text-sm rounded-lg px-2 py-1.5 border border-[#2A2A3A] outline-none focus:border-[#FFFD02]"
@@ -432,7 +438,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
                 <span className="text-[#A0A0B0]">–</span>
                 <input
                   type="number"
-                  placeholder="Hasta"
+                  placeholder={t('Hasta', 'Até')}
                   value={params.yearTo}
                   onChange={e => updateFilter({ yearTo: e.target.value })}
                   className="w-[68px] bg-[#1C1C27] text-zinc-300 text-sm rounded-lg px-2 py-1.5 border border-[#2A2A3A] outline-none focus:border-[#FFFD02]"
@@ -445,7 +451,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
             <div className="flex items-center gap-2 text-sm text-[#A0A0B0]">
               <Star size={13} className="text-yellow-400 shrink-0" fill="currentColor" />
               <span className="text-xs w-16">
-                {params.minScore > 0 ? `≥ ${params.minScore.toFixed(1)}` : 'Cualquier nota'}
+                {params.minScore > 0 ? `≥ ${params.minScore.toFixed(1)}` : t('Cualquier nota', 'Qualquer nota')}
               </span>
               <input
                 type="range" min="0" max="9" step="0.5"
@@ -463,7 +469,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
                 })}
                 className="text-xs text-[#A0A0B0] hover:text-zinc-300 transition-colors underline"
               >
-                Limpiar
+                {t('Limpiar', 'Limpar')}
               </button>
             )}
 
@@ -478,14 +484,14 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
                 }`}
               >
                 <EyeOff size={12} />
-                Ocultar lo que ya vi
+                {t('Ocultar lo que ya vi', 'Ocultar o que já vi')}
               </button>
             )}
 
             {/* Total */}
             {total > 0 && (
               <span className="text-xs text-zinc-600 ml-auto hidden sm:block">
-                {total.toLocaleString('es-AR')} resultados
+                {total.toLocaleString(localeDe(idioma))} resultados
               </span>
             )}
           </div>
@@ -496,7 +502,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
       <div className="max-w-7xl mx-auto px-4 py-8">
 
         {displayItems.length === 0 && !loading && (
-          <p className="text-[#A0A0B0] text-center py-24">Sin resultados para los filtros seleccionados.</p>
+          <p className="text-[#A0A0B0] text-center py-24">{t('Sin resultados para los filtros seleccionados.', 'Não há resultados com os filtros selecionados.')}</p>
         )}
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4">
@@ -560,7 +566,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
 
         {!hasMore && items.length > 0 && (
           <p className="text-zinc-700 text-xs text-center mt-6">
-            — Fin de los resultados —
+            {t('— Fin de los resultados —', '— Fim dos resultados —')}
           </p>
         )}
       </div>

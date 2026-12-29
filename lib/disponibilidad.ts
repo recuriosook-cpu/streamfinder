@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { todasLasFilas } from './todas-las-filas'
 import type { Novedad } from './avisos-push'
+import { PLATAFORMA_SIN_NOMBRE } from './notification-content'
 import { enParalelo, tmdbConEstado, tmdbJson } from './cron-tmdb'
 import { plataformasDe } from './resumen-semanal'
 
@@ -151,7 +152,7 @@ async function dejarPendientes(
     const proveedor = [...nuevos.keys()].find(id => suyas.has(id))
     if (proveedor === undefined) continue
     // Una plataforma de fuera de la lista conocida: el nombre lo da TMDB.
-    const plataforma = suyas.get(proveedor) || nuevos.get(proveedor) || 'tu plataforma'
+    const plataforma = suyas.get(proveedor) || nuevos.get(proveedor) || PLATAFORMA_SIN_NOMBRE
     elegidos.set(`${i.user_id}|${k}`, { i, proveedor, plataforma })
   }
   if (elegidos.size === 0) return 0

@@ -5,6 +5,7 @@ import type { NotaGlynbox, ResenaFicha, ResenasIniciales } from '@/components/Re
 import { FERLAGE_ID } from '@/lib/ferlage'
 import { RESENA_COMPLETA, RESENA_DESTACADA, ordenarResenas } from '@/lib/lecturas'
 import { esIndexable } from '@/lib/ficha-indexable'
+import { tr, type Idioma } from '@/lib/idioma'
 
 /**
  * Lo propio de Glynbox que la ficha manda ya escrito en el HTML: la nota de la
@@ -45,6 +46,8 @@ export interface DatosGlynbox {
   resenas_propias: number
   /** Reseñas con traducción al inglés (las de @Ferlageok). */
   resenas_en: number
+  /** Reseñas con traducción al portugués (las de @Ferlageok). */
+  resenas_pt: number
   recomendaciones: number
   ver_despues: number
   vistas: number
@@ -56,7 +59,9 @@ export interface DatosGlynbox {
 export const datosGlynbox = cache(async (tipo: Tipo, id: number): Promise<DatosGlynbox | null> => {
   const { data, error } = await createServerClient()
     .from('ficha_glynbox')
-    .select('notas, promedio, dist, resenas, resenas_propias, resenas_en, recomendaciones, ver_despues, vistas, listas_total, listas, ultima_actividad')
+    // Todas: nombrar una columna que falte (`resenas_pt` antes de correr supabase-portugues-web-2026-12-28.sql)
+    // dejaría a la ficha sin nota ni reseñas en los tres idiomas.
+    .select('*')
     .eq('media_type', tipo).eq('media_id', id)
     .maybeSingle()
   if (error) throw error
@@ -130,34 +135,36 @@ export const resenasIniciales = cache(async (tipo: Tipo, id: number): Promise<Om
 
 /**
  * Lo que la metadata de la ficha necesita para el índice: si esta versión va a
- * Google, si la del otro idioma también (el hreflang sólo une versiones
- * indexables) y cuántas reseñas cuentan para el título en este idioma.
+ * Google, los hreflang (`idiomas`: las versiones indexables, y ninguna si ésta
+ * no lo es o es la única) y cuántas reseñas cuentan para el título en este idioma.
  */
-export async function seoFicha(tipo: Tipo, id: number, idioma: 'es' | 'en'): Promise<{
+export async function seoFicha(tipo: Tipo, id: number, idioma: Idioma): Promise<{
   indexable: boolean
-  otraIndexable: boolean
+  idiomas: Idioma[]
   resenas: number
 }> {
   try {
     const d = await datosGlynbox(tipo, id)
+    const indexable = esIndexable(d, idioma)
+    const idiomas = (['es', 'en', 'pt'] as const).filter(i => esIndexable(d, i))
     return {
-      indexable: esIndexable(d, idioma),
-      otraIndexable: esIndexable(d, idioma === 'en' ? 'es' : 'en'),
-      resenas: (idioma === 'en' ? d?.resenas_en : d?.resenas) ?? 0,
+      indexable,
+      idiomas: indexable && idiomas.length > 1 ? idiomas : [],
+      resenas: tr(idioma, d?.resenas, d?.resenas_pt, d?.resenas_en) ?? 0,
     }
   } catch {
     // Si Supabase falla, ante la duda, indexable (si no, una ficha buena
     // quedaría `noindex` las 24 h que dura en la CDN) y sin hreflang.
-    return { indexable: true, otraIndexable: false, resenas: 0 }
+    return { indexable: true, idiomas: [], resenas: 0 }
   }
 }
 
 /**
- * La sinopsis en castellano o, si TMDB no tiene, la de inglés. `ingles` avisa
+ * La sinopsis en castellano (o en portugués) o, si TMDB no tiene, la de inglés. `ingles` avisa
  * para marcar el párrafo con `lang="en"`.
  */
-export const sinopsis = cache(async (tipo: Tipo, id: number, enCastellano: string | null | undefined): Promise<{ texto: string; ingles: boolean } | null> => {
-  if (enCastellano?.trim()) return { texto: enCastellano.trim(), ingles: false }
+export const sinopsis = cache(async (tipo: Tipo, id: number, enSuIdioma: string | null | undefined): Promise<{ texto: string; ingles: boolean } | null> => {
+  if (enSuIdioma?.trim()) return { texto: enSuIdioma.trim(), ingles: false }
   try {
     const en = await (tipo === 'movie' ? getMovieDetails(id, 'en-US') : getTVDetails(id, 'en-US'))
     const texto = (en?.overview as string | undefined)?.trim()

@@ -6,8 +6,8 @@ import type { ConteoIdioma, IdiomaApp } from '@/app/api/admin/idioma-app/route'
 import { Bloque, Cifra, numero } from '@/app/admin/_components/AppMedicionPanel'
 
 /**
- * "Idioma de la app": cuántas instalaciones la usan en castellano y cuántas en
- * inglés, en los últimos 30 días. Los datos y de dónde sale cada número están
+ * "Idioma de la app": cuántas instalaciones la usan en castellano, en inglés y en
+ * portugués, en los últimos 30 días. Los datos y de dónde sale cada número están
  * en `/api/admin/idioma-app`.
  */
 
@@ -54,7 +54,9 @@ export function IdiomaAppPanel({ recarga }: { recarga: number }) {
     )
   }
 
-  const conDato = datos.es.total + datos.en.total
+  const pt = datos.pt ?? { total: 0, evento: 0, cuenta: 0 }
+  const aPt = datos.cambios.aPt ?? 0
+  const conDato = datos.es.total + datos.en.total + pt.total
 
   return (
     <Bloque
@@ -69,18 +71,19 @@ export function IdiomaAppPanel({ recarga }: { recarga: number }) {
         </>
       }
     >
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Cifra label="Castellano" valor={numero(datos.es.total)} detalle={<Detalle c={datos.es} conDato={conDato} />} />
         <Cifra label="Inglés" valor={numero(datos.en.total)} detalle={<Detalle c={datos.en} conDato={conDato} />} />
+        <Cifra label="Portugués" valor={numero(pt.total)} detalle={<Detalle c={pt} conDato={conDato} />} />
         <Cifra
           label="Sin dato"
           valor={numero(datos.sinDato)}
           detalle={<>{pctDe(datos.sinDato, datos.instalaciones)} del total · versión vieja y sin sesión</>}
         />
       </div>
-      {(datos.cambios.aEs > 0 || datos.cambios.aEn > 0) && (
+      {(datos.cambios.aEs > 0 || datos.cambios.aEn > 0 || aPt > 0) && (
         <p className="text-[11px] text-zinc-500 mt-3">
-          Elegidos en Ajustes en estos 30 días: {numero(datos.cambios.aEn)} a inglés, {numero(datos.cambios.aEs)} a castellano.
+          Elegidos en Ajustes en estos 30 días: {numero(datos.cambios.aEn)} a inglés, {numero(aPt)} a portugués, {numero(datos.cambios.aEs)} a castellano.
         </p>
       )}
     </Bloque>

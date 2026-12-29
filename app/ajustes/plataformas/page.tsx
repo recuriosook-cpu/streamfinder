@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
+import { useRouter } from '@/components/useRouter'
+import Link from '@/components/Enlace'
 import { ArrowLeft } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { normalizeSavedPlatforms } from '@/lib/onboarding'
@@ -10,8 +10,11 @@ import PlatformPicker, { alternarPlataforma } from '@/components/PlatformPicker'
 import CountrySelector from '@/components/CountrySelector'
 import { useCountry } from '@/context/CountryContext'
 import { usePlataformasPais } from '@/lib/use-plataformas-pais'
-import { juntarNombres, separarElegidas } from '@/lib/plataformas-pais'
+import { separarElegidas } from '@/lib/plataformas-pais'
 import { nombresDePlataformas } from '@/lib/nombres-plataformas'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { enumerarEn } from '@/lib/idioma'
+import { countryName } from '@/lib/countries'
 
 /**
  * "Mis plataformas": cambiar `profiles.favorite_platforms` después del
@@ -31,7 +34,10 @@ import { nombresDePlataformas } from '@/lib/nombres-plataformas'
 export default function PlataformasPage() {
   const router = useRouter()
   const supabase = createClient()
-  const { country, countryData } = useCountry()
+  const { country } = useCountry()
+  const idioma = useIdioma()
+  const t = useTr()
+  const pais = countryName(country, idioma)
   const { plataformas: lista, cargando, fiable } = usePlataformasPais(country)
 
   const [loading, setLoading] = useState(true)
@@ -78,9 +84,9 @@ export default function PlataformasPage() {
       .from('profiles').update({ favorite_platforms: next.map(String) }).eq('id', userId)
     if (error) {
       setPlatforms(previas)
-      setToast('Error al guardar. Intentá de nuevo.')
+      setToast(t('Error al guardar. Intentá de nuevo.', 'Não conseguimos salvar. Tente de novo.'))
     } else {
-      setToast('Guardado')
+      setToast(t('Guardado', 'Salvo'))
     }
     setSaving(false)
     setTimeout(() => setToast(null), 2000)
@@ -102,31 +108,39 @@ export default function PlataformasPage() {
           <Link href="/ajustes" className="text-zinc-400 hover:text-white transition-colors">
             <ArrowLeft size={20} />
           </Link>
-          <h1 className="text-2xl font-bold text-white">Mis plataformas</h1>
+          <h1 className="text-2xl font-bold text-white">{t('Mis plataformas', 'Minhas plataformas')}</h1>
         </div>
 
         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-5">
           <div className="flex items-center justify-between gap-3 mb-4">
-            <p className="text-sm font-semibold text-white">Plataformas en {countryData.name}</p>
+            <p className="text-sm font-semibold text-white">{t('Plataformas en', 'Plataformas:')} {pais}</p>
             <CountrySelector variant="compact" align="right" />
           </div>
           {faltantes.length > 0 && (
             <p className="text-xs text-[#FFFD02] mb-4 leading-relaxed">
-              {nombresFaltantes.length > 0 ? juntarNombres(nombresFaltantes) : 'Algunas de tus plataformas'} no{' '}
-              {faltantes.length === 1 ? 'está' : 'están'} en {countryData.name}. Elegí las que tengas acá.
+              {nombresFaltantes.length > 0 ? enumerarEn(nombresFaltantes, idioma) : t('Algunas de tus plataformas', 'Algumas das suas plataformas')}{' '}
+              {t(
+                `no ${faltantes.length === 1 ? 'está' : 'están'} en ${pais}. Elegí las que tengas acá.`,
+                `não ${faltantes.length === 1 ? 'está disponível' : 'estão disponíveis'} neste país (${pais}). Escolha as que você tem aqui.`,
+              )}
             </p>
           )}
           <p className="text-xs text-zinc-500 mb-5 leading-relaxed">
-            Las que tenés. Con esto te decimos dónde ver cada título, te recomendamos lo que está
-            en tus plataformas y te avisamos cuando algo de tu &quot;Ver después&quot; llega a una de ellas.
+            {t(
+              'Las que tenés. Con esto te decimos dónde ver cada título, te recomendamos lo que está en tus plataformas y te avisamos cuando algo de tu "Ver después" llega a una de ellas.',
+              'As que você tem. Com isso mostramos onde assistir a cada título, recomendamos o que está nas suas plataformas e avisamos quando algo do seu "Ver depois" chega a uma delas.',
+            )}
           </p>
           <PlatformPicker plataformas={lista} cargando={cargando} selected={vigentes} onToggle={handleToggle} disabled={saving} />
         </div>
 
         <p className="text-xs text-zinc-600 text-center">
           {vigentes.length === 0
-            ? 'No elegiste ninguna. Los cambios se guardan automáticamente.'
-            : `${vigentes.length} ${vigentes.length === 1 ? 'elegida' : 'elegidas'}. Los cambios se guardan automáticamente.`}
+            ? t('No elegiste ninguna. Los cambios se guardan automáticamente.', 'Você não escolheu nenhuma. As alterações são salvas automaticamente.')
+            : t(
+              `${vigentes.length} ${vigentes.length === 1 ? 'elegida' : 'elegidas'}. Los cambios se guardan automáticamente.`,
+              `${vigentes.length} ${vigentes.length === 1 ? 'escolhida' : 'escolhidas'}. As alterações são salvas automaticamente.`,
+            )}
         </p>
       </div>
 

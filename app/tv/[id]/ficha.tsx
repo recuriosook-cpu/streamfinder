@@ -6,19 +6,19 @@ import { mediaImageUrl } from '@/lib/share-urls'
 import { notFound } from 'next/navigation'
 import { idDeFicha, oNoExiste } from '@/lib/ficha-id'
 import { datosGlynbox, notaGlynbox, resenasIniciales, seoFicha, sinopsis } from '@/lib/ficha-datos'
-import { descripcionDondeVer, descripcionDondeVerEn, disponibilidad, tituloDondeVer, tituloDondeVerEn, tituloPropio } from '@/lib/donde-ver'
+import { descripcionDondeVer, descripcionDondeVerEn, descripcionDondeVerPt, disponibilidad, tituloDondeVer, tituloDondeVerEn, tituloDondeVerPt, tituloPropio } from '@/lib/donde-ver'
 import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
 import LoDeGlynbox from '@/components/LoDeGlynbox'
-import { idiomaTmdb, rutaFicha, type Idioma } from '@/lib/idioma'
-import { alternativas, nombreIdioma, sinopsisEn, textosFicha } from '@/lib/ficha-idioma'
+import { conIdioma, idiomaTmdb, rutaFicha, tr, type Idioma } from '@/lib/idioma'
+import { alternativas, cantidadCorta, estadoEnPortugues, nombreGeneroFicha, nombreIdioma, nombrePaisProduccion, sinopsisEn, textosFicha } from '@/lib/ficha-idioma'
 import CambiarIdioma from '@/components/CambiarIdioma'
 import { ldJson, migasLD, serieLD } from '@/lib/datos-estructurados'
 import DondeVer from '@/components/DondeVer'
 import DondeVerOtrosPaises from '@/components/DondeVerOtrosPaises'
 
 /**
- * La ficha de una serie, en castellano (`/tv/[id]`) o en inglés (`/en/tv/[id]`):
- * las dos páginas son envoltorios de esto. Ver `app/movie/[id]/ficha.tsx`.
+ * La ficha de una serie, en castellano (`/tv/[id]`), en inglés (`/en/tv/[id]`) o
+ * en portugués (`/pt/tv/[id]`): las tres páginas son envoltorios de esto. Ver `app/movie/[id]/ficha.tsx`.
  *
  * Sin ISR a propósito: esta ficha se cachea 24 h en la CDN de Vercel, con el
  * header `Vercel-CDN-Cache-Control` de `next.config.ts`.
@@ -35,12 +35,12 @@ import DondeVerOtrosPaises from '@/components/DondeVerOtrosPaises'
  */
 
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { Star, Tv, Calendar } from 'lucide-react'
 import StreamingSection from '@/components/StreamingSection'
 import PosterAmpliado from '@/components/PosterAmpliado'
 import { EpisodiosVistosProvider, ProgresoSerie } from '@/components/EpisodiosVistos'
-import { hoyArgentina, hoyEstadosUnidos } from '@/lib/estreno-pais'
+import { hoyDeFicha } from '@/lib/estreno-pais'
 import RatingsSection from '@/components/RatingsSection'
 import CastCarousel from '@/components/CastCarousel'
 import CrewSection from '@/components/CrewSection'
@@ -63,6 +63,7 @@ import AddToListButton from '@/components/AddToListButton'
 import Breadcrumb from '@/components/Breadcrumb'
 import type { Metadata } from 'next'
 import { itunesPara } from '@/lib/tiendas'
+import { decimal } from '@/lib/decimal'
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 
@@ -76,7 +77,7 @@ async function getTrailerKey(id: number, type: 'movie' | 'tv', idioma: Idioma = 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (d.results ?? []).find((v: any) => v.type === 'Trailer' && v.site === 'YouTube')?.key ?? null
     }
-    const r1 = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=es-AR`, { next: { revalidate: 3600 } })
+    const r1 = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`, { next: { revalidate: 3600 } })
     if (r1.ok) {
       const d1 = await r1.json()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -115,13 +116,13 @@ async function getRecommendations(id: number, type: 'movie' | 'tv', idioma: Idio
 export async function metadataSerie(rawId: string, idioma: Idioma): Promise<Metadata> {
   const en = idioma === 'en'
   const id = String(idDeFicha(rawId, n => rutaFicha(idioma, 'tv', n)))
-  const show = await oNoExiste(getTVDetails(Number(id), en ? 'en-US' : undefined))
+  const show = await oNoExiste(getTVDetails(Number(id), idiomaTmdb(idioma)))
   if (!show?.name && !show?.title) notFound()
   {
     const posterUrl = show.poster_path
       ? `https://image.tmdb.org/t/p/w500${show.poster_path}`
       : 'https://www.glynbox.com/logo.png'
-    const title       = show.name ?? show.title ?? (en ? 'Series' : 'Serie')
+    const title       = show.name ?? show.title ?? tr(idioma, 'Serie', 'Série', 'Series')
     const year        = (show.first_air_date ?? '').slice(0, 4)
     // Los mismos pedidos que la página (Data Cache de TMDB y `cache()`): no se piden dos veces.
     const [providers, nota, texto, seo] = await Promise.all([
@@ -132,11 +133,17 @@ export async function metadataSerie(rawId: string, idioma: Idioma): Promise<Meta
     ])
     const ar          = disponibilidad(providers?.results?.AR)
     const us          = disponibilidad(providers?.results?.US)
+    const br          = disponibilidad(providers?.results?.BR)
+    const imagen      = mediaImageUrl('tv', id, 'link', idioma)
     const creador     = (show.created_by ?? [])[0]?.name as string | undefined
     const description = en
       ? descripcionDondeVerEn({
         titulo: title, anio: year || undefined, us, nota, resenas: seo.resenas, sinopsis: texto?.texto,
         autor: creador ? { rol: 'created by', nombre: creador } : null,
+      })
+      : idioma === 'pt' ? descripcionDondeVerPt({
+        titulo: title, anio: year || undefined, br, nota, resenas: seo.resenas, sinopsis: texto?.texto,
+        autor: creador ? { rol: 'criada por', nombre: creador } : null,
       })
       : descripcionDondeVer({
         titulo: title, anio: year || undefined, ar, nota, resenas: seo.resenas, sinopsis: texto?.texto,
@@ -144,7 +151,7 @@ export async function metadataSerie(rawId: string, idioma: Idioma): Promise<Meta
       })
     // Lo mismo que en las películas (ver `app/movie/[id]/ficha.tsx`).
     const fullTitle   = (seo.indexable && tituloPropio({ titulo: title, anio: year || undefined, nota, resenas: seo.resenas, idioma, minNotas: MIN_NOTAS_INDEXABLE }))
-      || (en ? tituloDondeVerEn(title, year || undefined, us) : tituloDondeVer(title, year || undefined, ar))
+      || tr(idioma, tituloDondeVer(title, year || undefined, ar), tituloDondeVerPt(title, year || undefined, br), tituloDondeVerEn(title, year || undefined, us))
     const url         = `https://www.glynbox.com${rutaFicha(idioma, 'tv', id)}`
     return {
       // Sin nada propio de Glynbox: fuera del índice, pero Google sigue los links.
@@ -157,22 +164,22 @@ export async function metadataSerie(rawId: string, idioma: Idioma): Promise<Meta
         // La vista previa de glynbox.com (póster, título, año, puntaje), la
         // misma que genera /api/share. El póster suelto queda de respaldo.
         images:      [
-          { url: mediaImageUrl('tv', id, 'link'), width: 1200, height: 630, alt: title },
+          { url: imagen, width: 1200, height: 630, alt: title },
           { url: posterUrl, width: 500, height: 750, alt: title },
         ],
         url,
         type:        'video.tv_show',
         siteName:    'Glynbox',
-        ...(en && { locale: 'en_US' }),
+        ...(idioma !== 'es' && { locale: en ? 'en_US' : 'pt_BR' }),
       },
       twitter: {
         card:        'summary_large_image',
         title:       `${title} — Glynbox`,
         description,
-        images:      [mediaImageUrl('tv', id, 'link')],
+        images:      [imagen],
       },
-      // Cada versión con su canonical; hreflang sólo si las dos son indexables.
-      alternates: { canonical: url, ...(seo.indexable && seo.otraIndexable && { languages: alternativas('tv', id) }) },
+      // Cada versión con su canonical; hreflang sólo entre las indexables.
+      alternates: { canonical: url, ...(seo.idiomas.length > 0 && { languages: alternativas('tv', id, seo.idiomas) }) },
       itunes: itunesPara(`/tv/${id}`),
     }
   }
@@ -185,10 +192,10 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
   // Todo junto en `oNoExiste`: si la serie no existe, los créditos y las
   // plataformas también dan 404, y cualquiera de ellos puede llegar primero.
   const [show, watchData, externalIds, credits, trailerKey, similar] = await oNoExiste(Promise.all([
-    getTVDetails(numId, en ? 'en-US' : undefined),
+    getTVDetails(numId, idiomaTmdb(idioma)),
     getTVProviders(numId),
     getTVExternalIds(numId),
-    getTVCredits(numId, en ? 'en-US' : undefined),
+    getTVCredits(numId, idiomaTmdb(idioma)),
     getTrailerKey(numId, 'tv', idioma),
     getRecommendations(numId, 'tv', idioma),
   ]))
@@ -206,8 +213,8 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
     resenasIniciales('tv', numId).catch(() => null),
     en ? Promise.resolve(sinopsisEn(show.overview)) : sinopsis('tv', numId, show.overview),
     // Lo que se guarda (favoritos, vistas, historial) va siempre con el título en
-    // castellano, como en el resto del sitio. En inglés, un pedido más (cacheado).
-    en ? getTVDetails(numId).then(s => (s?.name as string) || show.name).catch(() => show.name as string) : Promise.resolve(show.name as string),
+    // castellano, como en el resto del sitio. En los otros, un pedido más (cacheado).
+    idioma !== 'es' ? getTVDetails(numId).then(s => (s?.name as string) || show.name).catch(() => show.name as string) : Promise.resolve(show.name as string),
   ])
 
   const watchedCount = propio?.vistas ?? null
@@ -243,8 +250,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
     ja: 'Japonés', ko: 'Coreano', zh: 'Chino', pt: 'Portugués', ru: 'Ruso',
     ar: 'Árabe', hi: 'Hindi', tr: 'Turco', sv: 'Sueco', da: 'Danés',
   }
-  const idiomaOriginal = (code: string) => (en ? nombreIdioma(code) : LANG_ES[code]) ?? code.toUpperCase()
-  const fmtCount = (n: number) => n >= 1000 ? `${(n/1000).toFixed(1)}K` : String(n)
+  const idiomaOriginal = (code: string) => (idioma === 'es' ? LANG_ES[code] : nombreIdioma(code, idioma)) ?? code.toUpperCase()
 
   // La nota es la de Glynbox (no la de TMDB): ver `lib/datos-estructurados.ts`.
   const jsonLd = [
@@ -256,7 +262,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
       sinopsis: texto?.texto,
       posterPath: show.poster_path,
       inicio: show.first_air_date,
-      generos: (show.genres ?? []).map((g: { name: string }) => g.name),
+      generos: (show.genres ?? []).map((g: { id: number; name: string }) => nombreGeneroFicha(g, idioma)),
       creadores: creators,
       actores: cast,
       temporadas: show.number_of_seasons,
@@ -266,7 +272,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
       // Las mismas que salen escritas en la página (`ReviewsSection`).
       resenas: resenas?.reviews,
     }),
-    migasLD([{ nombre: t.queVer, ruta: '/que-ver' }, { nombre: show.name, ruta: rutaFicha(idioma, 'tv', show.id) }]),
+    migasLD([{ nombre: t.queVer, ruta: conIdioma(idioma, '/que-ver') }, { nombre: show.name, ruta: rutaFicha(idioma, 'tv', show.id) }]),
   ]
 
   return (
@@ -294,7 +300,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
           { label: t.queVer, href: '/que-ver' },
           { label: show.name ?? show.title ?? t.serie },
         ]} />
-        <CambiarIdioma idioma={idioma} otra={rutaFicha(en ? 'es' : 'en', 'tv', show.id)} />
+        <CambiarIdioma />
 
         <div className="flex flex-col md:flex-row gap-6 md:gap-8">
           <div className="shrink-0 flex justify-center md:justify-start">
@@ -325,7 +331,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
               {show.vote_average > 0 && (
                 <span className="flex items-center gap-1">
                   <Star size={14} className="text-yellow-400" fill="currentColor" />
-                  {show.vote_average.toFixed(1)} / 10
+                  {decimal(show.vote_average, idioma, 1)} / 10
                 </span>
               )}
               {show.number_of_seasons > 0 && (
@@ -348,6 +354,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
                     : 'bg-[#FFFD02]/10 text-[#FFFD02]'
                 }`}>
                   {en ? (show.status === 'Returning Series' ? 'Airing' : show.status)
+                    : idioma === 'pt' ? estadoEnPortugues(show.status, 'tv')
                     : show.status === 'Returning Series' ? 'En emisión'
                     : show.status === 'Ended' ? 'Finalizada'
                     : show.status === 'Canceled' ? 'Cancelada'
@@ -364,7 +371,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
                     href={`/generos/${g.id}`}
                     className="text-xs bg-[#1C1C27] hover:bg-zinc-700 text-zinc-300 hover:text-white px-2 py-1 rounded-full transition-colors"
                   >
-                    {g.name}
+                    {nombreGeneroFicha(g, idioma)}
                   </Link>
                 ))}
               </div>
@@ -381,7 +388,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
             {texto && (
               <div className="mb-6">
                 <h2 className="text-lg font-semibold mb-2">{t.sinopsis}</h2>
-                {/* En inglés sólo cuando TMDB no tiene sinopsis en castellano. */}
+                {/* En inglés sólo cuando TMDB no tiene sinopsis en el idioma de la ficha. */}
                 <p className="text-zinc-300 leading-relaxed" lang={texto.ingles ? 'en' : undefined}>{texto.texto}</p>
               </div>
             )}
@@ -399,7 +406,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
                   <div>
                     <p className="text-[#A0A0B0]">{t.pais}</p>
                     <p className="text-white font-medium mt-0.5">
-                      {(show.production_countries as { name: string }[]).slice(0, 2).map(c => c.name).join(', ')}
+                      {(show.production_countries as { iso_3166_1?: string; name: string }[]).slice(0, 2).map(c => nombrePaisProduccion(c, idioma)).join(', ')}
                     </p>
                   </div>
                 )}
@@ -412,7 +419,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
                 {watchedCount != null && watchedCount > 0 && (
                   <div>
                     <p className="text-[#A0A0B0]">{t.enGlynbox}</p>
-                    <p className="text-white font-medium mt-0.5">{t.laVieron(fmtCount(watchedCount))}</p>
+                    <p className="text-white font-medium mt-0.5">{t.laVieron(cantidadCorta(watchedCount, idioma))}</p>
                   </div>
                 )}
               </div>
@@ -463,6 +470,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
               mediaType="tv"
               title={tituloGuardado}
               posterPath={show.poster_path}
+              tituloVisible={idioma === 'pt' ? show.name : undefined}
               ofrecerFrase
             />
           </div>
@@ -475,7 +483,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
           mediaType="tv"
           mediaId={show.id}
           estreno={{ tipo: 'tv', primeraEmision: show.first_air_date ?? null }}
-          hoyServidor={en ? hoyEstadosUnidos() : hoyArgentina()}
+          hoyServidor={hoyDeFicha(idioma)}
         />
         <DondeVer
           titulo={show.name ?? show.title}
@@ -501,11 +509,11 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
             inicial={resenas ? { ...resenas, stats: nota } : undefined}
           />
         </SeriesReviewsBlock>
-        {/* Las guías están en castellano: no van en la ficha en inglés. */}
-        {!en && <GuiasRelacionadas tipo="tv" id={show.id} titulo={show.name ?? show.title} />}
+        {/* Las guías no están en inglés: no van en esa ficha. */}
+        {!en && <GuiasRelacionadas tipo="tv" id={show.id} titulo={show.name ?? show.title} idioma={idioma} />}
         {trailerKey && <TrailerSection videoKey={trailerKey} />}
         <CastCarousel cast={cast} />
-        <CrewSection crew={creators} title={t.creadores} />
+        <CrewSection crew={creators} title={t.creadores} idioma={idioma} />
         {parsedAwards && <AwardsSection awards={parsedAwards} idioma={idioma} />}
         <RatingsSection
           tmdbScore={show.vote_average}

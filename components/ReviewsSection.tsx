@@ -10,9 +10,11 @@ import { sendNotification } from '@/lib/notify'
 import { usePushPrompt } from '@/lib/use-push-prompt'
 import { toast } from 'sonner'
 import { avisoDeLinksEn, esRechazoPorLinks, mensajeSinLinks } from '@/lib/sin-links'
-import { useIdioma } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
 import { FERLAGE_ID, textoDeResena } from '@/lib/ferlage'
+import { conIdioma } from '@/lib/idioma'
 import { RESENA_COMPLETA, RESENA_DESTACADA, esDestacada, lecturasDe, ordenarResenas, type ExtrasResena } from '@/lib/lecturas'
+import { decimal } from '@/lib/decimal'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -23,8 +25,9 @@ interface RawReview extends ExtrasResena {
   id: string; user_id: string; media_id: number; media_type: 'movie' | 'tv'
   title: string; poster_path: string | null; rating: number | null
   body: string | null; recommended: boolean; has_spoiler: boolean; created_at: string
-  /** La traducción al inglés. Sólo se muestra en las de @Ferlageok (`lib/ferlage.ts`). */
+  /** Las traducciones. Sólo se muestran en las de @Ferlageok (`lib/ferlage.ts`). */
   body_en?: string | null
+  body_pt?: string | null
   review_likes: Like[]
 }
 
@@ -53,7 +56,7 @@ interface Props {
 export default function ReviewsSection({ mediaId, mediaType, title, posterPath, inicial }: Props) {
   const supabase = createClient()
   const idioma = useIdioma()
-  const en = idioma === 'en'
+  const t = useTr()
 
   const [reviews, setReviews]               = useState<Review[]>(inicial?.reviews ?? [])
   // Cuántas reseñas tiene el título en total. No es `reviews.length`: la lista
@@ -126,7 +129,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
       // está en el DOM y no hay nada a dónde scrollear. La página propia de la
       // reseña sí la muestra siempre, así que se manda para allá en vez de
       // dejar al visitante mirando una lista donde no está lo que vino a ver.
-      window.location.replace(`/review/${reviewId}`)
+      window.location.replace(conIdioma(idioma, `/review/${reviewId}`))
       return
     }
 
@@ -135,7 +138,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
 
     const timer = setTimeout(() => setHighlightedId(null), 3000)
     return () => clearTimeout(timer)
-  }, [loading, listaCompleta, reviews])
+  }, [loading, listaCompleta, reviews, idioma])
 
   async function loadReviews({ mostrarCarga = true }: { mostrarCarga?: boolean } = {}) {
     if (mostrarCarga) setLoading(true)
@@ -256,7 +259,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
         const { error } = await supabase.from('reviews').update(payload).eq('id', editingId)
         if (error) {
           console.error('[submitReview]', error)
-          toast.error(esRechazoPorLinks(error) ? mensajeSinLinks('resena', idioma) : en ? "Couldn't post your review. Please try again." : 'No se pudo publicar la reseña. Intentá de nuevo.')
+          toast.error(esRechazoPorLinks(error) ? mensajeSinLinks('resena', idioma) : t('No se pudo publicar la reseña. Intentá de nuevo.', 'Não conseguimos publicar a resenha. Tente de novo.', "Couldn't post your review. Please try again."))
           return
         }
       } else {
@@ -267,7 +270,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
           .single()
         if (error) {
           console.error('[submitReview]', error)
-          toast.error(esRechazoPorLinks(error) ? mensajeSinLinks('resena', idioma) : en ? "Couldn't post your review. Please try again." : 'No se pudo publicar la reseña. Intentá de nuevo.')
+          toast.error(esRechazoPorLinks(error) ? mensajeSinLinks('resena', idioma) : t('No se pudo publicar la reseña. Intentá de nuevo.', 'Não conseguimos publicar a resenha. Tente de novo.', "Couldn't post your review. Please try again."))
           return
         }
         reviewId = data?.id ?? null
@@ -299,7 +302,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
         }
       }
 
-      toast.success(en ? (editingId ? 'Review updated' : 'Review posted') : editingId ? 'Reseña actualizada' : 'Reseña publicada')
+      toast.success(editingId ? t('Reseña actualizada', 'Resenha atualizada', 'Review updated') : t('Reseña publicada', 'Resenha publicada', 'Review posted'))
       setShowForm(false)
       setEditingId(null)
       await loadReviews()
@@ -309,11 +312,11 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
   }
 
   async function deleteReview(id: string) {
-    if (!confirm(en ? 'Delete review?' : '¿Eliminar reseña?')) return
+    if (!confirm(t('¿Eliminar reseña?', 'Excluir resenha?', 'Delete review?'))) return
     await supabase.from('reviews').delete().eq('id', id)
     setReviews(prev => prev.filter(r => r.id !== id))
     setTotalReviews(prev => Math.max(0, prev - 1))
-    toast.success(en ? 'Review deleted' : 'Reseña eliminada')
+    toast.success(t('Reseña eliminada', 'Resenha excluída', 'Review deleted'))
   }
 
   async function toggleLike(reviewId: string) {
@@ -349,10 +352,10 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 mb-6 flex items-start gap-5">
           <div className="text-center shrink-0">
             <p className="text-4xl font-bold leading-none" style={{ color: '#FFFD02' }}>
-              {glynboxStats.avg.toFixed(1)}
+              {decimal(glynboxStats.avg, idioma, 1)}
             </p>
             <p className="text-xs text-[#A0A0B0] mt-1">/5</p>
-            <p className="text-[11px] text-zinc-600 mt-0.5">{glynboxStats.count} {en ? (glynboxStats.count === 1 ? 'rating' : 'ratings') : glynboxStats.count === 1 ? 'calificación' : 'calificaciones'}</p>
+            <p className="text-[11px] text-zinc-600 mt-0.5">{glynboxStats.count} {glynboxStats.count === 1 ? t('calificación', 'nota', 'rating') : t('calificaciones', 'notas', 'ratings')}</p>
           </div>
           <div className="flex-1 space-y-1.5">
             {[5, 4, 3, 2, 1].map(star => {
@@ -380,7 +383,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-xl font-bold flex items-center gap-2">
           <MessageSquare size={19} />
-          {en ? 'Reviews' : 'Reseñas'}
+          {t('Reseñas', 'Resenhas', 'Reviews')}
           {totalReviews > 0 && (
             <span className="text-sm font-normal text-[#A0A0B0]">({totalReviews})</span>
           )}
@@ -390,7 +393,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
             onClick={() => openForm(myReview)}
             className="text-sm bg-[#1C1C27] hover:bg-zinc-700 text-zinc-300 hover:text-white px-3 py-1.5 rounded-lg transition-colors"
           >
-            {en ? (myReview ? 'Edit review' : '+ Write a review') : myReview ? 'Editar reseña' : '+ Escribir reseña'}
+            {myReview ? t('Editar reseña', 'Editar resenha', 'Edit review') : t('+ Escribir reseña', '+ Escrever resenha', '+ Write a review')}
           </button>
         )}
       </div>
@@ -401,7 +404,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
           {/* Star selector */}
           {ratingLocked ? (
             <div className="flex items-center gap-1.5 mb-4">
-              <span className="text-sm text-[#A0A0B0] mr-1">{en ? 'Your rating:' : 'Tu calificación:'}</span>
+              <span className="text-sm text-[#A0A0B0] mr-1">{t('Tu calificación:', 'Sua nota:', 'Your rating:')}</span>
               <div className="flex items-center gap-0.5">
                 {[1, 2, 3, 4, 5].map(s => {
                   const fill: 'full' | 'half' | 'empty' =
@@ -409,18 +412,18 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
                   return <StarIcon key={s} fill={fill} size={22} />
                 })}
               </div>
-              <span className="text-sm text-[#A0A0B0] ml-1">{formRating}/5</span>
+              <span className="text-sm text-[#A0A0B0] ml-1">{decimal(formRating, idioma)}/5</span>
               <button
                 type="button"
                 onClick={() => setRatingLocked(false)}
                 className="text-xs text-zinc-500 hover:text-zinc-300 underline ml-2 transition-colors"
               >
-                {en ? 'Change' : 'Cambiar'}
+                {t('Cambiar', 'Mudar', 'Change')}
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-1.5 mb-4">
-              <span className="text-sm text-[#A0A0B0] mr-1">{en ? 'Rating:' : 'Nota:'}</span>
+              <span className="text-sm text-[#A0A0B0] mr-1">{t('Nota:', 'Nota:', 'Rating:')}</span>
               {[1, 2, 3, 4, 5].map(s => {
                 const fill: 'full' | 'half' | 'empty' =
                   displayRating >= s ? 'full' : displayRating >= s - 0.5 ? 'half' : 'empty'
@@ -443,7 +446,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
                   </button>
                 )
               })}
-              {formRating > 0 && <span className="text-sm text-[#A0A0B0] ml-1">{formRating}/5</span>}
+              {formRating > 0 && <span className="text-sm text-[#A0A0B0] ml-1">{decimal(formRating, idioma)}/5</span>}
             </div>
           )}
 
@@ -451,7 +454,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
           <MentionTextarea
             value={formBody}
             onChange={setFormBody}
-            placeholder={en ? 'What did you think? Use @username to mention someone (optional)' : '¿Qué te pareció? Usá @usuario para mencionar a alguien (opcional)'}
+            placeholder={t('¿Qué te pareció? Usá @usuario para mencionar a alguien (opcional)', 'O que você achou? Use @usuario para mencionar alguém (opcional)', 'What did you think? Use @username to mention someone (optional)')}
             rows={4}
             className="w-full bg-zinc-700 border border-zinc-600 focus:border-[#FFFD02] rounded-lg px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none resize-none"
           />
@@ -464,7 +467,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
               onChange={e => setFormHasSpoiler(e.target.checked)}
               className="w-4 h-4 accent-red-500 cursor-pointer"
             />
-            <span className="text-sm text-zinc-300">{en ? '⚠️ This review contains spoilers' : '⚠️ Esta reseña contiene spoilers'}</span>
+            <span className="text-sm text-zinc-300">{t('⚠️ Esta reseña contiene spoilers', '⚠️ Esta resenha contém spoilers', '⚠️ This review contains spoilers')}</span>
           </label>
 
           <div className="flex gap-2 mt-3">
@@ -473,13 +476,13 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
               disabled={formRating === 0 || submitting}
               className="bg-[#FFFD02] hover:bg-[#E5EB00] disabled:opacity-40 disabled:cursor-not-allowed text-black text-sm font-medium px-4 py-2 rounded-lg transition-colors"
             >
-              {en ? (submitting ? 'Saving...' : 'Post review') : submitting ? 'Guardando...' : 'Publicar reseña'}
+              {submitting ? t('Guardando...', 'Salvando...', 'Saving...') : t('Publicar reseña', 'Publicar resenha', 'Post review')}
             </button>
             <button
               onClick={() => { setShowForm(false); setEditingId(null) }}
               className="bg-zinc-700 hover:bg-zinc-600 text-zinc-300 text-sm px-4 py-2 rounded-lg transition-colors"
             >
-              {en ? 'Cancel' : 'Cancelar'}
+              {t('Cancelar', 'Cancelar', 'Cancel')}
             </button>
           </div>
         </div>
@@ -494,9 +497,11 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
         </div>
       ) : reviews.length === 0 ? (
         <p className="text-[#A0A0B0] text-sm text-center py-10">
-          {en
-            ? <>No reviews yet.{currentUserId ? ' Be the first to share your thoughts!' : ''}</>
-            : <>Sin reseñas todavía.{currentUserId ? ' ¡Sé el primero en opinar!' : ''}</>}
+          {t(
+            <>Sin reseñas todavía.{currentUserId ? ' ¡Sé el primero en opinar!' : ''}</>,
+            <>Ainda não há resenhas.{currentUserId ? ' A primeira pode ser a sua!' : ''}</>,
+            <>No reviews yet.{currentUserId ? ' Be the first to share your thoughts!' : ''}</>,
+          )}
         </p>
       ) : (
         <div className="space-y-4">
@@ -514,7 +519,7 @@ export default function ReviewsSection({ mediaId, mediaType, title, posterPath, 
             <ReviewCard
               id={review.id}
               authorId={review.user_id}
-              authorUsername={review.profile.username ?? (en ? 'User' : 'Usuario')}
+              authorUsername={review.profile.username ?? t('Usuario', 'Usuário', 'User')}
               authorDisplayName={review.profile.display_name}
               authorAvatarUrl={review.profile.avatar_url}
               mediaId={review.media_id}

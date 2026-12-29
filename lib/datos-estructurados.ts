@@ -8,13 +8,14 @@
  * modo deslizar, ver `ficha_glynbox`), las mismas que muestra la página.
  */
 
-import { FERLAGE_ID } from '@/lib/ferlage'
+import { textoDeResena } from '@/lib/ferlage'
 import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
+import { conIdioma, rutaFicha, rutaTemporada, tr, type Idioma } from '@/lib/idioma'
 
 const BASE = 'https://www.glynbox.com'
 
-/** El prefijo de las fichas en inglés (`/en/movie/…`); en castellano, nada. */
-const pre = (idioma: 'es' | 'en' | undefined) => (idioma === 'en' ? '/en' : '')
+/** `inLanguage`: en castellano no va, como siempre. */
+const enIdioma = (idioma: Idioma | undefined) => tr(idioma ?? 'es', undefined, 'pt-BR', 'en')
 
 type JsonLd = Record<string, unknown>
 interface Persona { id: number; name: string }
@@ -44,6 +45,7 @@ interface ResenaLD {
   rating: number | null
   body: string | null
   body_en?: string | null
+  body_pt?: string | null
   has_spoiler?: boolean | null
   created_at: string
   profile: { username: string | null; display_name: string | null }
@@ -55,29 +57,28 @@ interface ResenaLD {
  * que la ficha manda escritas en el HTML, con texto y con puntaje, y no las
  * marcadas con spoiler (la página tapa el texto hasta que se toca).
  */
-function resenasLD(resenas: ResenaLD[] | null | undefined, idioma: 'es' | 'en' | undefined): JsonLd[] | undefined {
+function resenasLD(resenas: ResenaLD[] | null | undefined, idioma: Idioma = 'es'): JsonLd[] | undefined {
   const salida = (resenas ?? [])
     .filter(r => r.rating != null && r.rating > 0 && !r.has_spoiler && r.profile.username)
     .map(r => {
-      // La de @Ferlageok, traducida en la ficha en inglés (lo mismo que `textoDeResena`).
-      const enIngles = idioma === 'en' && r.user_id === FERLAGE_ID && !!r.body_en?.trim()
-      const texto = (enIngles ? r.body_en : r.body)?.trim()
+      // La de @Ferlageok, traducida en las fichas en inglés y en portugués.
+      const texto = textoDeResena(r, idioma)?.trim()
       if (!texto) return null
       return limpio({
         '@type': 'Review',
-        author: { '@type': 'Person', name: r.profile.display_name || r.profile.username, url: `${BASE}/usuario/${encodeURIComponent(r.profile.username!)}` },
+        author: { '@type': 'Person', name: r.profile.display_name || r.profile.username, url: `${BASE}${conIdioma(idioma, `/usuario/${encodeURIComponent(r.profile.username!)}`)}` },
         datePublished: r.created_at.slice(0, 10),
         reviewBody: texto,
         reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 0.5 },
-        url: `${BASE}/review/${r.id}`,
+        url: `${BASE}${conIdioma(idioma, `/review/${r.id}`)}`,
       })
     })
     .filter((r): r is JsonLd => r !== null)
   return salida.length ? salida : undefined
 }
 
-const persona = (ruta: 'actor' | 'director') => (p: Persona): JsonLd =>
-  ({ '@type': 'Person', name: p.name, url: `${BASE}/${ruta}/${p.id}` })
+const persona = (ruta: 'actor' | 'director', idioma: Idioma = 'es') => (p: Persona): JsonLd =>
+  ({ '@type': 'Person', name: p.name, url: `${BASE}${conIdioma(idioma, `/${ruta}/${p.id}`)}` })
 
 /** Minutos a duración ISO 8601: 148 → "PT2H28M". */
 function duracion(min: number | null | undefined): string | undefined {
@@ -90,7 +91,7 @@ const poster = (path: string | null | undefined) => (path ? `https://image.tmdb.
 
 export function peliculaLD(o: {
   id: number
-  idioma?: 'es' | 'en'
+  idioma?: Idioma
   titulo: string
   tituloOriginal?: string | null
   sinopsis?: string | null
@@ -109,15 +110,15 @@ export function peliculaLD(o: {
     '@type': 'Movie',
     name: o.titulo,
     alternateName: o.tituloOriginal ?? undefined,
-    url: `${BASE}${pre(o.idioma)}/movie/${o.id}`,
-    inLanguage: o.idioma === 'en' ? 'en' : undefined,
+    url: `${BASE}${rutaFicha(o.idioma ?? 'es', 'movie', o.id)}`,
+    inLanguage: enIdioma(o.idioma),
     description: o.sinopsis ?? undefined,
     image: poster(o.posterPath),
     datePublished: o.estreno || undefined,
     duration: duracion(o.minutos),
     genre: o.generos,
-    director: o.directores.map(persona('director')),
-    actor: o.actores.slice(0, 5).map(persona('actor')),
+    director: o.directores.map(persona('director', o.idioma)),
+    actor: o.actores.slice(0, 5).map(persona('actor', o.idioma)),
     sameAs: o.imdbId ? [`https://www.imdb.com/title/${o.imdbId}/`] : undefined,
     aggregateRating: notaLD(o.nota),
     review: resenasLD(o.resenas, o.idioma),
@@ -126,7 +127,7 @@ export function peliculaLD(o: {
 
 export function serieLD(o: {
   id: number
-  idioma?: 'es' | 'en'
+  idioma?: Idioma
   titulo: string
   tituloOriginal?: string | null
   sinopsis?: string | null
@@ -146,15 +147,15 @@ export function serieLD(o: {
     '@type': 'TVSeries',
     name: o.titulo,
     alternateName: o.tituloOriginal ?? undefined,
-    url: `${BASE}${pre(o.idioma)}/tv/${o.id}`,
-    inLanguage: o.idioma === 'en' ? 'en' : undefined,
+    url: `${BASE}${rutaFicha(o.idioma ?? 'es', 'tv', o.id)}`,
+    inLanguage: enIdioma(o.idioma),
     description: o.sinopsis ?? undefined,
     image: poster(o.posterPath),
     startDate: o.inicio || undefined,
     genre: o.generos,
     // Los creadores no tienen página de director: van sin `url`.
     creator: o.creadores.map(p => ({ '@type': 'Person', name: p.name })),
-    actor: o.actores.slice(0, 5).map(persona('actor')),
+    actor: o.actores.slice(0, 5).map(persona('actor', o.idioma)),
     numberOfSeasons: o.temporadas || undefined,
     numberOfEpisodes: o.episodios || undefined,
     sameAs: o.imdbId ? [`https://www.imdb.com/title/${o.imdbId}/`] : undefined,
@@ -165,7 +166,7 @@ export function serieLD(o: {
 
 export function temporadaLD(o: {
   serieId: number
-  idioma?: 'es' | 'en'
+  idioma?: Idioma
   serie: string
   numero: number
   nombre: string
@@ -179,13 +180,13 @@ export function temporadaLD(o: {
     '@type': 'TVSeason',
     name: o.nombre,
     seasonNumber: o.numero,
-    url: o.idioma === 'en' ? `${BASE}/en/tv/${o.serieId}/season/${o.numero}` : `${BASE}/tv/${o.serieId}/temporada/${o.numero}`,
-    inLanguage: o.idioma === 'en' ? 'en' : undefined,
+    url: `${BASE}${rutaTemporada(o.idioma ?? 'es', o.serieId, o.numero)}`,
+    inLanguage: enIdioma(o.idioma),
     description: o.sinopsis ?? undefined,
     image: poster(o.posterPath),
     startDate: o.inicio || undefined,
     numberOfEpisodes: o.episodios.length || undefined,
-    partOfSeries: { '@type': 'TVSeries', name: o.serie, url: `${BASE}${pre(o.idioma)}/tv/${o.serieId}` },
+    partOfSeries: { '@type': 'TVSeries', name: o.serie, url: `${BASE}${rutaFicha(o.idioma ?? 'es', 'tv', o.serieId)}` },
     episode: o.episodios.map(e => limpio({ '@type': 'TVEpisode', episodeNumber: e.numero, name: e.nombre ?? undefined })),
   })
 }

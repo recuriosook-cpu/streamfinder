@@ -2,7 +2,8 @@
 
 import { memo } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 
 function CarouselCard({
   id, mediaType, posterPath, title, year, voteAverage, providerLogoPath, providerName, inCinemas,
@@ -12,6 +13,7 @@ function CarouselCard({
   providerLogoPath?: string | null; providerName?: string | null
   inCinemas?: boolean
 }) {
+  const t = useTr()
   const href = `/${mediaType}/${id}`
   return (
     <div className="flex-shrink-0 w-36 sm:w-36 carousel-snap group">
@@ -24,7 +26,7 @@ function CarouselCard({
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-[#A0A0B0] text-xs text-center px-2">
-              Sin imagen
+              {t('Sin imagen', 'Sem imagem')}
             </div>
           )}
 
@@ -34,7 +36,7 @@ function CarouselCard({
               className="text-[10px] px-1.5 py-0.5 rounded font-medium"
               style={{ backgroundColor: mediaType === 'movie' ? '#2563eb' : '#7c3aed', color: '#fff' }}
             >
-              {mediaType === 'movie' ? 'Peli' : 'Serie'}
+              {mediaType === 'movie' ? t('Peli', 'Filme') : t('Serie', 'Série')}
             </span>
           </div>
 
@@ -59,17 +61,17 @@ function CarouselCard({
           ) : inCinemas ? (
             <div className="absolute bottom-1.5 right-1.5 flex flex-col items-center gap-0.5 bg-black/80 rounded-md px-1.5 py-1 shadow-lg">
               <span className="text-sm leading-none select-none">🎥</span>
-              <span className="text-[9px] font-bold leading-none" style={{ color: '#FFFD02' }}>Cine</span>
+              <span className="text-[9px] font-bold leading-none" style={{ color: '#FFFD02' }}>{t('Cine', 'Cinema')}</span>
             </div>
           ) : null}
 
           {/* Hover overlay with quick actions */}
           <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-end pb-3 gap-1.5">
             <span className="w-4/5 flex items-center justify-center gap-1 bg-white/20 hover:bg-white/30 text-white text-[10px] font-medium py-1 rounded-full transition-colors">
-              + Para ver
+              {t('+ Para ver', '+ Para ver')}
             </span>
             <span className="w-4/5 flex items-center justify-center gap-1 bg-white/20 hover:bg-white/30 text-white text-[10px] font-medium py-1 rounded-full transition-colors">
-              ♥ Me gusta
+              {t('♥ Me gusta', '♥ Curtir')}
             </span>
           </div>
         </div>

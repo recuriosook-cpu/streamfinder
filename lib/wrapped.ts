@@ -1,9 +1,9 @@
-import type { Idioma } from './idioma'
+import { localeDe, tr, type Idioma } from './idioma'
 
 /**
  * Glynbox Wrapped: el resumen del año de cada usuario, para compartir.
  *
- *   - Página: `/wrapped/[usuario]/[año]` y `/en/wrapped/[usuario]/[año]`
+ *   - Página: `/wrapped/[usuario]/[año]`, y lo mismo con `/en` y `/pt` adelante
  *     (app/wrapped/[usuario]/[anio]/wrapped.tsx).
  *   - Imágenes: `/api/share/wrapped/[usuario]/[año]` (vista previa del link,
  *     o la historia con `?formato=historia`), lib/wrapped-imagen.tsx.
@@ -42,9 +42,9 @@ export function wrappedAbierto(anio: number, ahora: Date = new Date()): boolean 
   return ahora.getTime() >= new Date(`${anio}-${WRAPPED_ABRE}`).getTime()
 }
 
-/** `/wrapped/fer/2026` o `/en/wrapped/fer/2026`. */
+/** `/wrapped/fer/2026`, `/en/wrapped/fer/2026` o `/pt/wrapped/fer/2026`. */
 export function rutaWrapped(idioma: Idioma, usuario: string, anio: number): string {
-  return `${idioma === 'en' ? '/en' : ''}/wrapped/${encodeURIComponent(usuario)}/${anio}`
+  return `${idioma === 'es' ? '' : `/${idioma}`}/wrapped/${encodeURIComponent(usuario)}/${anio}`
 }
 
 /** La imagen: vista previa del link (1200 × 630) o historia (1080 × 1920). */
@@ -53,7 +53,7 @@ export function rutaImagenWrapped(
 ): string {
   const qs = new URLSearchParams()
   if (formato === 'historia') { qs.set('formato', 'historia'); qs.set('jpg', '1') }
-  if (idioma === 'en') qs.set('lang', 'en')
+  if (idioma !== 'es') qs.set('lang', idioma)
   const q = qs.toString()
   return `/api/share/wrapped/${encodeURIComponent(usuario)}/${anio}${q ? `?${q}` : ''}`
 }
@@ -109,6 +109,8 @@ export interface WrappedTarjeta {
   clave: 'genero' | 'puntaje' | 'persona' | 'series' | 'notas' | 'horas' | 'vistas' | 'agregados'
   titulo: string
   valor: string
+  /** Va con la letra de los nombres, más chica y hasta dos renglones. */
+  largo?: boolean
 }
 
 /** Las horas vistas del año; `estimado` si incluye series contadas como una temporada. */
@@ -244,94 +246,124 @@ export function armarPantallas(vista: WrappedVista, historias: WrappedHistorias 
 // ---------------------------------------------------------------------------
 
 export function textosWrapped(idioma: Idioma) {
-  const en = idioma === 'en'
+  const t = <T,>(es: T, pt: T, en: T): T => tr(idioma, es, pt, en)
+  const locale = localeDe(idioma)
   const num = (n: number, dec = 0) =>
-    n.toLocaleString(en ? 'en-US' : 'es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec })
+    n.toLocaleString(locale, { minimumFractionDigits: dec, maximumFractionDigits: dec })
+  /** Singular o plural. */
+  const pl = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios)
   return {
     num,
-    titulo: (anio: number) => (en ? `My ${anio} on Glynbox` : `Mi ${anio} en Glynbox`),
+    titulo: (anio: number) => t(`Mi ${anio} en Glynbox`, `Meu ${anio} no Glynbox`, `My ${anio} on Glynbox`),
     tituloPagina: (nombre: string, anio: number) =>
-      en ? `${nombre}'s ${anio} Glynbox Wrapped` : `Glynbox Wrapped ${anio} de ${nombre}`,
+      t(`Glynbox Wrapped ${anio} de ${nombre}`, `Glynbox Wrapped ${anio} de ${nombre}`, `${nombre}'s ${anio} Glynbox Wrapped`),
     descripcion: (n: number, dice: string, anio: number) =>
-      en ? `${num(n)} ${dice} in ${anio}. How many did you watch?` : `${num(n)} ${dice} en ${anio}. ¿Y vos cuántas viste?`,
-    peliculas: (n: number) => (en ? (n === 1 ? 'movie watched' : 'movies watched') : n === 1 ? 'película vista' : 'películas vistas'),
-    series: (n: number) => (en ? (n === 1 ? 'series watched' : 'series watched') : n === 1 ? 'serie vista' : 'series vistas'),
-    calificados: (n: number) => (en ? (n === 1 ? 'title rated' : 'titles rated') : n === 1 ? 'título calificado' : 'títulos calificados'),
-    agregados: (n: number) => (en ? (n === 1 ? 'title added to Watch later' : 'titles added to Watch later') : n === 1 ? 'título para ver después' : 'títulos para ver después'),
-    ySeries: (n: number) => (en ? `and ${num(n)} ${n === 1 ? 'series' : 'series'}` : `y ${num(n)} ${n === 1 ? 'serie' : 'series'}`),
+      t(
+        `${num(n)} ${dice} en ${anio}. ¿Y vos cuántas viste?`,
+        `${num(n)} ${dice} em ${anio}. E você, quantos viu?`,
+        `${num(n)} ${dice} in ${anio}. How many did you watch?`,
+      ),
+    peliculas: (n: number) =>
+      t(pl(n, 'película vista', 'películas vistas'), pl(n, 'filme visto', 'filmes vistos'), pl(n, 'movie watched', 'movies watched')),
+    series: (n: number) => t(pl(n, 'serie vista', 'series vistas'), pl(n, 'série vista', 'séries vistas'), 'series watched'),
+    calificados: (n: number) =>
+      t(pl(n, 'título calificado', 'títulos calificados'), pl(n, 'título com nota', 'títulos com nota'), pl(n, 'title rated', 'titles rated')),
+    agregados: (n: number) =>
+      t(
+        pl(n, 'título para ver después', 'títulos para ver después'),
+        pl(n, 'título para ver depois', 'títulos para ver depois'),
+        pl(n, 'title added to Watch later', 'titles added to Watch later'),
+      ),
+    ySeries: (n: number) =>
+      t(`y ${num(n)} ${pl(n, 'serie', 'series')}`, `e ${num(n)} ${pl(n, 'série', 'séries')}`, `and ${num(n)} series`),
     tarjeta: {
-      genero: en ? 'Top genre' : 'Género favorito',
-      puntaje: en ? 'Average rating' : 'Puntaje promedio',
-      series: en ? 'Series' : 'Series',
-      notas: en ? 'Ratings given' : 'Calificaciones',
-      vistas: en ? 'Watched' : 'Vistas',
-      agregados: en ? 'Watch later' : 'Para ver después',
-      horas: en ? 'Hours watched' : 'Horas vistas',
+      genero: t('Género favorito', 'Gênero favorito', 'Top genre'),
+      puntaje: t('Puntaje promedio', 'Nota média', 'Average rating'),
+      series: t('Series', 'Séries', 'Series'),
+      notas: t('Calificaciones', 'Notas', 'Ratings given'),
+      vistas: t('Vistas', 'Vistos', 'Watched'),
+      agregados: t('Para ver después', 'Para ver depois', 'Watch later'),
+      horas: t('Horas vistas', 'Horas vistas', 'Hours watched'),
       // Incluye series sin episodios marcados, contadas como una temporada.
-      horasEstimado: en ? 'Hours watched (est.)' : 'Horas vistas (estimado)',
-      director: en ? 'Top director' : 'Director más visto',
-      actor: en ? 'Top actor' : 'Actor más visto',
-      actriz: en ? 'Top actress' : 'Actriz más vista',
+      horasEstimado: t('Horas vistas (estimado)', 'Horas vistas (estimativa)', 'Hours watched (est.)'),
+      director: t('Director más visto', 'Diretor mais visto', 'Top director'),
+      actor: t('Actor más visto', 'Ator mais visto', 'Top actor'),
+      actriz: t('Actriz más vista', 'Atriz mais vista', 'Top actress'),
     },
-    favoritas: en ? 'Favorites of the year' : 'Favoritas del año',
-    peor: en ? 'Liked it least' : 'La que menos me gustó',
-    pie: en ? 'How many did you watch?' : '¿Y vos cuántas viste?',
+    favoritas: t('Favoritas del año', 'Favoritos do ano', 'Favorites of the year'),
+    peor: t('La que menos me gustó', 'O que menos gostei', 'Liked it least'),
+    pie: t('¿Y vos cuántas viste?', 'E você, quantos viu?', 'How many did you watch?'),
     historias: {
-      intro: (usuario: string, anio: number) => (en ? `@${usuario}'s ${anio} on Glynbox` : `El ${anio} de @${usuario} en Glynbox`),
-      introAyuda: en ? 'Tap to go forward · hold to pause' : 'Tocá para avanzar · mantené apretado para pausar',
-      horasAntes: (usuario: string) => (en ? `@${usuario} spent` : `@${usuario} pasó`),
-      horas: (n: number) => (en ? (n === 1 ? 'hour' : 'hours') : n === 1 ? 'hora' : 'horas'),
-      horasDespues: en ? 'watching movies and series' : 'mirando películas y series',
+      /** Cómo se llama cada pantalla para el lector de pantalla. */
+      rol: t('historia', 'história', 'story'),
+      intro: (usuario: string, anio: number) =>
+        t(`El ${anio} de @${usuario} en Glynbox`, `O ${anio} de @${usuario} no Glynbox`, `@${usuario}'s ${anio} on Glynbox`),
+      introAyuda: t(
+        'Tocá para avanzar · mantené apretado para pausar',
+        'Toque para avançar · segure para pausar',
+        'Tap to go forward · hold to pause',
+      ),
+      horasAntes: (usuario: string) => t(`@${usuario} pasó`, `@${usuario} passou`, `@${usuario} spent`),
+      horas: (n: number) => t(pl(n, 'hora', 'horas'), pl(n, 'hora', 'horas'), pl(n, 'hour', 'hours')),
+      horasDespues: t('mirando películas y series', 'vendo filmes e séries', 'watching movies and series'),
       horasEstimado: (n: number) =>
-        en
-          ? `Estimated: includes ${num(n)} series counted as one season each.`
-          : `Estimado: incluye ${num(n)} ${n === 1 ? 'serie contada' : 'series contadas'} como una temporada cada una.`,
-      cantidadAntes: (usuario: string) => (en ? `@${usuario} watched` : `@${usuario} vio`),
-      peliculas: (n: number) => (en ? (n === 1 ? 'movie' : 'movies') : n === 1 ? 'película' : 'películas'),
-      series: (n: number) => (en ? 'series' : n === 1 ? 'serie' : 'series'),
-      ySeries: (n: number) => (en ? `and ${num(n)} series` : `y ${num(n)} ${n === 1 ? 'serie' : 'series'}`),
-      genero: en ? 'Top genre of the year' : 'El género del año',
+        t(
+          `Estimado: incluye ${num(n)} ${pl(n, 'serie contada', 'series contadas')} como una temporada cada una.`,
+          `Estimativa: inclui ${num(n)} ${pl(n, 'série contada', 'séries contadas')} como uma temporada cada.`,
+          `Estimated: includes ${num(n)} series counted as one season each.`,
+        ),
+      cantidadAntes: (usuario: string) => t(`@${usuario} vio`, `@${usuario} viu`, `@${usuario} watched`),
+      peliculas: (n: number) => t(pl(n, 'película', 'películas'), pl(n, 'filme', 'filmes'), pl(n, 'movie', 'movies')),
+      series: (n: number) => t(pl(n, 'serie', 'series'), pl(n, 'série', 'séries'), 'series'),
+      ySeries: (n: number) =>
+        t(`y ${num(n)} ${pl(n, 'serie', 'series')}`, `e ${num(n)} ${pl(n, 'série', 'séries')}`, `and ${num(n)} series`),
+      genero: t('El género del año', 'O gênero do ano', 'Top genre of the year'),
       persona: {
-        actor: en ? 'Most watched actor' : 'El actor que más vio',
-        actriz: en ? 'Most watched actress' : 'La actriz que más vio',
-        director: en ? 'Most watched director' : 'El director que más vio',
+        actor: t('El actor que más vio', 'O ator que mais viu', 'Most watched actor'),
+        actriz: t('La actriz que más vio', 'A atriz que mais viu', 'Most watched actress'),
+        director: t('El director que más vio', 'O diretor que mais viu', 'Most watched director'),
       },
       enTitulos: (n: number, rol: 'actor' | 'actriz' | 'director') =>
         rol === 'director'
-          ? (en ? `in ${num(n)} movies` : `en ${num(n)} películas`)
-          : (en ? `in ${num(n)} titles` : `en ${num(n)} títulos`),
-      extremos: en ? 'Best and worst of the year' : 'Lo mejor y lo peor del año',
-      mejor: en ? 'Best' : 'La mejor',
-      peor: en ? 'Worst' : 'La peor',
-      mes: en ? 'Busiest month' : 'Su mes más cinéfilo',
+          ? t(`en ${num(n)} películas`, `em ${num(n)} filmes`, `in ${num(n)} movies`)
+          : t(`en ${num(n)} títulos`, `em ${num(n)} títulos`, `in ${num(n)} titles`),
+      extremos: t('Lo mejor y lo peor del año', 'O melhor e o pior do ano', 'Best and worst of the year'),
+      mejor: t('La mejor', 'O melhor', 'Best'),
+      peor: t('La peor', 'O pior', 'Worst'),
+      mes: t('Su mes más cinéfilo', 'O mês mais cinéfilo', 'Busiest month'),
       nombreMes: (mes: number) => {
-        const s = new Date(Date.UTC(2000, mes - 1, 15)).toLocaleString(en ? 'en-US' : 'es-AR', { month: 'long', timeZone: 'UTC' })
+        const s = new Date(Date.UTC(2000, mes - 1, 15)).toLocaleString(locale, { month: 'long', timeZone: 'UTC' })
         return s.charAt(0).toUpperCase() + s.slice(1)
       },
-      mesCantidad: (n: number) => (en ? `${num(n)} titles and episodes` : `${num(n)} títulos y episodios`),
+      mesCantidad: (n: number) =>
+        t(`${num(n)} títulos y episodios`, `${num(n)} títulos e episódios`, `${num(n)} titles and episodes`),
       // "Viste más que el X % de los usuarios de Glynbox".
-      comunidadAntes: en ? 'You watched more than' : 'Viste más que el',
-      comunidad: (masQue: number) => (en ? `${num(masQue)}%` : `${num(masQue)} %`),
-      comunidadDespues: en ? 'of Glynbox users' : 'de los usuarios de Glynbox',
-      anterior: en ? 'Previous' : 'Anterior',
-      siguiente: en ? 'Next' : 'Siguiente',
-      pausar: en ? 'Pause' : 'Pausar',
-      seguir: en ? 'Play' : 'Seguir',
-      deNuevo: en ? 'Watch again' : 'Ver de nuevo',
+      comunidadAntes: t('Viste más que el', 'Você viu mais que', 'You watched more than'),
+      comunidad: (masQue: number) => t(`${num(masQue)} %`, `${num(masQue)}%`, `${num(masQue)}%`),
+      comunidadDespues: t('de los usuarios de Glynbox', 'dos usuários do Glynbox', 'of Glynbox users'),
+      anterior: t('Anterior', 'Anterior', 'Previous'),
+      siguiente: t('Siguiente', 'Próxima', 'Next'),
+      pausar: t('Pausar', 'Pausar', 'Pause'),
+      seguir: t('Seguir', 'Continuar', 'Play'),
+      deNuevo: t('Ver de nuevo', 'Ver de novo', 'Watch again'),
     },
-    descargar: en ? 'Get Glynbox and make yours' : 'Descargá Glynbox y armá el tuyo',
-    historia: en ? 'Download for stories' : 'Descargar para historias',
-    verPerfil: en ? 'See profile' : 'Ver perfil',
+    descargar: t('Descargá Glynbox y armá el tuyo', 'Baixe o Glynbox e monte o seu', 'Get Glynbox and make yours'),
+    historia: t('Descargar para historias', 'Baixar para os stories', 'Download for stories'),
+    verPerfil: t('Ver perfil', 'Ver perfil', 'See profile'),
     sinWrapped: {
-      titulo: (anio: number) => (en ? `No ${anio} Wrapped yet` : `Todavía no hay Wrapped ${anio}`),
+      titulo: (anio: number) => t(`Todavía no hay Wrapped ${anio}`, `Ainda não há Wrapped ${anio}`, `No ${anio} Wrapped yet`),
       texto: (usuario: string, total: number, anio: number) =>
-        en
-          ? `@${usuario} has ${num(total)} of the ${WRAPPED_MINIMO} movies or series needed for ${anio}. The Wrapped is built from what you watch, rate or add to Watch later during the year.`
-          : `@${usuario} tiene ${num(total)} de las ${WRAPPED_MINIMO} películas o series que hacen falta en ${anio}. El Wrapped se arma con lo que ves, calificás o agregás a "Ver después" durante el año.`,
-      invitacion: en
-        ? 'Is it yours? Mark or rate what you watched on Glynbox and come back: it updates on its own.'
-        : '¿Es tuyo? Marcá o calificá en Glynbox lo que viste y volvé: se actualiza solo.',
-      boton: en ? 'Mark what I watched' : 'Marcar lo que vi',
+        t(
+          `@${usuario} tiene ${num(total)} de las ${WRAPPED_MINIMO} películas o series que hacen falta en ${anio}. El Wrapped se arma con lo que ves, calificás o agregás a "Ver después" durante el año.`,
+          `@${usuario} tem ${num(total)} dos ${WRAPPED_MINIMO} filmes ou séries necessários em ${anio}. O Wrapped é montado com o que cada pessoa vê, dá nota ou adiciona ao "Ver depois" durante o ano.`,
+          `@${usuario} has ${num(total)} of the ${WRAPPED_MINIMO} movies or series needed for ${anio}. The Wrapped is built from what you watch, rate or add to Watch later during the year.`,
+        ),
+      invitacion: t(
+        '¿Es tuyo? Marcá o calificá en Glynbox lo que viste y volvé: se actualiza solo.',
+        'É seu? Marque ou dê nota no Glynbox ao que você viu e volte: ele se atualiza sozinho.',
+        'Is it yours? Mark or rate what you watched on Glynbox and come back: it updates on its own.',
+      ),
+      boton: t('Marcar lo que vi', 'Marcar o que eu vi', 'Mark what I watched'),
     },
   }
 }
@@ -356,7 +388,13 @@ export function armarTarjetas(
         ? { clave: 'persona', titulo: t.tarjeta.actriz, valor: h.actriz.nombre }
         : null
   const todas: (WrappedTarjeta | null)[] = [
-    extra.genero ? { clave: 'genero', titulo: t.tarjeta.genero, valor: extra.genero } : null,
+    extra.genero
+      ? {
+          clave: 'genero', titulo: t.tarjeta.genero, valor: extra.genero,
+          // "Ficção científica" no entra en un renglón.
+          ...(idioma === 'pt' && extra.genero.length > 15 && { largo: true }),
+        }
+      : null,
     horas && horas.horas > 0
       ? { clave: 'horas', titulo: horas.estimado ? t.tarjeta.horasEstimado : t.tarjeta.horas, valor: `${t.num(horas.horas)} h` }
       : null,

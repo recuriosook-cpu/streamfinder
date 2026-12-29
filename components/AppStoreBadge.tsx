@@ -1,5 +1,6 @@
 'use client'
 
+import { useTr } from '@/components/useIdioma'
 import { appStoreUrl, type MarcaTienda } from '@/lib/tiendas'
 
 /**
@@ -18,6 +19,9 @@ import { appStoreUrl, type MarcaTienda } from '@/lib/tiendas'
  *   - **Espacio libre de un cuarto del alto** alrededor. El SVG de Apple, a
  *     diferencia del PNG de Google, no lo trae adentro, así que lo pone el
  *     padding del link.
+ *
+ * En portugués, hasta bajar el badge oficial en ese idioma, va este mismo
+ * dibujo con el nombre accesible en portugués.
  *
  * El tracking es del que lo usa, igual que en el de Google: mismo badge, y
  * cada contexto registra su propio evento. Lo que sí hace siempre es el flush
@@ -39,12 +43,13 @@ export interface AppStoreBadgeProps {
 }
 
 export function AppStoreBadge({ alto, onClick, marca, href }: AppStoreBadgeProps) {
+  const t = useTr()
   return (
     <a
       href={href ?? appStoreUrl(marca)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Descárgalo en el App Store"
+      aria-label={t('Descárgalo en el App Store', 'Baixar na App Store')}
       onClick={onClick}
       className="inline-block transition-opacity hover:opacity-85"
       style={{ padding: `${alto / 4}px` }}
@@ -52,7 +57,7 @@ export function AppStoreBadge({ alto, onClick, marca, href }: AppStoreBadgeProps
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/app-store-badge.svg"
-        alt="Descárgalo en el App Store"
+        alt={t('Descárgalo en el App Store', 'Baixar na App Store')}
         width={BADGE_W}
         height={BADGE_H}
         style={{ height: `${alto}px`, width: 'auto', display: 'block' }}

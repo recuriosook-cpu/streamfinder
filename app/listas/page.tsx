@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { Search, Plus, Heart, Tag, Film } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import VerifiedBadge from '@/components/VerifiedBadge'
+import { useTr } from '@/components/useIdioma'
 
 interface ListCard {
   id: string; title: string; description: string | null; tags: string[]
@@ -18,6 +19,7 @@ interface ListCard {
 
 export default function ListasPage() {
   const supabase = useRef(createClient()).current
+  const t = useTr()
   const [tab, setTab] = useState<'popular' | 'recent'>('popular')
   const [lists, setLists] = useState<ListCard[]>([])
   const [loading, setLoading] = useState(true)
@@ -89,12 +91,12 @@ export default function ListasPage() {
         {isLoggedIn ? (
           <Link href="/listas/nueva"
             className="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-black bg-[#FFFD02] hover:bg-[#E5EB00] transition-colors">
-            <Plus size={16} /> Crear lista
+            <Plus size={16} /> {t('Crear lista', 'Criar lista')}
           </Link>
         ) : (
           <Link href="/auth"
             className="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-[#FFFD02] border border-[#FFFD02]/40 hover:bg-[#FFFD02]/10 transition-colors">
-            <Plus size={16} /> Iniciá sesión para crear
+            <Plus size={16} /> {t('Iniciá sesión para crear', 'Entre para criar')}
           </Link>
         )}
       </div>
@@ -105,17 +107,17 @@ export default function ListasPage() {
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Buscar por título o tag..."
+          placeholder={t('Buscar por título o tag...', 'Buscar por título ou tag...')}
           className="bg-transparent text-sm text-white placeholder-zinc-600 outline-none flex-1"
         />
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 mb-6 bg-[#13131A] border border-[#2A2A3A] rounded-xl p-1 w-fit">
-        {(['popular', 'recent'] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium rounded-lg transition-all ${tab === t ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'}`}>
-            {t === 'popular' ? '🔥 Populares' : '🕐 Recientes'}
+        {(['popular', 'recent'] as const).map(cual => (
+          <button key={cual} onClick={() => setTab(cual)}
+            className={`px-4 py-2 text-sm font-medium rounded-lg transition-all ${tab === cual ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'}`}>
+            {cual === 'popular' ? t('🔥 Populares', '🔥 Populares') : t('🕐 Recientes', '🕐 Recentes')}
           </button>
         ))}
       </div>
@@ -129,7 +131,7 @@ export default function ListasPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-[#A0A0B0]">
-          {search ? 'Sin resultados.' : 'No hay listas públicas todavía.'}
+          {search ? t('Sin resultados.', 'Sem resultados.') : t('No hay listas públicas todavía.', 'Ainda não há listas públicas.')}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -175,7 +177,7 @@ export default function ListasPage() {
                 <span>{l.itemCount} {l.itemCount === 1 ? 'título' : 'títulos'}</span>
                 <div className="flex items-center gap-3">
                   <span className="flex items-center gap-1"><Heart size={11} /> {l.likeCount}</span>
-                  <span className="flex items-center gap-1">@{l.author?.username ?? 'usuario'}<VerifiedBadge userId={l.user_id} size={11} /></span>
+                  <span className="flex items-center gap-1">@{l.author?.username ?? t('usuario', 'usuário')}<VerifiedBadge userId={l.user_id} size={11} /></span>
                 </div>
               </div>
             </Link>

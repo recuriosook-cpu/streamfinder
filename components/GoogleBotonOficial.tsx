@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { useIdioma } from '@/components/useIdioma'
+import { recordarVuelta } from '@/lib/idioma-elegido'
 
 /**
  * "Continuar con Google" con el botón oficial de Google Identity Services.
@@ -92,6 +94,7 @@ type Props = {
 }
 
 export default function GoogleBotonOficial({ supabase, modo, onInicio, onError, fallback }: Props) {
+  const idioma = useIdioma()
   const ref = useRef<HTMLDivElement>(null)
   const [estado, setEstado] = useState<'cargando' | 'listo' | 'sin_boton'>(CLIENT_ID ? 'cargando' : 'sin_boton')
   // Los handlers cambian en cada render del padre; el botón se dibuja una vez.
@@ -128,6 +131,8 @@ export default function GoogleBotonOficial({ supabase, modo, onInicio, onError, 
               console.error('[google] signInWithIdToken:', error.message)
               return handlers.current.onError('supabase')
             }
+            // El callback lee la cookie para volver a `/pt`.
+            recordarVuelta(idioma)
             window.location.assign('/auth/callback')
           },
         })
@@ -142,7 +147,7 @@ export default function GoogleBotonOficial({ supabase, modo, onInicio, onError, 
           text: modo === 'register' ? 'signup_with' : 'continue_with',
           logo_alignment: 'center',
           width: ancho,
-          locale: 'es',
+          locale: idioma === 'pt' ? 'pt-BR' : 'es',
         })
         setEstado('listo')
       } catch (err) {
@@ -154,7 +159,7 @@ export default function GoogleBotonOficial({ supabase, modo, onInicio, onError, 
     return () => {
       cancelado = true
     }
-  }, [supabase, modo])
+  }, [supabase, modo, idioma])
 
   if (estado === 'sin_boton') return <>{fallback}</>
 

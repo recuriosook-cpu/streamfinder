@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { rutaWrapped, wrappedAbierto } from '@/lib/wrapped'
+import { useTr } from '@/components/useIdioma'
 
 /**
  * "Tu 2026 en Glynbox": el cartel de arriba del inicio que abre el Wrapped
@@ -13,6 +14,7 @@ import { rutaWrapped, wrappedAbierto } from '@/lib/wrapped'
  * condiciones que la página; supabase-wrapped-para-todos-2026-11.sql).
  */
 export default function CartelWrapped({ userId }: { userId: string | null | undefined }) {
+  const t = useTr()
   const [cartel, setCartel] = useState<{ usuario: string; anio: number } | null>(null)
 
   useEffect(() => {
@@ -42,8 +44,8 @@ export default function CartelWrapped({ userId }: { userId: string | null | unde
       >
         <span className="text-3xl sm:text-4xl shrink-0" aria-hidden>🎬</span>
         <span className="flex-1 min-w-0">
-          <span className="block text-lg sm:text-2xl font-extrabold leading-tight">Tu {anio} en Glynbox</span>
-          <span className="block text-sm sm:text-base font-medium opacity-80">Mirá tu resumen</span>
+          <span className="block text-lg sm:text-2xl font-extrabold leading-tight">{t(<>Tu {anio} en Glynbox</>, <>Seu {anio} no Glynbox</>)}</span>
+          <span className="block text-sm sm:text-base font-medium opacity-80">{t('Mirá tu resumen', 'Veja seu resumo')}</span>
         </span>
         <ChevronRight size={28} className="shrink-0 transition-transform group-hover:translate-x-1" />
       </Link>

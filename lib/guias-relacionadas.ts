@@ -1,4 +1,5 @@
 import { getAllGuides, type GuideFrontmatter } from '@/lib/guides'
+import type { Idioma } from '@/lib/idioma'
 
 /**
  * Las guías que nombran un título, para la ficha.
@@ -9,11 +10,13 @@ import { getAllGuides, type GuideFrontmatter } from '@/lib/guides'
  * son dinámicas y leen el disco en runtime.
  */
 
-let indice: { guias: GuideFrontmatter[]; porTitulo: Map<string, GuideFrontmatter[]> } | null = null
+type Indice = { guias: GuideFrontmatter[]; porTitulo: Map<string, GuideFrontmatter[]> }
+const indices = new Map<Idioma, Indice>()
 
-function armarIndice() {
-  if (indice) return indice
-  const guias = getAllGuides()
+function armarIndice(idioma: Idioma): Indice {
+  const guardado = indices.get(idioma)
+  if (guardado) return guardado
+  const guias = getAllGuides(idioma)
   const porTitulo = new Map<string, GuideFrontmatter[]>()
   for (const g of guias) {
     for (const m of g.movies ?? []) {
@@ -23,7 +26,8 @@ function armarIndice() {
       porTitulo.set(clave, lista)
     }
   }
-  indice = { guias, porTitulo }
+  const indice = { guias, porTitulo }
+  indices.set(idioma, indice)
   return indice
 }
 
@@ -35,10 +39,11 @@ function armarIndice() {
 export function guiasDeTitulo(
   tipo: 'movie' | 'tv',
   id: number,
+  idioma: Idioma = 'es',
   cuantas = 3,
 ): { relacionadas: GuideFrontmatter[]; otras: GuideFrontmatter[] } {
   try {
-    const { guias, porTitulo } = armarIndice()
+    const { guias, porTitulo } = armarIndice(idioma)
     const relacionadas = (porTitulo.get(`${tipo}:${id}`) ?? []).slice(0, cuantas)
     return { relacionadas, otras: relacionadas.length ? [] : guias.slice(0, cuantas) }
   } catch {

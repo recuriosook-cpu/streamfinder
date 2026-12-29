@@ -253,10 +253,12 @@ const PISO_TMDB = 0.5
 /**
  * Una fila del índice con la forma de TMDB. El índice guarda el título y la
  * sinopsis en castellano: en inglés va el título original (en el cine y las
- * series que se buscan, casi siempre el inglés) y sin sinopsis.
+ * series que se buscan, casi siempre el inglés) y sin sinopsis. En portugués,
+ * lo mismo, salvo que el original esté en otro alfabeto.
  */
-function desdeIndice(f: FilaIndice, idioma: 'es' | 'en'): FilaBusqueda {
-  const titulo = idioma === 'en' ? (f.original_title || f.title) : f.title
+function desdeIndice(f: FilaIndice, idioma: 'es' | 'en' | 'pt'): FilaBusqueda {
+  const latino = /^[\u0000-\u024F\u1E00-\u1EFF\u2000-\u2BFF]*$/.test(f.original_title ?? '')
+  const titulo = idioma === 'en' || (idioma === 'pt' && latino) ? (f.original_title || f.title) : f.title
   const comun = {
     id: f.tmdb_id,
     media_type: f.media_type,
@@ -264,7 +266,7 @@ function desdeIndice(f: FilaIndice, idioma: 'es' | 'en'): FilaBusqueda {
     vote_average: f.vote_average ?? 0,
     vote_count: f.vote_count,
     popularity: f.popularity ?? 0,
-    overview: idioma === 'en' ? '' : (f.overview ?? ''),
+    overview: idioma !== 'es' ? '' : (f.overview ?? ''),
   }
   return f.media_type === 'movie'
     ? { ...comun, title: titulo, original_title: f.original_title, release_date: f.release_date ?? '' }
@@ -288,7 +290,7 @@ export function combinarResultados(
   page: number,
   tmdb: PaginaTmdb,
   indice: FilaIndice[],
-  idioma: 'es' | 'en' = 'es',
+  idioma: 'es' | 'en' | 'pt' = 'es',
 ): ResultadoBusqueda {
   const nombresIndice = new Map(indice.map(f => [`${f.media_type}:${f.tmdb_id}`, f.names]))
   const candidatos = new Map<string, { fila: FilaBusqueda; texto: number; puntaje: number }>()

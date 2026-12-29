@@ -1,12 +1,13 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { DEFAULT_COUNTRY } from '@/lib/countries'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useIdioma, useTr } from '@/components/useIdioma'
 import { Film, Tv, LayoutGrid, Star } from 'lucide-react'
-import { GENRE_NAMES, GENRE_EMOJIS } from './genre-constants'
+import { nombreGenero, GENRE_EMOJIS } from './genre-constants'
 import { useCountry } from '@/context/CountryContext'
+import { idiomaTmdb, paisDeFicha } from '@/lib/idioma'
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 const TMDB = 'https://api.themoviedb.org/3'
@@ -20,7 +21,7 @@ export interface MediaItem {
   type: 'movie' | 'tv'
 }
 
-/** La primera página de películas y series, armada en el servidor (`page.tsx`) con Argentina. */
+/** La primera página de películas y series, armada en el servidor con Argentina (en portugués, con Brasil). */
 export interface InicialGenero { movies: MediaItem[]; tvShows: MediaItem[] }
 
 type Filter = 'all' | 'movie' | 'tv'
@@ -80,7 +81,10 @@ function MediaCard({ item }: { item: MediaItem }) {
 }
 
 export default function GenreClient({ genreId, inicial }: { genreId: number; inicial?: InicialGenero }) {
-  const genreName = GENRE_NAMES[genreId] ?? 'Género'
+  const idioma = useIdioma()
+  const t = useTr()
+  const lenguaje = idiomaTmdb(idioma)
+  const genreName = nombreGenero(genreId, idioma) || t('Género', 'Gênero')
   const emoji = GENRE_EMOJIS[genreId] ?? '🎬'
 
   const [filter, setFilter] = useState<Filter>('all')
@@ -94,14 +98,14 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
   const [loadingMore, setLoadingMore] = useState(false)
 
   const { country } = useCountry()
-  // Lo del servidor ya es la primera página de Argentina: no se vuelve a pedir
+  // Lo del servidor ya es la primera página de ese país: no se vuelve a pedir
   // (ni se muestra el esqueleto) salvo que el país sea otro.
   const usarInicial = useRef(!!inicial)
 
   const fetchMovies = useCallback(async (page: number) => {
     if (!TMDB_KEY) return
     const res = await fetch(
-      `${TMDB}/discover/movie?api_key=${TMDB_KEY}&with_genres=${genreId}&language=es-AR&region=${country}&sort_by=popularity.desc&vote_count.gte=50&page=${page}`
+      `${TMDB}/discover/movie?api_key=${TMDB_KEY}&with_genres=${genreId}&language=${lenguaje}&region=${country}&sort_by=popularity.desc&vote_count.gte=50&page=${page}`
     )
     if (!res.ok) return
     const data = await res.json()
@@ -117,12 +121,12 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
     setMovies(prev => page === 1 ? items : [...prev, ...items.filter(m => !prev.find(p => p.id === m.id))])
     setMovieHasMore(data.page < data.total_pages && data.page < 5)
     setMoviePage(data.page)
-  }, [genreId, country])
+  }, [genreId, country, lenguaje])
 
   const fetchTV = useCallback(async (page: number) => {
     if (!TMDB_KEY) return
     const res = await fetch(
-      `${TMDB}/discover/tv?api_key=${TMDB_KEY}&with_genres=${genreId}&language=es-AR&sort_by=popularity.desc&vote_count.gte=20&page=${page}`
+      `${TMDB}/discover/tv?api_key=${TMDB_KEY}&with_genres=${genreId}&language=${lenguaje}&sort_by=popularity.desc&vote_count.gte=20&page=${page}`
     )
     if (!res.ok) return
     const data = await res.json()
@@ -138,12 +142,12 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
     setTvShows(prev => page === 1 ? items : [...prev, ...items.filter(t => !prev.find(p => p.id === t.id))])
     setTvHasMore(data.page < data.total_pages && data.page < 5)
     setTvPage(data.page)
-  }, [genreId])
+  }, [genreId, lenguaje])
 
   useEffect(() => {
     if (usarInicial.current) {
       usarInicial.current = false
-      if (country === DEFAULT_COUNTRY) return
+      if (country === paisDeFicha(idioma)) return
     }
     setLoading(true)
     Promise.all([fetchMovies(1), fetchTV(1)]).finally(() => setLoading(false))
@@ -176,9 +180,9 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
   const hasMore = filter === 'movie' ? movieHasMore : filter === 'tv' ? tvHasMore : (movieHasMore || tvHasMore)
 
   const tabs: { key: Filter; label: string; icon: React.ReactNode; count: number }[] = [
-    { key: 'all',   label: 'Todo',      icon: <LayoutGrid size={14} />, count: movies.length + tvShows.length },
-    { key: 'movie', label: 'Películas', icon: <Film size={14} />,       count: movies.length },
-    { key: 'tv',    label: 'Series',    icon: <Tv size={14} />,         count: tvShows.length },
+    { key: 'all',   label: t('Todo', 'Tudo'),      icon: <LayoutGrid size={14} />, count: movies.length + tvShows.length },
+    { key: 'movie', label: t('Películas', 'Filmes'), icon: <Film size={14} />,       count: movies.length },
+    { key: 'tv',    label: t('Series', 'Séries'),    icon: <Tv size={14} />,         count: tvShows.length },
   ]
 
   return (
@@ -187,7 +191,7 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
       <div className="border-b border-[#1C1C27]">
         <div className="max-w-7xl mx-auto px-4 py-10">
           <Link href="/que-ver" className="inline-flex items-center gap-1.5 text-xs text-[#A0A0B0] hover:text-white transition-colors mb-5">
-            ← Volver a Qué Ver
+            {t('← Volver a Qué Ver', '← Voltar para O que ver')}
           </Link>
           <div className="flex items-center gap-4">
             <div
@@ -197,13 +201,13 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
               {emoji}
             </div>
             <div>
-              <p className="text-xs font-semibold text-[#FFFD02] uppercase tracking-widest mb-1">Género</p>
+              <p className="text-xs font-semibold text-[#FFFD02] uppercase tracking-widest mb-1">{t('Género', 'Gênero')}</p>
               <h1 className="text-3xl sm:text-4xl font-bold text-white">{genreName}</h1>
               {!loading && (
                 <p className="text-sm text-[#A0A0B0] mt-1">
                   {movies.length + tvShows.length > 0
-                    ? `${movies.length} películas · ${tvShows.length} series`
-                    : 'Sin resultados'}
+                    ? `${movies.length} ${t('películas', 'filmes')} · ${tvShows.length} ${t('series', 'séries')}`
+                    : t('Sin resultados', 'Sem resultados')}
                 </p>
               )}
             </div>
@@ -214,20 +218,20 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
       <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Tabs */}
         <div className="flex gap-1 mb-8 bg-[#13131A] border border-[#2A2A3A] rounded-xl p-1 w-fit">
-          {tabs.map(t => (
+          {tabs.map(tab => (
             <button
-              key={t.key}
-              onClick={() => setFilter(t.key)}
+              key={tab.key}
+              onClick={() => setFilter(tab.key)}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                filter === t.key
+                filter === tab.key
                   ? 'bg-[#FFFD02]/15 text-[#FFFD02]'
                   : 'text-[#A0A0B0] hover:text-white hover:bg-[#1C1C27]'
               }`}
             >
-              {t.icon}
-              {t.label}
-              {!loading && t.count > 0 && (
-                <span className="text-[10px] tabular-nums opacity-60">({t.count})</span>
+              {tab.icon}
+              {tab.label}
+              {!loading && tab.count > 0 && (
+                <span className="text-[10px] tabular-nums opacity-60">({tab.count})</span>
               )}
             </button>
           ))}
@@ -239,12 +243,12 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
         ) : displayItems.length === 0 ? (
           <div className="text-center py-20">
             <div className="text-5xl mb-4">{emoji}</div>
-            <p className="text-[#A0A0B0]">No encontramos títulos de {genreName} en este momento.</p>
+            <p className="text-[#A0A0B0]">{t(`No encontramos títulos de ${genreName} en este momento.`, `Não encontramos títulos de ${genreName} no momento.`)}</p>
             <Link
               href="/que-ver"
               className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold border border-[#FFFD02]/40 text-[#FFFD02] hover:bg-[#FFFD02]/10 transition-colors"
             >
-              Explorar otros géneros
+              {t('Explorar otros géneros', 'Explorar outros gêneros')}
             </Link>
           </div>
         ) : (
@@ -265,7 +269,7 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
                   {loadingMore ? (
                     <span className="w-4 h-4 border-2 border-[#FFFD02] border-t-transparent rounded-full animate-spin" />
                   ) : null}
-                  {loadingMore ? 'Cargando...' : 'Ver más'}
+                  {loadingMore ? t('Cargando...', 'Carregando...') : t('Ver más', 'Ver mais')}
                 </button>
               </div>
             )}

@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 import { ArrowLeft, Download, FileJson, FileText } from 'lucide-react'
 
 export default function ExportarPage() {
+  const t = useTr()
   const [jsonLoading, setJsonLoading] = useState(false)
   const [csvLoading,  setCsvLoading]  = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -30,7 +32,9 @@ export default function ExportarPage() {
       a.click()
       URL.revokeObjectURL(url)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al exportar')
+      // Lo que contesta el servidor está en castellano.
+      const enCastellano = err instanceof Error ? err.message : 'Error al exportar'
+      setError(t(enCastellano, 'Não conseguimos exportar seus dados. Tente de novo.'))
     } finally {
       set(false)
     }
@@ -44,7 +48,7 @@ export default function ExportarPage() {
           <Link href="/ajustes" className="text-zinc-400 hover:text-white transition-colors">
             <ArrowLeft size={20} />
           </Link>
-          <h1 className="text-2xl font-bold text-white">Exportar mis datos</h1>
+          <h1 className="text-2xl font-bold text-white">{t('Exportar mis datos', 'Exportar meus dados')}</h1>
         </div>
 
         {error && (
@@ -60,11 +64,12 @@ export default function ExportarPage() {
               <FileJson size={20} className="text-blue-400" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-white">Exportar todo (JSON)</p>
+              <p className="text-sm font-semibold text-white">{t('Exportar todo (JSON)', 'Exportar tudo (JSON)')}</p>
               <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-                Descarga un archivo JSON con todos tus datos: perfil, películas vistas,
-                watchlist, favoritos, calificaciones, reseñas, listas, actores seguidos
-                y preferencias de notificaciones.
+                {t(
+                  'Descarga un archivo JSON con todos tus datos: perfil, películas vistas, watchlist, favoritos, calificaciones, reseñas, listas, actores seguidos y preferencias de notificaciones.',
+                  'Baixe um arquivo JSON com todos os seus dados: perfil, filmes vistos, Ver depois, favoritos, notas, resenhas, listas, atores que você segue e preferências de notificações.',
+                )}
               </p>
             </div>
           </div>
@@ -76,7 +81,7 @@ export default function ExportarPage() {
             {jsonLoading ? (
               <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Preparando...</>
             ) : (
-              <><Download size={14} /> Descargar JSON</>
+              <><Download size={14} /> {t('Descargar JSON', 'Baixar JSON')}</>
             )}
           </button>
         </div>
@@ -88,12 +93,14 @@ export default function ExportarPage() {
               <FileText size={20} className="text-[#FFFD02]" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-white">Exportar para Letterboxd (CSV)</p>
+              <p className="text-sm font-semibold text-white">{t('Exportar para Letterboxd (CSV)', 'Exportar para o Letterboxd (CSV)')}</p>
               <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-                Descarga un archivo ZIP con 4 CSVs compatibles con el formato de importación
-                de Letterboxd: <span className="text-zinc-400">watched.csv</span>,{' '}
+                {t(
+                  'Descarga un archivo ZIP con 4 CSVs compatibles con el formato de importación de Letterboxd:',
+                  'Baixe um arquivo ZIP com 4 CSVs compatíveis com o formato de importação do Letterboxd:',
+                )}{' '}<span className="text-zinc-400">watched.csv</span>,{' '}
                 <span className="text-zinc-400">ratings.csv</span>,{' '}
-                <span className="text-zinc-400">watchlist.csv</span> y{' '}
+                <span className="text-zinc-400">watchlist.csv</span> {t('y', 'e')}{' '}
                 <span className="text-zinc-400">reviews.csv</span>.
               </p>
             </div>
@@ -106,13 +113,16 @@ export default function ExportarPage() {
             {csvLoading ? (
               <><div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" /> Preparando...</>
             ) : (
-              <><Download size={14} /> Descargar ZIP para Letterboxd</>
+              <><Download size={14} /> {t('Descargar ZIP para Letterboxd', 'Baixar ZIP para o Letterboxd')}</>
             )}
           </button>
         </div>
 
         <p className="text-xs text-zinc-600 text-center">
-          Los datos exportados son solo tuyos. Glynbox no comparte tu información con terceros.
+          {t(
+            'Los datos exportados son solo tuyos. Glynbox no comparte tu información con terceros.',
+            'Os dados exportados são só seus. O Glynbox não compartilha suas informações com terceiros.',
+          )}
         </p>
       </div>
     </div>

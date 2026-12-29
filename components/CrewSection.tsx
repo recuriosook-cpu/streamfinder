@@ -1,11 +1,17 @@
 ﻿import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { tr, type Idioma } from '@/lib/idioma'
 
 export interface CrewMember {
   id: number
   name: string
   job: string
   profilePath: string | null
+}
+
+/** Los puestos de TMDB, que vienen en inglés, para las fichas en portugués. */
+const PUESTOS_PT: Record<string, string> = {
+  Director: 'Direção', Screenplay: 'Roteiro', Writer: 'Roteiro', Story: 'História', Novel: 'Livro original', Characters: 'Personagens',
 }
 
 function PersonAvatar() {
@@ -18,7 +24,7 @@ function PersonAvatar() {
   )
 }
 
-function CrewCard({ member }: { member: CrewMember }) {
+function CrewCard({ member, idioma }: { member: CrewMember; idioma: Idioma }) {
   return (
     <div className="flex items-center gap-3 bg-[#1C1C27]/60 border border-[#2A2A3A]/50 rounded-xl px-4 py-3">
       <div className="w-12 h-12 rounded-full overflow-hidden bg-[#1C1C27] shrink-0 ring-2 ring-zinc-700">
@@ -42,7 +48,7 @@ function CrewCard({ member }: { member: CrewMember }) {
         ) : (
           <p className="text-sm font-semibold text-white leading-tight truncate">{member.name}</p>
         )}
-        <p className="text-xs text-[#A0A0B0] mt-0.5">{member.job}</p>
+        <p className="text-xs text-[#A0A0B0] mt-0.5">{(idioma === 'pt' && PUESTOS_PT[member.job]) || member.job}</p>
       </div>
     </div>
   )
@@ -51,9 +57,10 @@ function CrewCard({ member }: { member: CrewMember }) {
 interface Props {
   crew: CrewMember[]
   title?: string
+  idioma?: Idioma
 }
 
-export default function CrewSection({ crew, title = 'Dirección y guion' }: Props) {
+export default function CrewSection({ crew, idioma = 'es', title = tr(idioma, 'Dirección y guion', 'Direção e roteiro') }: Props) {
   if (crew.length === 0) return null
 
   return (
@@ -61,7 +68,7 @@ export default function CrewSection({ crew, title = 'Dirección y guion' }: Prop
       <h2 className="text-xl font-bold mb-4">{title}</h2>
       <div className="flex flex-wrap gap-3">
         {crew.map(member => (
-          <CrewCard key={`${member.id}-${member.job}`} member={member} />
+          <CrewCard key={`${member.id}-${member.job}`} member={member} idioma={idioma} />
         ))}
       </div>
     </div>

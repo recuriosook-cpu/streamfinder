@@ -10,6 +10,7 @@ import { AnalyticsBoot } from '@/components/AnalyticsBoot'
 import { PageViewTracker } from '@/components/PageViewTracker'
 import { AvisoAppGate } from '@/components/AvisoAppGate'
 import { Toaster } from 'sonner'
+import { SincronizarIdioma } from '@/components/SincronizarIdioma'
 import { itunesPara } from '@/lib/tiendas'
 
 export const viewport: Viewport = {
@@ -125,6 +126,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ConditionalShell><Footer /></ConditionalShell>
           <AvisoPlataformasPais />
           <PingActive />
+          <SincronizarIdioma />
           <AnalyticsBoot />
           <PageViewTracker />
           {/* Aviso de pantalla completa para bajar la app, en el celular. Reemplazó a la barra inferior. */}

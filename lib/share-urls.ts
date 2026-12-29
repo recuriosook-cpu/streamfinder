@@ -10,6 +10,10 @@
  */
 export const SHARE_ORIGIN = 'https://www.glynbox.com'
 
+/** Las imágenes que tienen textos propios en portugués: `lang=pt` en la URL, que es también la clave de la caché. */
+type IdiomaImagen = 'es' | 'en' | 'pt'
+const lang = (idioma?: IdiomaImagen) => (idioma === 'pt' ? '&lang=pt' : '')
+
 export type ReviewFormato = 'historia' | 'publicacion' | 'destacada' | 'link'
 export type MediaFormato = 'historia' | 'link'
 
@@ -21,14 +25,14 @@ export type MediaFormato = 'historia' | 'link'
  * prueba) y manda la cookie de sesión, que es lo que deja al autor compartir
  * una reseña con "Ocultar actividad".
  */
-export function reviewImagePath(id: string, formato: ReviewFormato, v?: string | null) {
+export function reviewImagePath(id: string, formato: ReviewFormato, v?: string | null, idioma?: IdiomaImagen) {
   const q = new URLSearchParams({ formato })
   if (v) q.set('v', String(Date.parse(v) || v))
-  return `/api/share/review/${id}?${q}`
+  return `/api/share/review/${id}?${q}${lang(idioma)}`
 }
 
-export function mediaImagePath(kind: 'movie' | 'tv', id: number | string, formato: MediaFormato) {
-  return `/api/share/media/${kind}/${id}?formato=${formato}`
+export function mediaImagePath(kind: 'movie' | 'tv', id: number | string, formato: MediaFormato, idioma?: IdiomaImagen) {
+  return `/api/share/media/${kind}/${id}?formato=${formato}${lang(idioma)}`
 }
 
 /** Las mismas, absolutas: para metadatos (vistas previas) y para la app. */

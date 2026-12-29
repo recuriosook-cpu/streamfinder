@@ -16,6 +16,7 @@ import {
 import { enforceRateLimit } from '@/lib/rate-limit'
 import { detectarPaisEnSegundoPlano } from '@/lib/pais-perfil'
 import { idiomaTmdb, normalizarIdioma, type Idioma } from '@/lib/idioma'
+import { nivelEn } from '@/lib/notification-content'
 import {
   POCOS_SEGUIDOS,
   cuentasDestacadas,
@@ -526,7 +527,8 @@ async function loadLists(
 
 async function loadLevelUps(
   supabase: SupabaseClient,
-  followIds: string[]
+  followIds: string[],
+  idioma: Idioma
 ): Promise<LevelUpItem[]> {
   const { data, error } = await supabase
     .from('notifications')
@@ -552,7 +554,9 @@ async function loadLevelUps(
     sortTime: row.created_at,
     // La web guarda el nombre del nivel en `review_title`, que es la columna
     // genérica de texto de `notifications`.
-    levelName: row.review_title ?? 'un nuevo nivel',
+    levelName: idioma === 'pt'
+      ? nivelEn(row.review_title ?? 'um novo nível', idioma)
+      : row.review_title ?? 'un nuevo nivel',
   }))
 }
 
@@ -673,7 +677,7 @@ export async function GET(req: NextRequest) {
   const db = getSupabaseAsUser(token) ?? supabase
 
   const rawMode = req.nextUrl.searchParams.get('mode') ?? 'all'
-  // La app en inglés (1.0.16) manda `lang=en`: los títulos recomendados de TMDB.
+  // La app manda `lang=en` (1.0.16) o `lang=pt` (1.0.29): los títulos recomendados de TMDB.
   const idioma = normalizarIdioma(req.nextUrl.searchParams.get('lang'))
   const mode: FeedMode = (MODES as string[]).includes(rawMode)
     ? (rawMode as FeedMode)
@@ -714,7 +718,7 @@ export async function GET(req: NextRequest) {
       // Los follows y los niveles de cuentas que no sigue no le dicen nada.
       want.follows && !sugerido ? loadFollows(db, ids, yo) : [],
       want.lists ? loadLists(db, ids) : [],
-      want.levelUps && !sugerido ? loadLevelUps(db, ids) : [],
+      want.levelUps && !sugerido ? loadLevelUps(db, ids, idioma) : [],
     ])
     const todos: AuthoredItem[] = partes.flat()
     return sugerido ? todos.map(i => ({ ...i, sugerido: true })) : todos

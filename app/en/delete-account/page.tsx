@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { alternativasDe } from '@/lib/idioma'
 
 /**
  * Cómo eliminar la cuenta, en inglés: la URL que pide Google Play para la ficha
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   description: 'How to delete your Glynbox account and all your personal data.',
   alternates: {
     canonical: '/en/delete-account',
-    languages: { es: '/eliminar-cuenta', en: '/en/delete-account' },
+    languages: alternativasDe('/eliminar-cuenta'),
   },
 }
 

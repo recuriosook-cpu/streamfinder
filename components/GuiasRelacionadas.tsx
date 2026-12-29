@@ -1,14 +1,15 @@
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import GuiaTarjeta from '@/components/GuiaTarjeta'
 import { guiasDeTitulo } from '@/lib/guias-relacionadas'
+import { tr, type Idioma } from '@/lib/idioma'
 
 /**
  * Las guías de Glynbox que incluyen el título y, si ninguna lo incluye, las
  * más recientes. Va en el HTML de la ficha (Server Component): es contenido
  * propio, escrito por Fer, y lleva a páginas del sitio, no de TMDB.
  */
-export default function GuiasRelacionadas({ tipo, id, titulo }: { tipo: 'movie' | 'tv'; id: number; titulo: string }) {
-  const { relacionadas, otras } = guiasDeTitulo(tipo, id)
+export default function GuiasRelacionadas({ tipo, id, titulo, idioma = 'es' }: { tipo: 'movie' | 'tv'; id: number; titulo: string; idioma?: Idioma }) {
+  const { relacionadas, otras } = guiasDeTitulo(tipo, id, idioma)
   const guias = relacionadas.length ? relacionadas : otras
   if (!guias.length) return null
 
@@ -17,16 +18,16 @@ export default function GuiasRelacionadas({ tipo, id, titulo }: { tipo: 'movie' 
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
           <h2 id="guias-relacionadas" className="text-xl font-bold">
-            {relacionadas.length ? `${titulo} en las guías de Glynbox` : 'Guías de Glynbox'}
+            {relacionadas.length ? tr(idioma, `${titulo} en las guías de Glynbox`, `${titulo} nos guias do Glynbox`) : tr(idioma, 'Guías de Glynbox', 'Guias do Glynbox')}
           </h2>
           <p className="mt-0.5 text-xs text-zinc-500">
             {relacionadas.length
-              ? 'Dónde aparece, en qué orden verla y qué más ver después.'
-              : 'Recorridos escritos por Fer Lage para descubrir cine y series.'}
+              ? tr(idioma, 'Dónde aparece, en qué orden verla y qué más ver después.', 'Onde aparece, em que ordem assistir e o que ver depois.')
+              : tr(idioma, 'Recorridos escritos por Fer Lage para descubrir cine y series.', 'Roteiros escritos por Fer Lage para descobrir filmes e séries.')}
           </p>
         </div>
         <Link href="/guias" prefetch={false} className="shrink-0 text-xs font-semibold text-[#FFFD02] hover:text-[#FFF84D]">
-          Ver todas →
+          {tr(idioma, 'Ver todas →', 'Ver todos →')}
         </Link>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

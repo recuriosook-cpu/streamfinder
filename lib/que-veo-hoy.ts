@@ -537,5 +537,16 @@ export async function queVeoHoy(
   if (resultados.length < RESULTADOS) await desdeElPozo(false)
   if (resultados.length === 0) await desdeElPozo(true)
 
+  // "Porque você gostou de X": la calificación guarda el título en el idioma en
+  // que se puso, casi siempre castellano. Son 4 como mucho.
+  if (opts.idioma === 'pt') {
+    await Promise.all(resultados.map(async r => {
+      const s = r.porque ? semillas.find(x => x.titulo === r.porque) : undefined
+      if (!s) return
+      const d = await tmdb.get<{ title?: string; name?: string }>(`/${s.tipo}/${s.id}`)
+      r.porque = (s.tipo === 'movie' ? d?.title : d?.name)?.trim() || r.porque
+    }))
+  }
+
   return resultados
 }

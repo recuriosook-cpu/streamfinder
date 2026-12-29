@@ -2,8 +2,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from './service-role'
-import { diaArgentina, tmdbJson } from './cron-tmdb'
-import { idiomaTmdb, type Idioma } from './idioma'
+import { diaArgentina, tituloEnPortugues, tmdbJson } from './cron-tmdb'
+import { idiomaTmdb, tr, type Idioma } from './idioma'
 
 /**
  * Lo que la app 1.0.16 suma al feed de Comunidad y al inicio:
@@ -106,7 +106,7 @@ const RECS_FERLAGE_DIAS = 45
 
 /**
  * Cuánto se guarda la ficha de TMDB (título y póster) de cada recomendación.
- * Son las mismas 3 para todos, en 2 idiomas: sin caché eran 3 pedidos a TMDB
+ * Son las mismas 3 para todos, en 3 idiomas: sin caché eran 3 pedidos a TMDB
  * por cada carga del feed. El título y el póster casi no cambian, y si TMDB
  * cambia el póster la ruta vieja sigue sirviendo. Una recomendación nueva es
  * otra URL, así que aparece enseguida.
@@ -222,13 +222,22 @@ export async function estrenosDeFamosos(
     titulo_es: string; titulo_en: string | null; poster_path: string | null; fecha: string
   }
   const vistos = new Set<string>()
-  return ((data ?? []) as Row[]).flatMap(r => {
+  const filas = ((data ?? []) as Row[]).filter(r => {
     // Una película con dos famosos que sigue, una sola tarjeta.
     const clave = `${r.media_type}:${r.media_id}`
-    if (vistos.has(clave)) return []
+    if (vistos.has(clave)) return false
     vistos.add(clave)
-    return [{
-      key: `estreno-${clave}-${r.person_id}`,
+    return true
+  })
+  // La base no guarda el título en portugués: se le pide a TMDB, y queda un día
+  // en caché (son los mismos estrenos para todos los que siguen al famoso).
+  const enPt = idioma === 'pt'
+    ? await Promise.all(filas.map(r => tituloEnPortugues(r.media_type, r.media_id, { revalidate: 86_400 })))
+    : []
+  return filas.map((r, i) => {
+    const enIngles = r.titulo_en || r.titulo_es
+    return {
+      key: `estreno-${r.media_type}:${r.media_id}-${r.person_id}`,
       type: 'famoso_estreno' as const,
       sortTime: `${r.fecha}T12:00:00.000Z`,
       personId: r.person_id,
@@ -236,10 +245,10 @@ export async function estrenosDeFamosos(
       rol: r.rol,
       mediaId: r.media_id,
       mediaType: r.media_type,
-      mediaTitle: (idioma === 'en' && r.titulo_en) || r.titulo_es,
+      mediaTitle: tr(idioma, r.titulo_es, enPt[i] || enIngles, enIngles),
       mediaPosterPath: r.poster_path,
       fecha: r.fecha,
-    }]
+    }
   })
 }
 

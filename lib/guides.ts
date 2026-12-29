@@ -1,8 +1,11 @@
 import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
+import type { Idioma } from '@/lib/idioma'
 
 const GUIDES_DIR = path.join(process.cwd(), 'content', 'guides')
+/** Las guías en portugués: mismo nombre de archivo, mismo `slug` y mismas `movies`. */
+const GUIDES_DIR_PT = path.join(process.cwd(), 'content', 'guides', 'pt')
 
 export interface GuideMovie {
   tmdbId: number
@@ -27,43 +30,34 @@ export interface GuideData extends GuideFrontmatter {
   content: string
 }
 
-function parseFile(file: string): GuideData {
-  const raw = fs.readFileSync(path.join(GUIDES_DIR, file), 'utf-8')
-  const { data, content } = matter(raw)
-  return { ...(data as GuideFrontmatter), content }
+/** La guía en el idioma pedido; si falta la traducción, la de castellano. */
+function leer(file: string, idioma: Idioma): { frontmatter: GuideFrontmatter; content: string } {
+  const traducida = path.join(GUIDES_DIR_PT, file)
+  const ruta = idioma === 'pt' && fs.existsSync(traducida) ? traducida : path.join(GUIDES_DIR, file)
+  const { data, content } = matter(fs.readFileSync(ruta, 'utf-8'))
+  return { frontmatter: data as GuideFrontmatter, content }
 }
 
-export function getAllGuides(): GuideFrontmatter[] {
+/** Los .mdx de castellano: son la lista de guías en los dos idiomas (la carpeta `pt` queda afuera). */
+function archivos(): string[] {
   if (!fs.existsSync(GUIDES_DIR)) return []
-  return fs
-    .readdirSync(GUIDES_DIR)
-    .filter(f => f.endsWith('.mdx'))
-    .map(f => {
-      const raw = fs.readFileSync(path.join(GUIDES_DIR, f), 'utf-8')
-      const { data } = matter(raw)
-      return data as GuideFrontmatter
-    })
+  return fs.readdirSync(GUIDES_DIR).filter(f => f.endsWith('.mdx'))
+}
+
+export function getAllGuides(idioma: Idioma = 'es'): GuideFrontmatter[] {
+  return archivos()
+    .map(f => leer(f, idioma).frontmatter)
     .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
 }
 
-export function getGuideBySlug(slug: string): GuideData | null {
-  if (!fs.existsSync(GUIDES_DIR)) return null
-  const files = fs.readdirSync(GUIDES_DIR).filter(f => f.endsWith('.mdx'))
-  for (const file of files) {
-    const guide = parseFile(file)
-    if (guide.slug === slug) return guide
+export function getGuideBySlug(slug: string, idioma: Idioma = 'es'): GuideData | null {
+  for (const file of archivos()) {
+    const { frontmatter, content } = leer(file, idioma)
+    if (frontmatter.slug === slug) return { ...frontmatter, content }
   }
   return null
 }
 
 export function getAllGuideSlugs(): string[] {
-  if (!fs.existsSync(GUIDES_DIR)) return []
-  return fs
-    .readdirSync(GUIDES_DIR)
-    .filter(f => f.endsWith('.mdx'))
-    .map(f => {
-      const raw = fs.readFileSync(path.join(GUIDES_DIR, f), 'utf-8')
-      const { data } = matter(raw)
-      return (data as GuideFrontmatter).slug
-    })
+  return getAllGuides().map(g => g.slug)
 }

@@ -18,7 +18,7 @@
  *     errata y no un link.
  */
 
-import type { Idioma } from './idioma'
+import { tr, type Idioma } from './idioma'
 
 const TLD_SITIO =
   'com|net|org|ru|io|xyz|info|biz|site|online|top|club|live|stream|tv|to|cc|ly|gg|su|ws|link|app|watch|movie|movies|film|cam|vip|icu|lol|fun|pw|sx|nu|li|vc|ink|space|store|website|click|download|cyou|lat|bio|page|dev|ai'
@@ -48,9 +48,17 @@ export const MENSAJE_SIN_LINKS_EN: Record<DondeSinLinks, string> = {
   bio: 'Links are not allowed in your bio',
 }
 
+/** Los mismos avisos, para las páginas en portugués (`/pt/...`). */
+export const MENSAJE_SIN_LINKS_PT: Record<DondeSinLinks, string> = {
+  resena: 'Links não são permitidos nas resenhas',
+  comentario: 'Links não são permitidos nos comentários',
+  lista: 'Links não são permitidos nas listas',
+  bio: 'Links não são permitidos na bio',
+}
+
 /** El aviso de links en el idioma de la página. */
 export function mensajeSinLinks(donde: DondeSinLinks, idioma: Idioma = 'es'): string {
-  return idioma === 'en' ? MENSAJE_SIN_LINKS_EN[donde] : MENSAJE_SIN_LINKS[donde]
+  return tr<string>(idioma, MENSAJE_SIN_LINKS[donde], MENSAJE_SIN_LINKS_PT[donde], MENSAJE_SIN_LINKS_EN[donde])
 }
 
 export function tieneLink(texto: string | null | undefined): boolean {

@@ -3,7 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { todasLasFilas } from './todas-las-filas'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage } from './expo-push'
-import { normalizarIdioma } from './idioma'
+import { normalizarIdioma, type Idioma } from './idioma'
 import { envioApagado, faltaLaTabla } from './push-envios'
 
 /**
@@ -34,11 +34,15 @@ export const FALTA_SQL = 'Falta correr supabase-recomendaciones-por-tandas-2026-
 export async function prepararRecomendacion(
   admin: SupabaseClient,
   envioId: number,
-  ingles: { titulo: string; cuerpo: string }
+  ingles: { titulo: string; cuerpo: string },
+  portugues: { titulo: string; cuerpo: string }
 ): Promise<number> {
-  const { data, error } = await admin.rpc('recomendacion_preparar', {
-    p_envio: envioId, p_titulo_en: ingles.titulo, p_cuerpo_en: ingles.cuerpo,
+  const enIngles = { p_envio: envioId, p_titulo_en: ingles.titulo, p_cuerpo_en: ingles.cuerpo }
+  let { data, error } = await admin.rpc('recomendacion_preparar', {
+    ...enIngles, p_titulo_pt: portugues.titulo, p_cuerpo_pt: portugues.cuerpo,
   })
+  // Falta correr supabase-portugues-web-2026-12-28.sql: a los de portugués les va el inglés.
+  if (error?.code === 'PGRST202') ({ data, error } = await admin.rpc('recomendacion_preparar', enIngles))
   if (error) throw new Error(error.code === 'PGRST202' ? FALTA_SQL : `recomendacion_preparar: ${error.message}`)
   return data as number
 }
@@ -51,7 +55,9 @@ export async function seguirRecomendacion(
   const inicio = Date.now()
   const { data: tomada, error } = await admin.rpc('recomendacion_tomar', { p_envio: envioId, p_segundos: TURNO_S })
   if (error) throw new Error(`recomendacion_tomar: ${error.message}`)
-  const corrida = ((tomada ?? []) as { titulo_en: string; cuerpo_en: string; creada_en: string }[])[0]
+  const corrida = ((tomada ?? []) as {
+    titulo_en: string; cuerpo_en: string; titulo_pt: string | null; cuerpo_pt: string | null; creada_en: string
+  }[])[0]
   if (!corrida) return { envioId, terminada: false, lotes: 0, saltada: 'Ya terminó o la está mandando otra invocación.' }
 
   try {
@@ -77,11 +83,14 @@ export async function seguirRecomendacion(
         return { envioId, terminada: true, lotes, ...(vencida ? { saltada: 'Se cerró con lo que llegó a mandar.' } : {}) }
       }
 
+      const textos: Record<Idioma, { title: string; body: string }> = {
+        es: { title: envio.titulo, body: envio.cuerpo },
+        en: { title: corrida.titulo_en, body: corrida.cuerpo_en },
+        // Sin portugués, el inglés (también en los envíos que empezaron antes de que existiera).
+        pt: { title: corrida.titulo_pt ?? corrida.titulo_en, body: corrida.cuerpo_pt ?? corrida.cuerpo_en },
+      }
       const mensajes: ExpoMessage[] = lote.map(({ push_token, idioma }) =>
-        normalizarIdioma(idioma) === 'en'
-          ? { token: push_token, title: corrida.titulo_en, body: corrida.cuerpo_en, data }
-          : { token: push_token, title: envio.titulo, body: envio.cuerpo, data }
-      )
+        ({ token: push_token, ...textos[normalizarIdioma(idioma)], data }))
       const resultado = await sendExpoPushMessages(mensajes)
       const borrados = await deleteDeadTokens(admin, resultado.muertos)
       const tickets = new Map(resultado.aceptados.map(t => [t.token, t.id]))

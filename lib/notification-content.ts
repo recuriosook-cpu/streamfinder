@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Idioma } from './idioma'
+import { tr, type Idioma } from './idioma'
+import { enPlataformaPt } from './plataforma-pt'
 import { getGuideBySlug } from './guides'
 import { notificationUrl, type NotificationRow } from './notification-url'
 
@@ -46,11 +47,16 @@ export interface DatosAviso {
   rol?: 'cast' | 'crew'
   titulo_es?: string
   titulo_en?: string | null
+  /** Sólo en las de quien usa Glynbox en portugués (`lib/avisos-push.ts`). */
+  titulo_pt?: string | null
   /** El nombre de la plataforma, para la disponibilidad. */
   plataforma?: string
   /** Cuántas personas leyeron la reseña en la semana (`resena_leida`). */
   lecturas?: number
 }
+
+/** Lo que se guarda en `plataforma` cuando no se sabe el nombre. */
+export const PLATAFORMA_SIN_NOMBRE = 'tu plataforma'
 
 function datosDe(row: NotificationRow): DatosAviso {
   return row.datos && typeof row.datos === 'object' ? (row.datos as DatosAviso) : {}
@@ -225,9 +231,9 @@ async function resolveListCommentText(
  * Título de la guía, de sus archivos y no de `entity_title`, que lo manda el
  * cliente (mismo motivo que `resolveReviewTitle`).
  */
-function resolveGuideTitle(row: NotificationRow): string {
+function resolveGuideTitle(row: NotificationRow, idioma: Idioma): string {
   if (!row.entity_id) return ''
-  return getGuideBySlug(row.entity_id)?.title?.trim() ?? ''
+  return getGuideBySlug(row.entity_id, idioma)?.title?.trim() ?? ''
 }
 
 /** Último comentario del actor en la guía, de la base. */
@@ -248,25 +254,38 @@ async function resolveGuideCommentText(
 
 /**
  * Los nombres de los niveles, como los escribe `add_points` en la fila
- * ("🎬 Cinéfilo"). En inglés se cambia sólo el nombre y queda el emoji.
+ * ("🎬 Cinéfilo"). Se cambia sólo el nombre y queda el emoji.
  */
-const NIVELES_EN: Record<string, string> = {
-  Espectador: 'Viewer',
-  Cinéfilo: 'Film Buff',
-  Crítico: 'Critic',
-  Experto: 'Expert',
-  Maestro: 'Master',
+const NIVELES: Record<string, { en: string; pt: string }> = {
+  Espectador: { en: 'Viewer', pt: 'Espectador' },
+  Cinéfilo: { en: 'Film Buff', pt: 'Cinéfilo' },
+  Crítico: { en: 'Critic', pt: 'Crítico' },
+  Experto: { en: 'Expert', pt: 'Especialista' },
+  Maestro: { en: 'Master', pt: 'Mestre' },
 }
 
-function nivelEn(nivel: string): string {
-  return nivel.replace(/Espectador|Cinéfilo|Crítico|Experto|Maestro/, (n) => NIVELES_EN[n] ?? n)
+export function nivelEn(nivel: string, idioma: Idioma): string {
+  if (idioma === 'es') return nivel
+  return nivel.replace(/Espectador|Cinéfilo|Crítico|Experto|Maestro/, (n) => NIVELES[n]?.[idioma] ?? n)
+}
+
+/** El título en el idioma del destinatario. En portugués, sin el suyo, el de inglés. */
+function tituloDe(d: DatosAviso, idioma: Idioma): string {
+  const es = d.titulo_es || ''
+  return tr(idioma, es, d.titulo_pt || d.titulo_en || es, d.titulo_en || es)
+}
+
+function plataformaDe(d: DatosAviso, idioma: Idioma): string {
+  if (!d.plataforma) return tr(idioma, 'tus plataformas', 'suas plataformas', 'your platforms')
+  if (idioma === 'pt' && d.plataforma === PLATAFORMA_SIN_NOMBRE) return 'sua plataforma'
+  return d.plataforma
 }
 
 /** "Con Ricardo Darín" si actúa, "De Lucrecia Martel" si dirige o escribe. */
-function conQuien(d: DatosAviso, en: boolean): string {
+function conQuien(d: DatosAviso, idioma: Idioma): string {
   if (!d.persona) return ''
-  if (d.rol === 'crew') return en ? `From ${d.persona}` : `De ${d.persona}`
-  return en ? `With ${d.persona}` : `Con ${d.persona}`
+  if (d.rol === 'crew') return tr(idioma, `De ${d.persona}`, `De ${d.persona}`, `From ${d.persona}`)
+  return tr(idioma, `Con ${d.persona}`, `Com ${d.persona}`, `With ${d.persona}`)
 }
 
 /**
@@ -274,8 +293,8 @@ function conQuien(d: DatosAviso, en: boolean): string {
  *
  * Los textos van cortos y con el nombre adelante: en la bandeja del teléfono
  * se ven ~40 caracteres del título, así que lo primero tiene que ser quién lo
- * hizo. En rioplatense, o en inglés para quien tiene la app en inglés (ver
- * `lib/idioma.ts`). Sin `idioma`, español: la web es sólo en castellano.
+ * hizo. En rioplatense, o en el idioma en que la persona usa Glynbox (ver
+ * `lib/idioma.ts`). Sin `idioma`, español.
  *
  * Las URLs son rutas reales de glynbox.com. El assetlinks.json declara
  * `handle_all_urls` para com.glynbox.app, así que en Android el link abre la app
@@ -296,8 +315,8 @@ export async function buildNotificationContent(
    */
   opciones: { otros?: number } = {}
 ): Promise<NotificationContent | null> {
-  const en = idioma === 'en'
-  const { name: actor, username } = await resolveActor(admin, row, en ? 'Someone' : 'Alguien')
+  const t = (es: string, pt: string, en: string) => tr(idioma, es, pt, en)
+  const { name: actor, username } = await resolveActor(admin, row, t('Alguien', 'Alguém', 'Someone'))
 
   // El destino sale de `notificationUrl()`, que es la única tabla tipo → ruta
   // del proyecto. Acá sólo se redacta el texto.
@@ -306,7 +325,12 @@ export async function buildNotificationContent(
   switch (type) {
     case 'follow':
       // Sin cuerpo: el título ya lo dice todo y una segunda línea vacía se ve mal.
-      return { title: en ? `${actor} started following you` : `${actor} te empezó a seguir`, accion: en ? 'started following you' : 'te empezó a seguir', body: '', url }
+      return {
+        title: t(`${actor} te empezó a seguir`, `${actor} começou a seguir você`, `${actor} started following you`),
+        accion: t('te empezó a seguir', 'começou a seguir você', 'started following you'),
+        body: '',
+        url,
+      }
 
     case 'review_like': {
       // "A @ana le gustó tu reseña de Dune", o "A @ana y 3 más les gustó…"
@@ -314,15 +338,21 @@ export async function buildNotificationContent(
       const titulo = await resolveReviewTitle(admin, row)
       const quien = username ? `@${username}` : actor
       const otros = Math.max(0, opciones.otros ?? 0)
-      const deQue = titulo ? (en ? ` of ${titulo}` : ` de ${titulo}`) : ''
+      const deQue = titulo ? t(` de ${titulo}`, ` de ${titulo}`, ` of ${titulo}`) : ''
       const title = otros > 0
-        ? (en
-          ? `${quien} and ${otros} ${otros === 1 ? 'other' : 'others'} liked your review${deQue}`
-          : `A ${quien} y ${otros} más les gustó tu reseña${deQue}`)
-        : (en ? `${quien} liked your review${deQue}` : `A ${quien} le gustó tu reseña${deQue}`)
+        ? t(
+            `A ${quien} y ${otros} más les gustó tu reseña${deQue}`,
+            `${quien} e mais ${otros} curtiram sua resenha${deQue}`,
+            `${quien} and ${otros} ${otros === 1 ? 'other' : 'others'} liked your review${deQue}`,
+          )
+        : t(
+            `A ${quien} le gustó tu reseña${deQue}`,
+            `${quien} curtiu sua resenha${deQue}`,
+            `${quien} liked your review${deQue}`,
+          )
       return {
         title,
-        accion: en ? 'liked your review' : 'le gustó tu reseña',
+        accion: t('le gustó tu reseña', 'curtiu sua resenha', 'liked your review'),
         // Sin cuerpo: la película ya va en el título, como en `follow`.
         body: '',
         url,
@@ -335,9 +365,9 @@ export async function buildNotificationContent(
         resolveReviewTitle(admin, row),
       ])
       return {
-        title: en ? `${actor} commented on your review` : `${actor} comentó tu reseña`,
-        accion: en ? 'commented on your review' : 'comentó tu reseña',
-        body:  comment || (reviewTitle ? (en ? `Your review of ${reviewTitle}` : `Tu reseña de ${reviewTitle}`) : ''),
+        title: t(`${actor} comentó tu reseña`, `${actor} comentou sua resenha`, `${actor} commented on your review`),
+        accion: t('comentó tu reseña', 'comentou sua resenha', 'commented on your review'),
+        body:  comment || (reviewTitle ? t(`Tu reseña de ${reviewTitle}`, `Sua resenha de ${reviewTitle}`, `Your review of ${reviewTitle}`) : ''),
         url,
       }
     }
@@ -349,21 +379,25 @@ export async function buildNotificationContent(
         const guia = row.entity_type === 'guide'
         const [comment, lugar] = await Promise.all([
           guia ? resolveGuideCommentText(admin, row) : resolveListCommentText(admin, row),
-          guia ? Promise.resolve(resolveGuideTitle(row)) : resolveListTitle(admin, row),
+          guia ? Promise.resolve(resolveGuideTitle(row, idioma)) : resolveListTitle(admin, row),
         ])
         return {
           title: lugar
-            ? (en ? `${actor} replied to your comment on ${lugar}` : `${actor} respondió tu comentario en ${lugar}`)
-            : (en ? `${actor} replied to your comment` : `${actor} respondió tu comentario`),
-          accion: en ? 'replied to your comment' : 'respondió tu comentario',
+            ? t(
+                `${actor} respondió tu comentario en ${lugar}`,
+                `${actor} respondeu ao seu comentário em ${lugar}`,
+                `${actor} replied to your comment on ${lugar}`,
+              )
+            : t(`${actor} respondió tu comentario`, `${actor} respondeu ao seu comentário`, `${actor} replied to your comment`),
+          accion: t('respondió tu comentario', 'respondeu ao seu comentário', 'replied to your comment'),
           body:  comment,
           url,
         }
       }
       const comment = await resolveCommentText(admin, row)
       return {
-        title: en ? `${actor} replied to your comment` : `${actor} respondió tu comentario`,
-        accion: en ? 'replied to your comment' : 'respondió tu comentario',
+        title: t(`${actor} respondió tu comentario`, `${actor} respondeu ao seu comentário`, `${actor} replied to your comment`),
+        accion: t('respondió tu comentario', 'respondeu ao seu comentário', 'replied to your comment'),
         body:  comment,
         url,
       }
@@ -375,9 +409,9 @@ export async function buildNotificationContent(
         resolveReviewTitle(admin, row),
       ])
       return {
-        title: en ? `${actor} mentioned you` : `${actor} te mencionó`,
-        accion: en ? 'mentioned you' : 'te mencionó',
-        body:  comment || (reviewTitle ? (en ? `In their review of ${reviewTitle}` : `En su reseña de ${reviewTitle}`) : ''),
+        title: t(`${actor} te mencionó`, `${actor} mencionou você`, `${actor} mentioned you`),
+        accion: t('te mencionó', 'mencionou você', 'mentioned you'),
+        body:  comment || (reviewTitle ? t(`En su reseña de ${reviewTitle}`, `Na resenha de ${reviewTitle}`, `In their review of ${reviewTitle}`) : ''),
         url,
       }
     }
@@ -386,16 +420,16 @@ export async function buildNotificationContent(
       // El nivel viaja en review_title (así lo inserta add_points) o en entity_title.
       const level = row.entity_title?.trim() || row.review_title?.trim() || ''
       return {
-        title: en ? 'You leveled up!' : '¡Subiste de nivel!',
-        body:  level ? (en ? `You're now ${nivelEn(level)}` : `Ahora sos ${level}`) : '',
+        title: t('¡Subiste de nivel!', 'Você subiu de nível!', 'You leveled up!'),
+        body:  level ? `${t('Ahora sos', 'Agora você é', "You're now")} ${nivelEn(level, idioma)}` : '',
         url,
       }
     }
 
     case 'list_like':
       return {
-        title: en ? `${actor} liked your list` : `A ${actor} le gustó tu lista`,
-        accion: en ? 'liked your list' : 'le gustó tu lista',
+        title: t(`A ${actor} le gustó tu lista`, `${actor} curtiu sua lista`, `${actor} liked your list`),
+        accion: t('le gustó tu lista', 'curtiu sua lista', 'liked your list'),
         body:  await resolveListTitle(admin, row),
         url,
       }
@@ -408,17 +442,17 @@ export async function buildNotificationContent(
         resolveListTitle(admin, row),
       ])
       return {
-        title: en ? `${actor} commented on your list` : `${actor} comentó tu lista`,
-        accion: en ? 'commented on your list' : 'comentó tu lista',
+        title: t(`${actor} comentó tu lista`, `${actor} comentou sua lista`, `${actor} commented on your list`),
+        accion: t('comentó tu lista', 'comentou sua lista', 'commented on your list'),
         body:  comment || listTitle,
         url,
       }
     }
 
     case 'actor_birthday': {
-      const who = row.entity_title?.trim() || (en ? 'Someone you follow' : 'Alguien que seguís')
+      const who = row.entity_title?.trim() || t('Alguien que seguís', 'Alguém que você segue', 'Someone you follow')
       return {
-        title: en ? `🎂 It's ${who}'s birthday` : `🎂 ${who} cumple años`,
+        title: t(`🎂 ${who} cumple años`, `🎂 ${who} faz aniversário`, `🎂 It's ${who}'s birthday`),
         body:  '',
         url,
       }
@@ -429,18 +463,22 @@ export async function buildNotificationContent(
       // Las filas de antes de 2026-10 no tienen `datos`: traen la frase
       // armada en castellano en `entity_title` ("Nueva de X: título").
       if (!d.titulo_es) {
-        return { title: en ? 'New release' : 'Nuevo estreno', body: row.entity_title?.trim() || '', url }
+        return { title: t('Nuevo estreno', 'Nova estreia', 'New release'), body: row.entity_title?.trim() || '', url }
       }
-      const titulo = (en && d.titulo_en) || d.titulo_es
-      return { title: en ? `Out now: ${titulo}` : `Estreno: ${titulo}`, body: conQuien(d, en), url }
+      const titulo = tituloDe(d, idioma)
+      return {
+        title: t(`Estreno: ${titulo}`, `Estreia: ${titulo}`, `Out now: ${titulo}`),
+        body: conQuien(d, idioma),
+        url,
+      }
     }
 
     case 'famoso_proyecto': {
       const d = datosDe(row)
-      const persona = d.persona || (en ? 'Someone you follow' : 'Alguien que seguís')
+      const persona = d.persona || t('Alguien que seguís', 'Alguém que você segue', 'Someone you follow')
       return {
-        title: en ? `New project from ${persona}` : `Proyecto nuevo de ${persona}`,
-        body:  (en && d.titulo_en) || d.titulo_es || row.entity_title?.trim() || '',
+        title: t(`Proyecto nuevo de ${persona}`, `Novo projeto de ${persona}`, `New project from ${persona}`),
+        body:  tituloDe(d, idioma) || row.entity_title?.trim() || '',
         url,
       }
     }
@@ -448,13 +486,13 @@ export async function buildNotificationContent(
     case 'famoso_disponible':
     case 'watchlist_disponible': {
       const d = datosDe(row)
-      const titulo = (en && d.titulo_en) || d.titulo_es || ''
-      const plataforma = d.plataforma || (en ? 'your platforms' : 'tus plataformas')
+      const titulo = tituloDe(d, idioma)
+      const plataforma = plataformaDe(d, idioma)
       return {
-        title: en ? `Now on ${plataforma}: ${titulo}` : `Ya está en ${plataforma}: ${titulo}`,
+        title: t(`Ya está en ${plataforma}: ${titulo}`, `Já está ${enPlataformaPt(plataforma)}: ${titulo}`, `Now on ${plataforma}: ${titulo}`),
         body:  type === 'watchlist_disponible'
-          ? (en ? 'From your watchlist' : 'Lo tenías en "Ver después"')
-          : conQuien(d, en),
+          ? t('Lo tenías en "Ver después"', 'Estava no seu "Ver depois"', 'From your watchlist')
+          : conQuien(d, idioma),
         url,
       }
     }
@@ -463,9 +501,11 @@ export async function buildNotificationContent(
       const n = datosDe(row).lecturas ?? 0
       const titulo = await resolveReviewTitle(admin, row)
       return {
-        title: en
-          ? `${n} people read your review${titulo ? ` of ${titulo}` : ''} this week`
-          : `Tu reseña${titulo ? ` de ${titulo}` : ''} la leyeron ${n} personas esta semana`,
+        title: t(
+          `Tu reseña${titulo ? ` de ${titulo}` : ''} la leyeron ${n} personas esta semana`,
+          `${n} pessoas leram sua resenha${titulo ? ` de ${titulo}` : ''} esta semana`,
+          `${n} people read your review${titulo ? ` of ${titulo}` : ''} this week`,
+        ),
         body: '',
         url,
       }
@@ -474,9 +514,11 @@ export async function buildNotificationContent(
     case 'resena_destacada': {
       const titulo = await resolveReviewTitle(admin, row)
       return {
-        title: en
-          ? `Your review${titulo ? ` of ${titulo}` : ''} was picked as a Glynbox featured review`
-          : `Tu reseña${titulo ? ` de ${titulo}` : ''} fue elegida como reseña destacada de Glynbox`,
+        title: t(
+          `Tu reseña${titulo ? ` de ${titulo}` : ''} fue elegida como reseña destacada de Glynbox`,
+          `Sua resenha${titulo ? ` de ${titulo}` : ''} foi escolhida como resenha em destaque do Glynbox`,
+          `Your review${titulo ? ` of ${titulo}` : ''} was picked as a Glynbox featured review`,
+        ),
         body: '',
         url,
       }

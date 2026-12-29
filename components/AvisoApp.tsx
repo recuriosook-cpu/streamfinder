@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { Bell, Layers } from 'lucide-react'
 import { flushAnalytics, track } from '@/lib/analytics'
 import { MARCA_AVISO, urlDeTienda, type Tienda } from '@/lib/tiendas'
-import { useIdioma } from '@/components/useIdioma'
+import { useTr } from '@/components/useIdioma'
 
 /**
  * El aviso de pantalla completa para bajar la app, en Android y iPhone. Lo
@@ -22,13 +22,14 @@ export interface AvisoAppProps {
   onClose: () => void
 }
 
-const NOMBRE_TIENDA: Record<Tienda, string> = { app_store: 'el App Store', play_store: 'Google Play' }
-const NOMBRE_TIENDA_EN: Record<Tienda, string> = { app_store: 'the App Store', play_store: 'Google Play' }
+const GRATIS: Record<Tienda, [es: string, pt: string, en: string]> = {
+  app_store: ['Gratis en el App Store', 'Grátis na App Store', 'Free on the App Store'],
+  play_store: ['Gratis en Google Play', 'Grátis no Google Play', 'Free on Google Play'],
+}
 
 export default function AvisoApp({ tienda, entrada, onClose }: AvisoAppProps) {
   const caja = useRef<HTMLDivElement>(null)
-  // En inglés en las fichas de `/en/` (y demás páginas en inglés).
-  const en = useIdioma() === 'en'
+  const t = useTr()
   const medido = useRef(false)
 
   useEffect(() => {
@@ -89,7 +90,7 @@ export default function AvisoApp({ tienda, entrada, onClose }: AvisoAppProps) {
           className="h-24 w-24 rounded-[26px] shadow-[0_12px_40px_rgba(255,253,2,0.18)] ring-1 ring-white/10"
         />
         <h2 id="aviso-app-titulo" className="mt-7 text-[1.9rem] font-bold leading-tight tracking-tight text-balance">
-          {en ? 'Glynbox is better in the app' : 'Glynbox es mejor en la app'}
+          {t('Glynbox es mejor en la app', 'O Glynbox é melhor no app', 'Glynbox is better in the app')}
         </h2>
 
         <ul className="mt-7 w-full max-w-xs space-y-4 text-left">
@@ -98,7 +99,7 @@ export default function AvisoApp({ tienda, entrada, onClose }: AvisoAppProps) {
               <Bell size={18} />
             </span>
             <span className="text-[0.95rem] leading-snug text-[#C8C8D2]">
-              {en ? 'Get notified when something on your watchlist lands on your services' : 'Te avisamos cuando algo de tu lista llega a tus plataformas'}
+              {t('Te avisamos cuando algo de tu lista llega a tus plataformas', 'Avisamos quando algo da sua lista chega às suas plataformas', 'Get notified when something on your watchlist lands on your services')}
             </span>
           </li>
           <li className="flex items-start gap-3">
@@ -106,7 +107,7 @@ export default function AvisoApp({ tienda, entrada, onClose }: AvisoAppProps) {
               <Layers size={18} />
             </span>
             <span className="text-[0.95rem] leading-snug text-[#C8C8D2]">
-              {en ? 'Find something to watch by swiping, in seconds' : 'Encontrá qué ver deslizando, en segundos'}
+              {t('Encontrá qué ver deslizando, en segundos', 'Encontre o que ver deslizando, em segundos', 'Find something to watch by swiping, in seconds')}
             </span>
           </li>
         </ul>
@@ -118,15 +119,15 @@ export default function AvisoApp({ tienda, entrada, onClose }: AvisoAppProps) {
           onClick={descargar}
           className="flex h-14 w-full items-center justify-center rounded-2xl bg-[#FFFD02] text-[1.05rem] font-bold text-[#0A0A0F] active:scale-[0.98] transition-transform"
         >
-          {en ? 'Get the app' : 'Descargar la app'}
+          {t('Descargar la app', 'Baixar o app', 'Get the app')}
         </a>
-        <p className="mt-2 text-center text-xs text-[#A0A0B0]">{en ? `Free on ${NOMBRE_TIENDA_EN[tienda]}` : `Gratis en ${NOMBRE_TIENDA[tienda]}`}</p>
+        <p className="mt-2 text-center text-xs text-[#A0A0B0]">{t(...GRATIS[tienda])}</p>
         <button
           type="button"
           onClick={seguirEnLaWeb}
           className="mx-auto mt-4 block px-4 py-2 text-sm text-[#A0A0B0] underline-offset-4 hover:text-white hover:underline"
         >
-          {en ? 'Continue on the web' : 'Seguir en la web'}
+          {t('Seguir en la web', 'Continuar no site', 'Continue on the web')}
         </button>
       </div>
     </div>

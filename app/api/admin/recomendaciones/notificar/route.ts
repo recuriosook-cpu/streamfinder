@@ -25,13 +25,15 @@ import {
  *          forzar }
  *   POST { tipo: 'resena', resenaId,     manda una reseña de Ferlageok con
  *          titulo, texto, tituloEn?,     título y texto escritos en el panel
- *          textoEn?, prueba, forzar }
+ *          textoEn?, tituloPt?,
+ *          textoPt?, prueba, forzar }
  *
  * ── "Reseña de Ferlage" ────────────────────────────────────────────────────
  *
  * El segundo tipo de envío: una reseña de @Ferlageok con título y texto
- * propios, en castellano y (opcional) en inglés; quien tiene la app en inglés
- * recibe ésos, o los de castellano si no se escribieron. Al tocarla abre la
+ * propios, en castellano y (opcionales) en inglés y en portugués; quien tiene la
+ * app en inglés recibe ésos, o los de castellano si no se escribieron, y quien
+ * la tiene en portugués recibe los de portugués, o los de inglés. Al tocarla abre la
  * ficha. En `push_envios` va con `tipo = 'recomendacion'` y
  * `recomendacion_id` NULL (el CHECK de la tabla no admite otro tipo, y así la
  * app, que no se toca, la abre y la cuenta en `push_abierta` igual): comparte
@@ -85,6 +87,7 @@ const TITULO = 'Ferlage te recomienda ver'
 const TITULO_POR_IDIOMA: Record<Idioma, string> = {
   es: TITULO,
   en: 'Ferlage recommends',
+  pt: 'Ferlage recomenda',
 }
 const LIMITE_SEMANAL = 3
 const SEMANA_MS = 7 * 24 * 60 * 60 * 1000
@@ -237,7 +240,7 @@ async function contarAparatos(admin: SupabaseClient, userId?: string): Promise<n
   }
 }
 
-/** El nombre como en la ficha, en castellano o en inglés. */
+/** El nombre como en la ficha, en el idioma pedido. */
 async function nombreDe(mediaType: 'movie' | 'tv', tmdbId: number, idioma: Idioma = 'es'): Promise<string | null> {
   const key = process.env.NEXT_PUBLIC_TMDB_API_KEY
   if (!key) return null
@@ -343,6 +346,9 @@ export async function POST(req: NextRequest) {
   /** Lo que recibe quien tiene la app en inglés; null = buscarlo en TMDB (recomendación). */
   let tituloEn: string | null = null
   let cuerpoEnFijo: string | null = null
+  /** Lo mismo en portugués. */
+  let tituloPt: string | null = null
+  let cuerpoPtFijo: string | null = null
 
   if (body.tipo === 'resena') {
     const resenaId = texto(body.resenaId, 64)
@@ -363,6 +369,13 @@ export async function POST(req: NextRequest) {
     // Sin inglés escrito, va el de castellano.
     tituloEn = texto(body.tituloEn, 120) || titulo
     cuerpoEnFijo = texto(body.textoEn, 300) || cuerpo
+    // Sin portugués escrito, va el de inglés. Título y texto juntos: nunca mezclados.
+    const pt = { titulo: texto(body.tituloPt, 120), cuerpo: texto(body.textoPt, 300) }
+    if (!pt.titulo !== !pt.cuerpo) {
+      return NextResponse.json({ message: 'En portugués faltan el título o el texto: completá los dos o dejá los dos vacíos.' }, { status: 400 })
+    }
+    tituloPt = pt.titulo || tituloEn
+    cuerpoPtFijo = pt.cuerpo || cuerpoEnFijo
   } else {
     const id = Number(body.recomendacionId)
     if (!Number.isInteger(id)) {
@@ -455,17 +468,20 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // En inglés para quien tiene la app en inglés. Si TMDB no da el nombre en
-  // inglés, va el de castellano: mejor eso que no mandar.
+  // Cada uno en el idioma de su app. Si TMDB no da el nombre en ese idioma, va
+  // el de inglés, y si no el de castellano: mejor eso que no mandar.
   const cuerpoEn = cuerpoEnFijo ?? (await nombreDe(mediaType, tmdbId, 'en')) ?? cuerpo
+  const cuerpoPt = cuerpoPtFijo ?? (await nombreDe(mediaType, tmdbId, 'pt')) ?? cuerpoEn
+  const porIdioma: Record<Idioma, { titulo: string; cuerpo: string }> = {
+    es: { titulo, cuerpo },
+    en: { titulo: tituloEn ?? TITULO_POR_IDIOMA.en, cuerpo: cuerpoEn },
+    pt: { titulo: tituloPt ?? TITULO_POR_IDIOMA.pt, cuerpo: cuerpoPt },
+  }
 
   if (!prueba) {
     let destinatarios: number
     try {
-      destinatarios = await prepararRecomendacion(admin, fila.id, {
-        titulo: tituloEn ?? TITULO_POR_IDIOMA.en,
-        cuerpo: cuerpoEn,
-      })
+      destinatarios = await prepararRecomendacion(admin, fila.id, porIdioma.en, porIdioma.pt)
     } catch (err) {
       // No salió nada: se borra para que no ocupe un lugar en el límite.
       await admin.from('push_envios').delete().eq('id', fila.id)
@@ -489,9 +505,8 @@ export async function POST(req: NextRequest) {
   // `entityId` es el envío: la app lo devuelve en `push_abierta`.
   const data = { url, type: 'recomendacion', entityId: String(fila.id) }
   const mensajes: ExpoMessage[] = tokens.map(({ token, userId }) => {
-    const idioma = idiomas.get(userId) ?? 'es'
-    const title = idioma === 'en' ? (tituloEn ?? TITULO_POR_IDIOMA.en) : titulo
-    return { token, title, body: idioma === 'en' ? cuerpoEn : cuerpo, data }
+    const suyo = porIdioma[idiomas.get(userId) ?? 'es']
+    return { token, title: suyo.titulo, body: suyo.cuerpo, data }
   })
   const resultado = await sendExpoPushMessages(mensajes)
   const borrados = await deleteDeadTokens(admin, resultado.muertos)

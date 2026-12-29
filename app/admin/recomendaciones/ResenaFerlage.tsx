@@ -6,7 +6,7 @@ import type { NotificarEstado, ResenaFerlage } from '@/app/api/admin/recomendaci
 
 /**
  * "Reseña de Ferlage": el segundo tipo de envío. Se elige una reseña de
- * @Ferlageok y se escriben título y texto (castellano y, opcional, inglés).
+ * @Ferlageok y se escriben título y texto (castellano y, opcionales, inglés y portugués).
  * Va por el mismo `/api/admin/recomendaciones/notificar` con
  * `tipo: 'resena'`: mismo límite de 3 por semana, mismo historial, mismo
  * interruptor "Recomendaciones de Ferlage" en la app. Al tocarla abre la ficha.
@@ -92,6 +92,8 @@ export function EnviarResena({
   const [texto, setTexto] = useState('')
   const [tituloEn, setTituloEn] = useState('')
   const [textoEn, setTextoEn] = useState('')
+  const [tituloPt, setTituloPt] = useState('')
+  const [textoPt, setTextoPt] = useState('')
 
   const [confirmando, setConfirmando] = useState(false)
   const [enviando, setEnviando] = useState<'real' | 'prueba' | null>(null)
@@ -109,7 +111,10 @@ export function EnviarResena({
   const agotado = estado.usadosSemana >= estado.limite || excedido
   const yaEnviada = hecho !== null && !hecho.prueba
   const largoOk = titulo.length <= 120 && texto.length <= 300 && tituloEn.length <= 120 && textoEn.length <= 300
-  const completo = !!resena && titulo.trim() !== '' && texto.trim() !== '' && largoOk
+    && tituloPt.length <= 120 && textoPt.length <= 300
+  // En portugués, los dos o ninguno: si no, saldría mitad en inglés.
+  const ptAMedias = (tituloPt.trim() === '') !== (textoPt.trim() === '')
+  const completo = !!resena && titulo.trim() !== '' && texto.trim() !== '' && largoOk && !ptAMedias
   const bloqueado = enviando !== null || yaEnviada
 
   function cambiar<T>(set: (v: T) => void) {
@@ -130,7 +135,7 @@ export function EnviarResena({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          tipo: 'resena', resenaId: resena.id, titulo, texto, tituloEn, textoEn,
+          tipo: 'resena', resenaId: resena.id, titulo, texto, tituloEn, textoEn, tituloPt, textoPt,
           prueba, forzar: !prueba && agotado,
         }),
       })
@@ -193,7 +198,7 @@ export function EnviarResena({
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-3">
           <p className="text-[11px] uppercase tracking-wide text-[#A0A0B0]">Castellano</p>
           <Campo etiqueta="Título" valor={titulo} onChange={cambiar(setTitulo)} max={120} disabled={enviando !== null} />
@@ -205,6 +210,14 @@ export function EnviarResena({
             placeholder={titulo || 'Si queda vacío, va el de castellano'} disabled={enviando !== null} />
           <Campo etiqueta="Text" valor={textoEn} onChange={cambiar(setTextoEn)} max={300} multilinea
             placeholder={texto || 'Si queda vacío, va el de castellano'} disabled={enviando !== null} />
+        </div>
+        <div className="space-y-3">
+          <p className="text-[11px] uppercase tracking-wide text-[#A0A0B0]">Portugués (opcional)</p>
+          <Campo etiqueta="Título" valor={tituloPt} onChange={cambiar(setTituloPt)} max={120}
+            placeholder={tituloEn || 'Si queda vacío, va el de inglés'} disabled={enviando !== null} />
+          <Campo etiqueta="Texto" valor={textoPt} onChange={cambiar(setTextoPt)} max={300} multilinea
+            placeholder={textoEn || 'Si queda vacío, va el de inglés'} disabled={enviando !== null} />
+          {ptAMedias && <p className="text-[11px] text-amber-300">Completá el título y el texto, o dejá los dos vacíos.</p>}
         </div>
       </div>
 

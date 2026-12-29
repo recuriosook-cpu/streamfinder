@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { alternativasDe } from '@/lib/idioma'
 
 export const metadata: Metadata = {
   title: 'Eliminar cuenta - Glynbox',
   description: 'Instrucciones para eliminar tu cuenta de Glynbox y todos tus datos personales.',
   alternates: {
     canonical: '/eliminar-cuenta',
-    languages: { es: '/eliminar-cuenta', en: '/en/delete-account' },
+    languages: alternativasDe('/eliminar-cuenta'),
   },
 }
 

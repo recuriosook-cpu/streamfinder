@@ -4,7 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { todasLasFilas } from './todas-las-filas'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage } from './expo-push'
 import { envioApagado, faltaLaTabla } from './push-envios'
-import { idiomaTmdb, idiomasDe, type Idioma } from './idioma'
+import { idiomaTmdb, idiomasDe, tr, type Idioma } from './idioma'
+import { enPlataformaPt } from './plataforma-pt'
 import {
   enParalelo,
   LIMITE_NOTIFICACIONES,
@@ -45,9 +46,10 @@ import {
 
 export const TITULO_DIA1 = 'Para esta noche'
 
-const TITULO_POR_IDIOMA: Record<Idioma, string> = {
+export const TITULO_POR_IDIOMA: Record<Idioma, string> = {
   es: TITULO_DIA1,
   en: 'For tonight',
+  pt: 'Para hoje à noite',
 }
 
 const HORA_DESDE = 20
@@ -214,10 +216,13 @@ export interface EleccionDia1 {
 
 export type SinEleccionDia1 = 'sin_plataformas' | 'sin_calificaciones' | 'nada_encaja'
 
-function cuerpoDe(nombre: string, plataforma: string, porNombre: string, idioma: Idioma): string {
-  return idioma === 'en'
-    ? `${nombre} is on ${plataforma}. Because you liked ${porNombre}`
-    : `${nombre} está en ${plataforma}. Porque te gustó ${porNombre}`
+export function cuerpoDe(nombre: string, plataforma: string, porNombre: string, idioma: Idioma): string {
+  return tr(
+    idioma,
+    `${nombre} está en ${plataforma}. Porque te gustó ${porNombre}`,
+    `${nombre} está ${enPlataformaPt(plataforma)}. Porque você gostou de ${porNombre}`,
+    `${nombre} is on ${plataforma}. Because you liked ${porNombre}`,
+  )
 }
 
 type Fila = { media_id: number; media_type: string }
@@ -267,7 +272,7 @@ async function elegirDia1(
       const id = proveedores[i].find(p => plataformas.has(p))
       if (id === undefined) continue
       const c = candidatos[i]
-      const plataforma = plataformas.get(id) || 'tus plataformas'
+      const plataforma = plataformas.get(id) || tr(idioma, 'tus plataformas', 'suas plataformas')
       const porNombre = (idioma === 'es' ? semilla.title?.trim() : null)
         || (await tmdb.nombre(tipo, semilla.media_id, idioma))
         || semilla.title?.trim()

@@ -2,12 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/components/useRouter'
 import { StarIcon } from '@/components/StarDisplay'
 import { track } from '@/lib/analytics'
 import ResenaEnUnaFrase, { anotarFraseOfrecida, puedeOfrecerFrase } from '@/components/ResenaEnUnaFrase'
 import CompartirHistoria from '@/components/CompartirHistoria'
-import { useIdioma } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { decimal } from '@/lib/decimal'
 
 /**
  * Evento de ventana que avisa que calificar marcó un título como visto, para
@@ -21,6 +22,8 @@ interface Props {
   mediaType: 'movie' | 'tv'
   title: string
   posterPath: string | null
+  /** El título en el idioma de la página, para el mensaje de compartir (`title` es el que se guarda). */
+  tituloVisible?: string
   /** Pass the stored rating to skip the initial DB fetch (used in profile page). */
   initialRating?: number
   /** Called after a rating is saved. */
@@ -37,13 +40,15 @@ export default function RatingStars({
   mediaType,
   title,
   posterPath,
+  tituloVisible = title,
   initialRating,
   onChange,
   ofrecerFrase = false,
 }: Props) {
   const supabase = useRef(createClient()).current
   const router   = useRouter()
-  const en       = useIdioma() === 'en'
+  const idioma   = useIdioma()
+  const t        = useTr()
 
   const [rating,  setRating]  = useState(initialRating ?? 0)
   const [hover,   setHover]   = useState(0)
@@ -147,7 +152,7 @@ export default function RatingStars({
   return (
     <div>
     <div className="flex items-center gap-1.5">
-      <span className="text-xs text-[#A0A0B0] mr-0.5">{en ? 'Your rating:' : 'Tu nota:'}</span>
+      <span className="text-xs text-[#A0A0B0] mr-0.5">{t('Tu nota:', 'Sua nota:', 'Your rating:')}</span>
       {[1, 2, 3, 4, 5].map(s => {
         const fill: 'full' | 'half' | 'empty' =
           display >= s ? 'full' : display >= s - 0.5 ? 'half' : 'empty'
@@ -166,14 +171,14 @@ export default function RatingStars({
               handleRate(e.clientX - rect.left < rect.width / 2 ? s - 0.5 : s)
             }}
             className="transition-transform hover:scale-125 disabled:opacity-40 disabled:cursor-not-allowed"
-            aria-label={en ? `Rate ${s - 0.5} or ${s} stars` : `Calificar ${s - 0.5} o ${s} estrellas`}
+            aria-label={t(`Calificar ${s - 0.5} o ${s} estrellas`, `Dar ${decimal(s - 0.5, 'pt')} ou ${s} ${s === 1 ? 'estrela' : 'estrelas'}`, `Rate ${s - 0.5} or ${s} stars`)}
           >
             <StarIcon fill={fill} size={20} />
           </button>
         )
       })}
       {rating > 0 && (
-        <span className="text-xs text-[#A0A0B0] ml-1">{rating}/5</span>
+        <span className="text-xs text-[#A0A0B0] ml-1">{decimal(rating, idioma)}/5</span>
       )}
     </div>
     {ofrecerFrase && userId && rating > 0 && (
@@ -182,9 +187,9 @@ export default function RatingStars({
           que="calificacion"
           contenido={`${mediaType}/${mediaId}`}
           desde="ficha"
-          imagen={`/api/share/calificacion/${mediaType}/${mediaId}?v=${rating}`}
-          mensaje={en ? `I gave ${title} ${rating}★ on Glynbox` : `Le puse ${rating}★ a ${title} en Glynbox`}
-          etiqueta={en ? 'Share your rating' : 'Compartí tu calificación'}
+          imagen={`/api/share/calificacion/${mediaType}/${mediaId}?v=${rating}${idioma === 'pt' ? '&lang=pt' : ''}`}
+          mensaje={t(`Le puse ${rating}★ a ${title} en Glynbox`, `Dei ${decimal(rating, 'pt')}★ para ${tituloVisible} no Glynbox`, `I gave ${title} ${rating}★ on Glynbox`)}
+          etiqueta={t('Compartí tu calificación', 'Compartilhe sua nota', 'Share your rating')}
         />
       </div>
     )}

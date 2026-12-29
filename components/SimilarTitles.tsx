@@ -1,7 +1,7 @@
 ﻿import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { getPosterUrl } from '@/lib/tmdb'
-import { rutaFicha, type Idioma } from '@/lib/idioma'
+import { rutaFicha, tr, type Idioma } from '@/lib/idioma'
 
 interface SimilarItem {
   id: number
@@ -21,15 +21,14 @@ export default function SimilarTitles({
   mediaType: 'movie' | 'tv'
   idioma?: Idioma
 }) {
-  const en = idioma === 'en'
   if (items.length === 0) return null
 
   return (
     <div className="mt-10">
-      <h2 className="text-xl font-bold mb-4">{en ? 'More like this' : 'Títulos similares'}</h2>
+      <h2 className="text-xl font-bold mb-4">{tr(idioma, 'Títulos similares', 'Títulos semelhantes', 'More like this')}</h2>
       <div className="flex gap-3 overflow-x-auto pb-3 -mx-4 px-4" style={{ scrollbarWidth: 'none' }}>
         {items.map(item => {
-          const title = item.title ?? item.name ?? (en ? 'Untitled' : 'Sin título')
+          const title = item.title ?? item.name ?? tr(idioma, 'Sin título', 'Sem título', 'Untitled')
           const year = (item.release_date ?? item.first_air_date ?? '').slice(0, 4)
           return (
             <Link prefetch={false} key={item.id} href={rutaFicha(idioma, mediaType, item.id)} className="shrink-0 w-32 group">
@@ -44,7 +43,7 @@ export default function SimilarTitles({
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-zinc-600 text-xs text-center p-2">
-                    {en ? 'No image' : 'Sin imagen'}
+                    {tr(idioma, 'Sin imagen', 'Sem imagem', 'No image')}
                   </div>
                 )}
               </div>

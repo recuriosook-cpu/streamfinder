@@ -7,7 +7,7 @@ import { normalizarIdioma } from '@/lib/idioma'
  * "Mi Top 3 de Glynbox": la historia (1080 × 1920) de quien la pide, con las
  * tres primeras favoritas de su perfil y nada más (ver `loadShareTop5`). La ruta
  * se sigue llamando top5 porque la piden las versiones ya publicadas de la
- * app. `?lang=en`: en inglés. Con su sesión y sin caché.
+ * app. `?lang=en`: en inglés; `?lang=pt`: en portugués. Con su sesión y sin caché.
  */
 export async function GET(req: Request) {
   const viewerId = await getRequestUserId(req)

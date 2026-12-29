@@ -1,4 +1,5 @@
 import { getAllGuides, getGuideBySlug, type GuideFrontmatter } from '@/lib/guides'
+import { idiomaTmdb, type Idioma } from '@/lib/idioma'
 
 /**
  * Serializador de las guías editoriales para la app mobile.
@@ -313,17 +314,20 @@ function yearOf(value: string | undefined): number | null {
  * borró un id o cambió de tipo, es mejor una grilla con una película menos que
  * un 500.
  */
-async function resolveRefs(refs: PendingRef[]): Promise<Map<string, GuiaItem>> {
+async function resolveRefs(refs: PendingRef[], idioma: Idioma): Promise<Map<string, GuiaItem>> {
   const resolved = new Map<string, GuiaItem>()
   if (!TMDB_API_KEY || refs.length === 0) return resolved
 
   const unique = new Map<string, PendingRef>()
   for (const ref of refs) unique.set(`${ref.mediaType}:${ref.id}`, ref)
 
+  // Las guías están en castellano y en portugués; en inglés, las de castellano.
+  const language = idiomaTmdb(idioma === 'pt' ? 'pt' : 'es')
+
   await Promise.all(
     [...unique.entries()].map(async ([key, ref]) => {
       try {
-        const url = `${TMDB_BASE}/${ref.mediaType}/${ref.id}?api_key=${TMDB_API_KEY}&language=es-AR`
+        const url = `${TMDB_BASE}/${ref.mediaType}/${ref.id}?api_key=${TMDB_API_KEY}&language=${language}`
         const res = await fetch(url, { next: { revalidate: GUIAS_TTL_SECONDS } })
         if (!res.ok) return
 
@@ -366,9 +370,9 @@ function countItems(sections: ParsedSection[]): number {
  * frontmatter: esa lista quedó desactualizada en 2 de las 13 guías
  * (marvel-cronologico dice 7 y tiene 9; evolucion-accion dice 16 y tiene 17).
  */
-export function buildIndex(): GuiaIndexEntry[] {
-  return getAllGuides().map((guide: GuideFrontmatter) => {
-    const detail = getGuideBySlug(guide.slug)
+export function buildIndex(idioma: Idioma = 'es'): GuiaIndexEntry[] {
+  return getAllGuides(idioma).map((guide: GuideFrontmatter) => {
+    const detail = getGuideBySlug(guide.slug, idioma)
     const sections = detail ? parseGuideBody(detail.content) : []
 
     return {
@@ -385,9 +389,9 @@ export function buildIndex(): GuiaIndexEntry[] {
   })
 }
 
-/** Una guía entera, con los títulos ya resueltos. `null` si el slug no existe. */
-export async function buildDetail(slug: string): Promise<GuiaDetail | null> {
-  const guide = getGuideBySlug(slug)
+/** Una guía entera, con los títulos ya resueltos. `null` si el slug no existe. Sin traducción, en castellano. */
+export async function buildDetail(slug: string, idioma: Idioma = 'es'): Promise<GuiaDetail | null> {
+  const guide = getGuideBySlug(slug, idioma)
   if (!guide) return null
 
   const parsed = parseGuideBody(guide.content)
@@ -398,7 +402,7 @@ export async function buildDetail(slug: string): Promise<GuiaDetail | null> {
     else if (section.type === 'movie_card') refs.push(section.ref)
   }
 
-  const resolved = await resolveRefs(refs)
+  const resolved = await resolveRefs(refs, idioma)
   const pick = (ref: PendingRef) => resolved.get(`${ref.mediaType}:${ref.id}`)
 
   const sections: GuiaSection[] = []

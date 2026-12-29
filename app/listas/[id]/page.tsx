@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
+import Link from '@/components/Enlace'
+import { useParams } from 'next/navigation'
+import { useRouter } from '@/components/useRouter'
 import { Heart, Plus, Eye, Pencil, Tag, Search } from 'lucide-react'
 import Breadcrumb from '@/components/Breadcrumb'
 import { createClient } from '@/lib/supabase'
@@ -12,6 +13,8 @@ import { sendNotification } from '@/lib/notify'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import CompartirHistoria from '@/components/CompartirHistoria'
 import ComentariosHilo from '@/components/comentarios/ComentariosHilo'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { localeDe, tr, type Idioma } from '@/lib/idioma'
 
 interface ListData {
   id: string; user_id: string; title: string; description: string | null
@@ -26,19 +29,21 @@ interface Author {
   id: string; username: string | null; display_name: string | null; avatar_url: string | null
 }
 
-function timeAgo(d: string) {
+function timeAgo(d: string, idioma: Idioma) {
   const diff = Date.now() - new Date(d).getTime()
   const days = Math.floor(diff / 86400000)
-  if (days === 0) return 'hoy'
-  if (days === 1) return 'ayer'
-  if (days < 7) return `hace ${days} días`
-  return new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })
+  if (days === 0) return tr(idioma, 'hoy', 'hoje')
+  if (days === 1) return tr(idioma, 'ayer', 'ontem')
+  if (days < 7) return tr(idioma, `hace ${days} días`, `há ${days} dias`)
+  return new Date(d).toLocaleDateString(localeDe(idioma), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export default function ListPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const supabase = useRef(createClient()).current
+  const idioma = useIdioma()
+  const t = useTr()
 
   const [list,     setList]     = useState<ListData | null>(null)
   const [items,    setItems]    = useState<ListItem[]>([])
@@ -122,8 +127,8 @@ export default function ListPage() {
     if (sortOrder === 'original') return filtered
     return [...filtered].sort((a, b) => {
       switch (sortOrder) {
-        case 'az': return a.title.localeCompare(b.title, 'es')
-        case 'za': return b.title.localeCompare(a.title, 'es')
+        case 'az': return a.title.localeCompare(b.title, t('es', 'pt-BR'))
+        case 'za': return b.title.localeCompare(a.title, t('es', 'pt-BR'))
         case 'year_desc': {
           if (!a.release_year && !b.release_year) return 0
           if (!a.release_year) return 1
@@ -145,7 +150,7 @@ export default function ListPage() {
         default: return 0
       }
     })
-  }, [items, search, sortOrder])
+  }, [items, search, sortOrder, t])
 
   if (loading) return (
     <div className="flex justify-center items-center min-h-[60vh]">
@@ -154,8 +159,8 @@ export default function ListPage() {
   )
   if (notFound || !list) return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 px-4">
-      <p className="text-[#A0A0B0]">Esta lista no existe o es privada.</p>
-      <Link href="/listas" className="text-[#FFFD02] hover:underline">Ver todas las listas</Link>
+      <p className="text-[#A0A0B0]">{t('Esta lista no existe o es privada.', 'Esta lista não existe ou é privada.')}</p>
+      <Link href="/listas" className="text-[#FFFD02] hover:underline">{t('Ver todas las listas', 'Ver todas as listas')}</Link>
     </div>
   )
 
@@ -180,9 +185,9 @@ export default function ListPage() {
             contenido={id}
             desde="lista"
             // `v` cambia con lo que se ve en la imagen: la pública se cachea un día.
-            imagen={`/api/share/lista/${id}?v=${items.length}-${encodeURIComponent(list.title)}-${items.slice(0, 10).map(i => i.id).join('.')}`}
-            mensaje={`Mirá mi lista "${list.title}" en Glynbox`}
-            etiqueta="Compartir lista"
+            imagen={`/api/share/lista/${id}?v=${items.length}-${encodeURIComponent(list.title)}-${items.slice(0, 10).map(i => i.id).join('.')}${t('', '&lang=pt')}`}
+            mensaje={t(`Mirá mi lista "${list.title}" en Glynbox`, `Olha a minha lista "${list.title}" no Glynbox`)}
+            etiqueta={t('Compartir lista', 'Compartilhar lista')}
           />
           {isOwner && (
             <Link href={`/listas/nueva?edit=${id}`}
@@ -207,7 +212,7 @@ export default function ListPage() {
                   style={{ backgroundColor: '#FFFD02', color: '#000' }}>
                   Oficial
                 </span>
-                <span className="text-xs text-[#A0A0B0]">{timeAgo(list.created_at)}</span>
+                <span className="text-xs text-[#A0A0B0]">{timeAgo(list.created_at, idioma)}</span>
               </div>
             </div>
           ) : (
@@ -222,7 +227,7 @@ export default function ListPage() {
               <div>
                 <span className="text-sm font-semibold text-white group-hover:text-[#FFFD02] transition-colors">{author.display_name ?? author.username}</span>
                 <VerifiedBadge userId={author.id} size={13} className="ml-1" />
-                <span className="text-xs text-[#A0A0B0] ml-2">{timeAgo(list.created_at)}</span>
+                <span className="text-xs text-[#A0A0B0] ml-2">{timeAgo(list.created_at, idioma)}</span>
               </div>
             </Link>
           )
@@ -247,12 +252,12 @@ export default function ListPage() {
           <button onClick={toggleLike} disabled={likeBusy}
             className={`flex items-center gap-1.5 transition-colors ${liked ? 'text-red-400' : 'text-[#A0A0B0] hover:text-red-400'}`}>
             <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
-            {likeCount} {likeCount === 1 ? 'like' : 'likes'}
+            {likeCount} {likeCount === 1 ? t('like', 'curtida') : t('likes', 'curtidas')}
           </button>
           {isOwner && (
             <Link href={`/listas/nueva?edit=${id}`}
               className="flex items-center gap-1.5 text-[#A0A0B0] hover:text-[#FFFD02] transition-colors">
-              <Plus size={16} /> Agregar película
+              <Plus size={16} /> {t('Agregar película', 'Adicionar filme')}
             </Link>
           )}
         </div>
@@ -261,14 +266,14 @@ export default function ListPage() {
         {currentUserId && items.length > 0 && (
           <div className="mt-5 p-4 bg-[#13131A] border border-[#2A2A3A] rounded-xl">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm text-white font-medium">Tu progreso</p>
+              <p className="text-sm text-white font-medium">{t('Tu progreso', 'Seu progresso')}</p>
               <span className="text-sm font-bold text-[#FFFD02]">{pct}%</span>
             </div>
             <div className="w-full h-2 bg-[#1C1C27] rounded-full overflow-hidden mb-1.5">
               <div className="h-full rounded-full transition-all duration-700 bg-[#FFFD02]" style={{ width: `${pct}%` }} />
             </div>
             <p className="text-xs text-[#A0A0B0]">
-              Viste {watchedCount} de {items.length} {items.length === 1 ? 'título' : 'títulos'} de esta lista
+              {t('Viste', 'Você viu')} {watchedCount} de {items.length} {items.length === 1 ? 'título' : 'títulos'} {t('de esta lista', 'desta lista')}
             </p>
           </div>
         )}
@@ -283,7 +288,7 @@ export default function ListPage() {
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Buscar en esta lista..."
+              placeholder={t('Buscar en esta lista...', 'Buscar nesta lista...')}
               className="w-full bg-[#13131A] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-xl pl-8 pr-4 py-2.5 text-sm text-white placeholder-zinc-600 outline-none transition-colors"
             />
           </div>
@@ -292,12 +297,12 @@ export default function ListPage() {
             onChange={e => setSortOrder(e.target.value as typeof sortOrder)}
             className="bg-[#13131A] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-colors cursor-pointer"
           >
-            <option value="original">Orden original</option>
-            <option value="az">Nombre A-Z</option>
-            <option value="za">Nombre Z-A</option>
-            <option value="year_desc">Año (más nuevo)</option>
-            <option value="year_asc">Año (más antiguo)</option>
-            <option value="rating">Mejor calificación</option>
+            <option value="original">{t('Orden original', 'Ordem original')}</option>
+            <option value="az">{t('Nombre A-Z', 'Nome A-Z')}</option>
+            <option value="za">{t('Nombre Z-A', 'Nome Z-A')}</option>
+            <option value="year_desc">{t('Año (más nuevo)', 'Ano (mais recente)')}</option>
+            <option value="year_asc">{t('Año (más antiguo)', 'Ano (mais antigo)')}</option>
+            <option value="rating">{t('Mejor calificación', 'Melhor nota')}</option>
           </select>
         </div>
       )}
@@ -307,17 +312,17 @@ export default function ListPage() {
         <div className="text-center py-16 text-[#A0A0B0]">
           {isOwner ? (
             <div className="flex flex-col items-center gap-3">
-              <p>Esta lista está vacía.</p>
+              <p>{t('Esta lista está vacía.', 'Esta lista está vazia.')}</p>
               <Link href={`/listas/nueva?edit=${id}`}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-black bg-[#FFFD02] hover:bg-[#E5EB00] transition-colors">
-                <Plus size={16} /> Agregar películas
+                <Plus size={16} /> {t('Agregar películas', 'Adicionar filmes')}
               </Link>
             </div>
-          ) : <p>Esta lista no tiene títulos todavía.</p>}
+          ) : <p>{t('Esta lista no tiene títulos todavía.', 'Esta lista ainda não tem títulos.')}</p>}
         </div>
       ) : displayItems.length === 0 ? (
         <div className="text-center py-16 text-[#A0A0B0]">
-          <p>No hay resultados para <span className="text-white">&ldquo;{search}&rdquo;</span></p>
+          <p>{t('No hay resultados para', 'Nenhum resultado para')} <span className="text-white">&ldquo;{search}&rdquo;</span></p>
         </div>
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 mb-12">

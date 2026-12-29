@@ -2,7 +2,7 @@
 
 import { memo, useState, useRef, useEffect } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { Heart, MessageSquare, Pencil, Trash2, Send, X, MoreVertical, Flag, Ban } from 'lucide-react'
 import { getPosterUrl } from '@/lib/tmdb'
 import { createClient } from '@/lib/supabase'
@@ -18,8 +18,8 @@ import { sendNotification } from '@/lib/notify'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { toast } from 'sonner'
 import { avisoDeLinksEn, esRechazoPorLinks, mensajeSinLinks } from '@/lib/sin-links'
-import { useIdioma } from '@/components/useIdioma'
-import { rutaFicha } from '@/lib/idioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { localeDe, rutaFicha } from '@/lib/idioma'
 import { EtiquetaDestacada, Lecturas } from '@/components/ExtrasResena'
 import { useLectura } from '@/lib/lecturas-cliente'
 
@@ -99,7 +99,7 @@ function ReviewCard({
 }: ReviewCardProps) {
   const supabase      = useRef(createClient()).current
   const idioma        = useIdioma()
-  const en            = idioma === 'en'
+  const t             = useTr()
   const inputRef      = useRef<HTMLTextAreaElement>(null)
   const menuRef       = useRef<HTMLDivElement>(null)
   const refLectura    = useLectura(isOwn || !body?.trim() ? null : id)
@@ -108,7 +108,7 @@ function ReviewCard({
   // Con zona horaria fija: las reseñas de la ficha vienen armadas del servidor
   // (UTC en Vercel), y una de las 22 h de Argentina salía con otro día en el
   // HTML que en el navegador.
-  const formattedDate = new Date(date).toLocaleDateString(en ? 'en-US' : 'es-AR', {
+  const formattedDate = new Date(date).toLocaleDateString(localeDe(idioma), {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Argentina/Buenos_Aires',
   })
 
@@ -249,13 +249,13 @@ function ReviewCard({
   }
 
   async function deleteComment(commentId: string) {
-    if (!window.confirm(en ? 'Delete this comment?' : '¿Eliminar este comentario?')) return
+    if (!window.confirm(t('¿Eliminar este comentario?', 'Excluir este comentário?', 'Delete this comment?'))) return
     await supabase.from('review_comments').delete().eq('id', commentId)
     setComments(prev => prev.filter(c => c.id !== commentId && c.parent_id !== commentId))
   }
 
   function startReply(comment: CommentData) {
-    setReplyTo({ id: comment.id, username: comment.author?.username ?? (en ? 'user' : 'usuario'), authorId: comment.user_id })
+    setReplyTo({ id: comment.id, username: comment.author?.username ?? t('usuario', 'usuário', 'user'), authorId: comment.user_id })
     setNewComment('')
     setTimeout(() => inputRef.current?.focus(), 50)
   }
@@ -353,7 +353,7 @@ function ReviewCard({
                 <button
                   onClick={() => setMenuOpen(v => !v)}
                   className="text-zinc-600 hover:text-[#A0A0B0] transition-colors p-1 rounded"
-                  title={en ? 'Options' : 'Opciones'}
+                  title={t('Opciones', 'Opções', 'Options')}
                 >
                   <MoreVertical size={15} />
                 </button>
@@ -367,7 +367,7 @@ function ReviewCard({
                             onClick={() => { setMenuOpen(false); onEdit() }}
                             className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-700 hover:text-white transition-colors text-left"
                           >
-                            <Pencil size={13} />{en ? ' Edit review' : ' Editar reseña'}
+                            <Pencil size={13} />{t(' Editar reseña', ' Editar resenha', ' Edit review')}
                           </button>
                         )}
                         {onDelete && (
@@ -375,7 +375,7 @@ function ReviewCard({
                             onClick={() => { setMenuOpen(false); onDelete() }}
                             className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-red-400 hover:bg-red-950/30 hover:text-red-300 transition-colors text-left"
                           >
-                            <Trash2 size={13} />{en ? ' Delete' : ' Eliminar'}
+                            <Trash2 size={13} />{t(' Eliminar', ' Excluir', ' Delete')}
                           </button>
                         )}
                       </>
@@ -385,13 +385,13 @@ function ReviewCard({
                           onClick={() => { setMenuOpen(false); setReportOpen(true) }}
                           className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-700 hover:text-white transition-colors text-left"
                         >
-                          <Flag size={13} />{en ? ' Report review' : ' Reportar reseña'}
+                          <Flag size={13} />{t(' Reportar reseña', ' Denunciar resenha', ' Report review')}
                         </button>
                         <button
                           onClick={() => { setMenuOpen(false); setBlockConfirm(true) }}
                           className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-700 hover:text-white transition-colors text-left"
                         >
-                          <Ban size={13} />{en ? ' Block user' : ' Bloquear usuario'}
+                          <Ban size={13} />{t(' Bloquear usuario', ' Bloquear usuário', ' Block user')}
                         </button>
                       </>
                     )}
@@ -417,12 +417,12 @@ function ReviewCard({
                 {body}
               </p>
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#13131A]/70 backdrop-blur-[2px] rounded-lg">
-                <p className="text-xs text-[#A0A0B0] font-medium">{en ? 'This review contains spoilers' : 'Esta reseña contiene spoilers'}</p>
+                <p className="text-xs text-[#A0A0B0] font-medium">{t('Esta reseña contiene spoilers', 'Esta resenha contém spoilers', 'This review contains spoilers')}</p>
                 <button
                   onClick={() => setSpoilerRevealed(true)}
                   className="text-xs font-semibold px-3 py-1.5 rounded-full border border-zinc-600 text-zinc-300 hover:border-zinc-400 hover:text-white transition-colors"
                 >
-                  {en ? 'Show anyway' : 'Ver igual'}
+                  {t('Ver igual', 'Ver mesmo assim', 'Show anyway')}
                 </button>
               </div>
             </div>
@@ -444,7 +444,9 @@ function ReviewCard({
             }`}
           >
             <Heart size={13} fill={likedByCurrentUser ? 'currentColor' : 'none'} />
-            <span>{en ? (likeCount > 0 ? `${likeCount} like${likeCount !== 1 ? 's' : ''}` : 'Like') : likeCount > 0 ? `${likeCount} me gusta` : 'Me gusta'}</span>
+            <span>{likeCount > 0
+              ? t(`${likeCount} me gusta`, `${likeCount} ${likeCount === 1 ? 'curtida' : 'curtidas'}`, `${likeCount} like${likeCount !== 1 ? 's' : ''}`)
+              : t('Me gusta', 'Curtir', 'Like')}</span>
           </button>
 
           <Lecturas cantidad={lecturas} idioma={idioma} />
@@ -457,31 +459,36 @@ function ReviewCard({
           >
             <MessageSquare size={13} />
             <span>
-              {en
-                ? (commentsFetched && commentCount > 0
-                  ? `${commentCount} comment${commentCount !== 1 ? 's' : ''}`
-                  : 'Comment')
-                : commentsFetched && commentCount > 0
-                ? `${commentCount} comentario${commentCount !== 1 ? 's' : ''}`
-                : 'Comentar'}
+              {commentsFetched && commentCount > 0
+                ? t(
+                    `${commentCount} comentario${commentCount !== 1 ? 's' : ''}`,
+                    `${commentCount} ${commentCount === 1 ? 'comentário' : 'comentários'}`,
+                    `${commentCount} comment${commentCount !== 1 ? 's' : ''}`,
+                  )
+                : t('Comentar', 'Comentar', 'Comment')}
             </span>
           </button>
 
           {(() => {
             // Con www: es el dominio que abre la app en iPhone (ver public/.well-known).
             const BASE = 'https://www.glynbox.com'
+            // Sin `/pt`: esos links no abren la app. A quien entra de Brasil o Portugal la web lo pasa sola al portugués.
             const reviewUrl = `${BASE}/review/${id}`
             const ratingStr = rating ? `⭐${rating}/5` : ''
-            const shareText = en
-              ? `${authorUsername} gave "${mediaTitle}" ${ratingStr} on Glynbox`
-              : `${authorUsername} le dio ${ratingStr} a "${mediaTitle}" en Glynbox`
+            const shareText = t(
+              `${authorUsername} le dio ${ratingStr} a "${mediaTitle}" en Glynbox`,
+              `${authorUsername} deu ${ratingStr} para "${mediaTitle}" no Glynbox`,
+              `${authorUsername} gave "${mediaTitle}" ${ratingStr} on Glynbox`,
+            )
             const excerpt = body ? body.slice(0, 100).trim() : ''
             const whatsappText = (link: string) =>
               `${shareText}\n"${excerpt}${excerpt.length < (body?.length ?? 0) ? '...' : ''}"\n👉 ${link}`
             const stars = rating ? '★'.repeat(Math.floor(rating)) + (rating % 1 >= 0.5 ? '½' : '') : ''
-            const tweetText = en
-              ? `My ${stars} review of "${mediaTitle}" on @Glynboxapp`
-              : `Mi reseña de ${stars} de "${mediaTitle}" en @Glynboxapp`
+            const tweetText = t(
+              `Mi reseña de ${stars} de "${mediaTitle}" en @Glynboxapp`,
+              `Minha resenha de ${stars} para "${mediaTitle}" no @Glynboxapp`,
+              `My ${stars} review of "${mediaTitle}" on @Glynboxapp`,
+            )
             return (
               <ShareDropdown
                 tipo="resena"
@@ -498,13 +505,13 @@ function ReviewCard({
                       <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
                       <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
                     </svg>
-                    {en ? 'Share' : 'Compartir'}
+                    {t('Compartir', 'Compartilhar', 'Share')}
                   </span>
                 }
                 // La imagen sólo para la reseña propia.
                 image={isOwn ? {
-                  historia:    reviewImagePath(id, 'historia'),
-                  publicacion: reviewImagePath(id, 'publicacion'),
+                  historia:    reviewImagePath(id, 'historia', null, idioma),
+                  publicacion: reviewImagePath(id, 'publicacion', null, idioma),
                   nombre:      'glynbox-resena',
                 } : undefined}
               />
@@ -521,7 +528,7 @@ function ReviewCard({
             <div className="px-4 pt-3 pb-2">
               {replyTo && (
                 <div className="flex items-center gap-1.5 mb-1.5 text-xs text-[#A0A0B0]">
-                  <span>{en ? 'Replying to ' : 'Respondiendo a '}<span className="text-zinc-300 font-medium">@{replyTo.username}</span></span>
+                  <span>{t('Respondiendo a ', 'Respondendo a ', 'Replying to ')}<span className="text-zinc-300 font-medium">@{replyTo.username}</span></span>
                   <button onClick={() => setReplyTo(null)} className="text-zinc-600 hover:text-white transition-colors ml-1">
                     <X size={11} />
                   </button>
@@ -535,7 +542,9 @@ function ReviewCard({
                   onKeyDown={e => {
                     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitComment() }
                   }}
-                  placeholder={en ? (replyTo ? `Reply to @${replyTo.username}...` : 'Write a comment...') : replyTo ? `Responder a @${replyTo.username}...` : 'Escribí un comentario...'}
+                  placeholder={replyTo
+                    ? t(`Responder a @${replyTo.username}...`, `Responder a @${replyTo.username}...`, `Reply to @${replyTo.username}...`)
+                    : t('Escribí un comentario...', 'Escreva um comentário...', 'Write a comment...')}
                   rows={1}
                   className="flex-1 bg-[#1C1C27] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-600 outline-none resize-none"
                 />
@@ -543,7 +552,7 @@ function ReviewCard({
                   onClick={submitComment}
                   disabled={!newComment.trim() || submitting}
                   className="shrink-0 bg-[#FFFD02] hover:bg-[#E5EB00] disabled:opacity-40 disabled:cursor-not-allowed text-black px-3 py-2 rounded-lg transition-colors"
-                  title={en ? 'Post' : 'Publicar'}
+                  title={t('Publicar', 'Publicar', 'Post')}
                 >
                   <Send size={13} />
                 </button>
@@ -558,14 +567,14 @@ function ReviewCard({
               </div>
             ) : topLevel.length === 0 && commentsFetched ? (
               !currentUserId ? (
-                <p className="text-xs text-zinc-600 text-center py-2">{en ? 'No comments yet.' : 'Sin comentarios todavía.'}</p>
+                <p className="text-xs text-zinc-600 text-center py-2">{t('Sin comentarios todavía.', 'Ainda não há comentários.', 'No comments yet.')}</p>
               ) : null
             ) : (
               <div className="space-y-3 mt-1">
                 {topLevel.map(comment => {
                   const replies = repliesMap[comment.id] ?? []
-                  const cName   = comment.author?.display_name ?? comment.author?.username ?? (en ? 'User' : 'Usuario')
-                  const cDate   = new Date(comment.created_at).toLocaleDateString(en ? 'en-US' : 'es-AR', {
+                  const cName   = comment.author?.display_name ?? comment.author?.username ?? t('Usuario', 'Usuário', 'User')
+                  const cDate   = new Date(comment.created_at).toLocaleDateString(localeDe(idioma), {
                     day: 'numeric', month: 'short',
                   })
                   const isOwnComment = comment.user_id === currentUserId
@@ -600,7 +609,7 @@ function ReviewCard({
                               <button
                                 onClick={() => deleteComment(comment.id)}
                                 className="ml-auto opacity-0 group-hover/comment:opacity-100 text-[#A0A0B0] hover:text-red-400 transition-all"
-                                title={en ? 'Delete comment' : 'Eliminar comentario'}
+                                title={t('Eliminar comentario', 'Excluir comentário', 'Delete comment')}
                               >
                                 <Trash2 size={11} />
                               </button>
@@ -609,14 +618,14 @@ function ReviewCard({
                                 <button
                                   onClick={() => setCommentReport({ id: comment.id, authorId: comment.user_id })}
                                   className="text-[#A0A0B0] hover:text-[#FFFD02] transition-colors"
-                                  title={en ? 'Report comment' : 'Reportar comentario'}
+                                  title={t('Reportar comentario', 'Denunciar comentário', 'Report comment')}
                                 >
                                   <Flag size={11} />
                                 </button>
                                 <button
                                   onClick={() => setCommentBlockUser({ id: comment.user_id, username: comment.author?.username ?? '' })}
                                   className="text-[#A0A0B0] hover:text-red-400 transition-colors"
-                                  title={en ? 'Block user' : 'Bloquear usuario'}
+                                  title={t('Bloquear usuario', 'Bloquear usuário', 'Block user')}
                                 >
                                   <Ban size={11} />
                                 </button>
@@ -638,7 +647,7 @@ function ReviewCard({
                                 onClick={() => startReply(comment)}
                                 className="text-[10px] text-zinc-600 hover:text-[#A0A0B0] transition-colors"
                               >
-                                {en ? 'Reply' : 'Responder'}
+                                {t('Responder', 'Responder', 'Reply')}
                               </button>
                             )}
                           </div>
@@ -649,8 +658,8 @@ function ReviewCard({
                       {replies.length > 0 && (
                         <div className="ml-8 mt-2 space-y-2 border-l border-[#2A2A3A] pl-3">
                           {replies.map(reply => {
-                            const rName = reply.author?.display_name ?? reply.author?.username ?? (en ? 'User' : 'Usuario')
-                            const rDate = new Date(reply.created_at).toLocaleDateString(en ? 'en-US' : 'es-AR', {
+                            const rName = reply.author?.display_name ?? reply.author?.username ?? t('Usuario', 'Usuário', 'User')
+                            const rDate = new Date(reply.created_at).toLocaleDateString(localeDe(idioma), {
                               day: 'numeric', month: 'short',
                             })
                             const isOwnReply = reply.user_id === currentUserId
@@ -682,7 +691,7 @@ function ReviewCard({
                                       <button
                                         onClick={() => deleteComment(reply.id)}
                                         className="ml-auto opacity-0 group-hover/reply:opacity-100 text-[#A0A0B0] hover:text-red-400 transition-all"
-                                        title={en ? 'Delete reply' : 'Eliminar respuesta'}
+                                        title={t('Eliminar respuesta', 'Excluir resposta', 'Delete reply')}
                                       >
                                         <Trash2 size={10} />
                                       </button>
@@ -691,14 +700,14 @@ function ReviewCard({
                                         <button
                                           onClick={() => setCommentReport({ id: reply.id, authorId: reply.user_id })}
                                           className="text-[#A0A0B0] hover:text-[#FFFD02] transition-colors"
-                                          title={en ? 'Report comment' : 'Reportar comentario'}
+                                          title={t('Reportar comentario', 'Denunciar comentário', 'Report comment')}
                                         >
                                           <Flag size={10} />
                                         </button>
                                         <button
                                           onClick={() => setCommentBlockUser({ id: reply.user_id, username: reply.author?.username ?? '' })}
                                           className="text-[#A0A0B0] hover:text-red-400 transition-colors"
-                                          title={en ? 'Block user' : 'Bloquear usuario'}
+                                          title={t('Bloquear usuario', 'Bloquear usuário', 'Block user')}
                                         >
                                           <Ban size={10} />
                                         </button>
@@ -759,9 +768,13 @@ function ReviewCard({
           onClick={e => { if (e.target === e.currentTarget && !blockBusy) setBlockConfirm(false) }}
         >
           <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl w-full max-w-xs shadow-2xl p-5 space-y-4">
-            <p className="text-sm font-semibold text-white">{en ? <>Block @{authorUsername}?</> : <>¿Bloquear a @{authorUsername}?</>}</p>
+            <p className="text-sm font-semibold text-white">{t(<>¿Bloquear a @{authorUsername}?</>, <>Bloquear @{authorUsername}?</>, <>Block @{authorUsername}?</>)}</p>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              {en ? "You won't see their content anymore and they won't be able to interact with you." : 'No verás más su contenido y no podrá interactuar con vos.'}
+              {t(
+                'No verás más su contenido y no podrá interactuar con vos.',
+                'Você não vai mais ver o conteúdo dessa pessoa, e ela não poderá interagir com você.',
+                "You won't see their content anymore and they won't be able to interact with you.",
+              )}
             </p>
             <div className="flex gap-3">
               <button
@@ -769,7 +782,7 @@ function ReviewCard({
                 disabled={blockBusy}
                 className="flex-1 py-2 rounded-lg border border-[#2A2A3A] text-sm text-zinc-400 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {en ? 'Cancel' : 'Cancelar'}
+                {t('Cancelar', 'Cancelar', 'Cancel')}
               </button>
               <button
                 onClick={handleBlockAuthor}
@@ -778,7 +791,7 @@ function ReviewCard({
               >
                 {blockBusy
                   ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  : <><Ban size={13} />{en ? ' Block' : ' Bloquear'}</>
+                  : <><Ban size={13} />{t(' Bloquear', ' Bloquear', ' Block')}</>
                 }
               </button>
             </div>
@@ -794,10 +807,14 @@ function ReviewCard({
         >
           <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl w-full max-w-xs shadow-2xl p-5 space-y-4">
             <p className="text-sm font-semibold text-white">
-              {en ? <>Block @{commentBlockUser.username}?</> : <>¿Bloquear a @{commentBlockUser.username}?</>}
+              {t(<>¿Bloquear a @{commentBlockUser.username}?</>, <>Bloquear @{commentBlockUser.username}?</>, <>Block @{commentBlockUser.username}?</>)}
             </p>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              {en ? "You won't see their content anymore and they won't be able to interact with you." : 'No verás más su contenido y no podrá interactuar con vos.'}
+              {t(
+                'No verás más su contenido y no podrá interactuar con vos.',
+                'Você não vai mais ver o conteúdo dessa pessoa, e ela não poderá interagir com você.',
+                "You won't see their content anymore and they won't be able to interact with you.",
+              )}
             </p>
             <div className="flex gap-3">
               <button
@@ -805,7 +822,7 @@ function ReviewCard({
                 disabled={commentBlockBusy}
                 className="flex-1 py-2 rounded-lg border border-[#2A2A3A] text-sm text-zinc-400 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {en ? 'Cancel' : 'Cancelar'}
+                {t('Cancelar', 'Cancelar', 'Cancel')}
               </button>
               <button
                 onClick={handleBlockCommentUser}
@@ -814,7 +831,7 @@ function ReviewCard({
               >
                 {commentBlockBusy
                   ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  : <><Ban size={13} />{en ? ' Block' : ' Bloquear'}</>
+                  : <><Ban size={13} />{t(' Bloquear', ' Bloquear', ' Block')}</>
                 }
               </button>
             </div>

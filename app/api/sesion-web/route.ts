@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { conIdioma, idiomaDe } from '@/lib/idioma'
 import { getRequestUserId } from '@/lib/request-user'
 import { requireAdminClient } from '@/lib/service-role'
 
@@ -14,6 +15,8 @@ import { requireAdminClient } from '@/lib/service-role'
  * con un link", pero sin mandar ningún mail) y se devuelve la URL de
  * `/auth/entrar` con su `token_hash`. Esa página lo canjea por la sesión de la
  * web y sigue a la página pedida. El token sirve una sola vez y vence solo.
+ *
+ * A quien usa Glynbox en portugués, la página en portugués (`/pt/importar`).
  *
  * Responde `{ url }`. Si algo falla, 4xx/5xx y la app abre la página sin
  * sesión, que igual pide entrar.
@@ -50,7 +53,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'No se pudo generar el acceso' }, { status: 500 })
   }
 
+  const next = conIdioma(await idiomaDe(admin, userId), destino)
   const origin = new URL(req.url).origin
-  const url = `${origin}/auth/entrar?token_hash=${encodeURIComponent(tokenHash)}&next=${encodeURIComponent(destino)}`
+  const url = `${origin}/auth/entrar?token_hash=${encodeURIComponent(tokenHash)}&next=${encodeURIComponent(next)}`
   return NextResponse.json({ url })
 }

@@ -1,5 +1,5 @@
 ﻿import { getMovieDetails, originalTitleIfDifferent, getMovieProviders, getMovieCredits, getBackdropUrl, getPosterUrl, getMovieReleaseDates } from '@/lib/tmdb'
-import { hoyArgentina, hoyEstadosUnidos, reducirFechas } from '@/lib/estreno-pais'
+import { hoyDeFicha, reducirFechas } from '@/lib/estreno-pais'
 import { COUNTRIES } from '@/lib/countries'
 import PosterAmpliado from '@/components/PosterAmpliado'
 import { parseAwards } from '@/lib/omdb'
@@ -8,10 +8,11 @@ import { createServerClient } from '@/lib/supabase-server'
 import { mediaImageUrl } from '@/lib/share-urls'
 
 /**
- * La ficha de una película, en castellano (`/movie/[id]`) o en inglés
- * (`/en/movie/[id]`): las dos páginas son envoltorios de esto. En inglés cambian
- * los datos de TMDB (en-US), los textos, el país (Estados Unidos en lugar de
- * Argentina) y las URLs; en castellano sale exactamente lo de siempre.
+ * La ficha de una película, en castellano (`/movie/[id]`), en inglés
+ * (`/en/movie/[id]`) o en portugués (`/pt/movie/[id]`): las tres páginas son
+ * envoltorios de esto. Cambian los datos de TMDB (en-US, pt-BR), los textos, el
+ * país (Estados Unidos o Brasil en lugar de Argentina) y las URLs; en
+ * castellano sale exactamente lo de siempre.
  *
  * Sin ISR a propósito: esta ficha se cachea 24 h en la CDN de Vercel, con el
  * header `Vercel-CDN-Cache-Control` de `next.config.ts`.
@@ -28,7 +29,7 @@ import { mediaImageUrl } from '@/lib/share-urls'
  */
 
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { Star, Clock, Calendar } from 'lucide-react'
 import StreamingSection from '@/components/StreamingSection'
 import RatingsSection from '@/components/RatingsSection'
@@ -54,17 +55,18 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { idDeFicha, oNoExiste } from '@/lib/ficha-id'
 import { datosGlynbox, notaGlynbox, resenasIniciales, seoFicha, sinopsis } from '@/lib/ficha-datos'
-import { descripcionDondeVer, descripcionDondeVerEn, disponibilidad, tituloDondeVer, tituloDondeVerEn, tituloPropio } from '@/lib/donde-ver'
+import { descripcionDondeVer, descripcionDondeVerEn, descripcionDondeVerPt, disponibilidad, tituloDondeVer, tituloDondeVerEn, tituloDondeVerPt, tituloPropio } from '@/lib/donde-ver'
 import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
 import LoDeGlynbox from '@/components/LoDeGlynbox'
-import { idiomaTmdb, rutaFicha, type Idioma } from '@/lib/idioma'
-import { alternativas, nombreIdioma, sinopsisEn, textosFicha } from '@/lib/ficha-idioma'
+import { conIdioma, idiomaTmdb, rutaFicha, tr, type Idioma } from '@/lib/idioma'
+import { alternativas, cantidadCorta, dinero, estadoEnPortugues, nombreGeneroFicha, nombreIdioma, nombrePaisProduccion, sinopsisEn, textosFicha } from '@/lib/ficha-idioma'
 import CambiarIdioma from '@/components/CambiarIdioma'
 import SugerirApp from '@/components/SugerirApp'
 import { ldJson, migasLD, peliculaLD } from '@/lib/datos-estructurados'
 import DondeVer from '@/components/DondeVer'
 import DondeVerOtrosPaises from '@/components/DondeVerOtrosPaises'
 import { itunesPara } from '@/lib/tiendas'
+import { decimal } from '@/lib/decimal'
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 
@@ -78,7 +80,7 @@ async function getTrailerKey(id: number, type: 'movie' | 'tv', idioma: Idioma = 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (d.results ?? []).find((v: any) => v.type === 'Trailer' && v.site === 'YouTube')?.key ?? null
     }
-    const r1 = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=es-AR`, { next: { revalidate: 3600 } })
+    const r1 = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`, { next: { revalidate: 3600 } })
     if (r1.ok) {
       const d1 = await r1.json()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -128,7 +130,7 @@ async function getRecommendations(id: number, type: 'movie' | 'tv', idioma: Idio
 export async function metadataPelicula(rawId: string, idioma: Idioma): Promise<Metadata> {
   const en = idioma === 'en'
   const id = String(idDeFicha(rawId, n => rutaFicha(idioma, 'movie', n)))
-  const movie = await oNoExiste(getMovieDetails(Number(id), en ? 'en-US' : undefined))
+  const movie = await oNoExiste(getMovieDetails(Number(id), idiomaTmdb(idioma)))
   if (!movie?.title) notFound()
   {
     const year = movie.release_date?.slice(0, 4)
@@ -146,11 +148,17 @@ export async function metadataPelicula(rawId: string, idioma: Idioma): Promise<M
     ])
     const ar = disponibilidad(providers?.results?.AR)
     const us = disponibilidad(providers?.results?.US)
+    const br = disponibilidad(providers?.results?.BR)
+    const imagen = mediaImageUrl('movie', id, 'link', idioma)
     const director = (credits?.crew ?? []).find((p: { job: string }) => p.job === 'Director')?.name as string | undefined
     const description = en
       ? descripcionDondeVerEn({
         titulo: movie.title, anio: year, us, nota, resenas: seo.resenas, sinopsis: texto?.texto,
         autor: director ? { rol: 'by', nombre: director } : null,
+      })
+      : idioma === 'pt' ? descripcionDondeVerPt({
+        titulo: movie.title, anio: year, br, nota, resenas: seo.resenas, sinopsis: texto?.texto,
+        autor: director ? { rol: 'de', nombre: director } : null,
       })
       : descripcionDondeVer({
         titulo: movie.title, anio: year, ar, nota, resenas: seo.resenas, sinopsis: texto?.texto,
@@ -159,7 +167,7 @@ export async function metadataPelicula(rawId: string, idioma: Idioma): Promise<M
     // Las indexables, con la nota y las reseñas de Glynbox en el título; las
     // demás, con las plataformas como siempre (ver `lib/ficha-indexable.ts`).
     const fullTitle = (seo.indexable && tituloPropio({ titulo: movie.title, anio: year, nota, resenas: seo.resenas, idioma, minNotas: MIN_NOTAS_INDEXABLE }))
-      || (en ? tituloDondeVerEn(movie.title, year, us) : tituloDondeVer(movie.title, year, ar))
+      || tr(idioma, tituloDondeVer(movie.title, year, ar), tituloDondeVerPt(movie.title, year, br), tituloDondeVerEn(movie.title, year, us))
     const url = `https://www.glynbox.com${rutaFicha(idioma, 'movie', id)}`
     return {
       // Sin nada propio de Glynbox: fuera del índice, pero Google sigue los links.
@@ -172,23 +180,23 @@ export async function metadataPelicula(rawId: string, idioma: Idioma): Promise<M
         // La vista previa de glynbox.com (póster, título, año, puntaje), la
         // misma que genera /api/share. El póster suelto queda de respaldo.
         images:      [
-          { url: mediaImageUrl('movie', id, 'link'), width: 1200, height: 630, alt: movie.title },
+          { url: imagen, width: 1200, height: 630, alt: movie.title },
           { url: posterUrl, width: 500, height: 750, alt: movie.title },
         ],
         url,
         type:        'video.movie',
         siteName:    'Glynbox',
-        ...(en && { locale: 'en_US' }),
+        ...(idioma !== 'es' && { locale: en ? 'en_US' : 'pt_BR' }),
       },
       twitter: {
         card:        'summary_large_image',
         title:       `${movie.title} — Glynbox`,
         description,
-        images:      [mediaImageUrl('movie', id, 'link')],
+        images:      [imagen],
       },
-      // Cada versión con su canonical. El hreflang une las dos sólo si las dos
-      // son indexables: no se ofrece como alternativa una página `noindex`.
-      alternates: { canonical: url, ...(seo.indexable && seo.otraIndexable && { languages: alternativas('movie', id) }) },
+      // Cada versión con su canonical. El hreflang une sólo las versiones
+      // indexables: no se ofrece como alternativa una página `noindex`.
+      alternates: { canonical: url, ...(seo.idiomas.length > 0 && { languages: alternativas('movie', id, seo.idiomas) }) },
       itunes: itunesPara(`/movie/${id}`),
     }
   }
@@ -201,9 +209,9 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
   // Todo junto en `oNoExiste`: si la película no existe, los créditos y las
   // plataformas también dan 404, y cualquiera de ellos puede llegar primero.
   const [movie, watchData, credits, trailerKey, similar] = await oNoExiste(Promise.all([
-    getMovieDetails(numId, en ? 'en-US' : undefined),
+    getMovieDetails(numId, idiomaTmdb(idioma)),
     getMovieProviders(numId),
-    getMovieCredits(numId, en ? 'en-US' : undefined),
+    getMovieCredits(numId, idiomaTmdb(idioma)),
     getTrailerKey(numId, 'movie', idioma),
     getRecommendations(numId, 'movie', idioma),
   ]))
@@ -227,8 +235,8 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
       .then(r => reducirFechas(r, COUNTRIES.map(c => c.code)))
       .catch(() => null),
     // Lo que se guarda (favoritos, vistas, historial) va siempre con el título en
-    // castellano, como en el resto del sitio. En inglés, un pedido más (cacheado).
-    en ? getMovieDetails(numId).then(m => (m?.title as string) || movie.title).catch(() => movie.title as string) : Promise.resolve(movie.title as string),
+    // castellano, como en el resto del sitio. En los otros, un pedido más (cacheado).
+    idioma !== 'es' ? getMovieDetails(numId).then(m => (m?.title as string) || movie.title).catch(() => movie.title as string) : Promise.resolve(movie.title as string),
   ])
   const omdb = omdbResult
   const watchedCount = propio?.vistas ?? null
@@ -272,9 +280,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
     ja: 'Japonés', ko: 'Coreano', zh: 'Chino', pt: 'Portugués', ru: 'Ruso',
     ar: 'Árabe', hi: 'Hindi', tr: 'Turco', sv: 'Sueco', da: 'Danés',
   }
-  const idiomaOriginal = (code: string) => (en ? nombreIdioma(code) : LANG_ES[code]) ?? code.toUpperCase()
-  const fmtMoney = (n: number) => n >= 1e9 ? `$${(n/1e9).toFixed(1)}B` : `$${(n/1e6).toFixed(0)}M`
-  const fmtCount = (n: number) => n >= 1000 ? `${(n/1000).toFixed(1)}K` : String(n)
+  const idiomaOriginal = (code: string) => (idioma === 'es' ? LANG_ES[code] : nombreIdioma(code, idioma)) ?? code.toUpperCase()
 
   // La nota es la de Glynbox (no la de TMDB): ver `lib/datos-estructurados.ts`.
   const jsonLd = [
@@ -287,7 +293,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
       posterPath: movie.poster_path,
       estreno: movie.release_date,
       minutos: movie.runtime,
-      generos: (movie.genres ?? []).map((g: { name: string }) => g.name),
+      generos: (movie.genres ?? []).map((g: { id: number; name: string }) => nombreGeneroFicha(g, idioma)),
       directores: directors,
       actores: cast,
       imdbId: movie.imdb_id,
@@ -295,7 +301,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
       // Las mismas que salen escritas en la página (`ReviewsSection`).
       resenas: resenas?.reviews,
     }),
-    migasLD([{ nombre: t.queVer, ruta: '/que-ver' }, { nombre: movie.title, ruta: rutaFicha(idioma, 'movie', movie.id) }]),
+    migasLD([{ nombre: t.queVer, ruta: conIdioma(idioma, '/que-ver') }, { nombre: movie.title, ruta: rutaFicha(idioma, 'movie', movie.id) }]),
   ]
 
   return (
@@ -325,7 +331,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
           { label: t.queVer, href: '/que-ver' },
           { label: movie.title },
         ]} />
-        <CambiarIdioma idioma={idioma} otra={rutaFicha(en ? 'es' : 'en', 'movie', movie.id)} />
+        <CambiarIdioma />
         {/* Cartel para bajar la app cuando la ruleta no la pudo abrir (`?sugerir_app=1`). */}
         {!en && <SugerirApp />}
 
@@ -360,7 +366,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
               {movie.vote_average > 0 && (
                 <span className="flex items-center gap-1">
                   <Star size={14} className="text-yellow-400" fill="currentColor" />
-                  {movie.vote_average.toFixed(1)} / 10
+                  {decimal(movie.vote_average, idioma, 1)} / 10
                 </span>
               )}
               {movie.runtime > 0 && (
@@ -380,6 +386,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
                   movie.status === 'Canceled' ? 'bg-red-900/50 text-red-300' : 'bg-[#FFFD02]/10 text-[#FFFD02]'
                 }`}>
                   {en ? movie.status
+                    : idioma === 'pt' ? estadoEnPortugues(movie.status, 'movie')
                     : movie.status === 'Released' ? 'Estrenada'
                     : movie.status === 'In Production' ? 'En producción'
                     : movie.status === 'Post Production' ? 'Post producción'
@@ -397,7 +404,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
                     href={`/generos/${g.id}`}
                     className="text-xs bg-[#1C1C27] hover:bg-zinc-700 text-zinc-300 hover:text-white px-2 py-1 rounded-full transition-colors"
                   >
-                    {g.name}
+                    {nombreGeneroFicha(g, idioma)}
                   </Link>
                 ))}
               </div>
@@ -416,26 +423,26 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
                   <div>
                     <p className="text-[#A0A0B0]">{t.pais}</p>
                     <p className="text-white font-medium mt-0.5">
-                      {(movie.production_countries as { name: string }[]).slice(0, 2).map(c => c.name).join(', ')}
+                      {(movie.production_countries as { iso_3166_1?: string; name: string }[]).slice(0, 2).map(c => nombrePaisProduccion(c, idioma)).join(', ')}
                     </p>
                   </div>
                 )}
                 {movie.budget > 0 && (
                   <div>
                     <p className="text-[#A0A0B0]">{t.presupuesto}</p>
-                    <p className="text-white font-medium mt-0.5">{fmtMoney(movie.budget)}</p>
+                    <p className="text-white font-medium mt-0.5">{dinero(movie.budget, idioma)}</p>
                   </div>
                 )}
                 {movie.revenue > 0 && (
                   <div>
                     <p className="text-[#A0A0B0]">{t.recaudacion}</p>
-                    <p className="text-white font-medium mt-0.5">{fmtMoney(movie.revenue)}</p>
+                    <p className="text-white font-medium mt-0.5">{dinero(movie.revenue, idioma)}</p>
                   </div>
                 )}
                 {watchedCount != null && watchedCount > 0 && (
                   <div>
                     <p className="text-[#A0A0B0]">{t.enGlynbox}</p>
-                    <p className="text-white font-medium mt-0.5">{t.laVieron(fmtCount(watchedCount))}</p>
+                    <p className="text-white font-medium mt-0.5">{t.laVieron(cantidadCorta(watchedCount, idioma))}</p>
                   </div>
                 )}
               </div>
@@ -445,7 +452,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
             {texto && (
               <div className="mb-6">
                 <h2 className="text-lg font-semibold mb-2">{t.sinopsis}</h2>
-                {/* En inglés sólo cuando TMDB no tiene sinopsis en castellano. */}
+                {/* En inglés sólo cuando TMDB no tiene sinopsis en el idioma de la ficha. */}
                 <p className="text-zinc-300 leading-relaxed" lang={texto.ingles ? 'en' : undefined}>{texto.texto}</p>
               </div>
             )}
@@ -495,6 +502,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
               mediaType="movie"
               title={tituloGuardado}
               posterPath={movie.poster_path}
+              tituloVisible={idioma === 'pt' ? movie.title : undefined}
               ofrecerFrase
             />
           </div>
@@ -507,7 +515,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
           mediaType="movie"
           mediaId={movie.id}
           estreno={{ tipo: 'movie', fechas: fechasEstreno, general: movie.release_date ?? null }}
-          hoyServidor={en ? hoyEstadosUnidos() : hoyArgentina()}
+          hoyServidor={hoyDeFicha(idioma)}
         />
         <DondeVer
           titulo={movie.title}
@@ -531,14 +539,14 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
           posterPath={movie.poster_path}
           inicial={resenas ? { ...resenas, stats: nota } : undefined}
         />
-        {/* Las guías están en castellano: no van en la ficha en inglés. */}
-        {!en && <GuiasRelacionadas tipo="movie" id={movie.id} titulo={movie.title} />}
+        {/* Las guías no están en inglés: no van en esa ficha. */}
+        {!en && <GuiasRelacionadas tipo="movie" id={movie.id} titulo={movie.title} idioma={idioma} />}
         {trailerKey && <TrailerSection videoKey={trailerKey} />}
         {collectionData && collectionData.parts?.length > 1 && (
           <CollectionSection collection={collectionData} currentMovieId={movie.id} />
         )}
         <CastCarousel cast={cast} />
-        {en ? <CrewSection crew={crew} title="Directing and writing" /> : <CrewSection crew={crew} />}
+        {en ? <CrewSection crew={crew} title="Directing and writing" /> : <CrewSection crew={crew} idioma={idioma} />}
         {parsedAwards && <AwardsSection awards={parsedAwards} idioma={idioma} />}
         <RatingsSection
           tmdbScore={movie.vote_average}

@@ -1,4 +1,4 @@
-import type { Idioma } from '@/lib/idioma'
+import { localeDe, type Idioma } from '@/lib/idioma'
 
 /**
  * Lo que viene embebido con cada reseña: `resena_lecturas_total` y
@@ -23,8 +23,9 @@ export const esDestacada = (r: ExtrasResena): boolean => !!r.resenas_destacadas
 
 /** "120 lecturas". */
 export function textoLecturas(n: number, idioma: Idioma = 'es'): string {
-  const num = n.toLocaleString(idioma === 'en' ? 'en-US' : 'es-AR')
+  const num = n.toLocaleString(localeDe(idioma))
   if (idioma === 'en') return `${num} ${n === 1 ? 'read' : 'reads'}`
+  if (idioma === 'pt') return `${num} ${n === 1 ? 'leitura' : 'leituras'}`
   return `${num} ${n === 1 ? 'lectura' : 'lecturas'}`
 }
 

@@ -1,5 +1,8 @@
-﻿import Image from 'next/image'
-import Link from 'next/link'
+﻿'use client'
+
+import Image from 'next/image'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 import { getPosterUrl } from '@/lib/tmdb'
 
 interface Props {
@@ -11,6 +14,7 @@ interface Props {
 }
 
 export default function TopRankedCard({ id, title, posterPath, mediaType, rank }: Props) {
+  const t = useTr()
   const href = mediaType === 'movie' ? `/movie/${id}` : `/tv/${id}`
 
   return (
@@ -35,7 +39,7 @@ export default function TopRankedCard({ id, title, posterPath, mediaType, rank }
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-zinc-600 text-xs text-center px-2">
-            Sin imagen
+            {t('Sin imagen', 'Sem imagem')}
           </div>
         )}
       </div>

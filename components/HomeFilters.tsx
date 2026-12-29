@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import MediaCard from './MediaCard'
+import { useIdioma, useTr } from '@/components/useIdioma'
 import { PROVIDER_FILTER_OPTIONS } from '@/lib/providers'
 
 interface Genre { id: number; name: string }
@@ -16,6 +17,8 @@ interface MediaItem {
 }
 
 export default function HomeFilters() {
+  const t = useTr()
+  const lang = useIdioma() === 'pt' ? '&lang=pt' : ''
   const [mediaType, setMediaType] = useState<'movie' | 'tv'>('movie')
   const [genres, setGenres] = useState<Genre[]>([])
   const [selectedGenre, setSelectedGenre] = useState('')
@@ -26,8 +29,8 @@ export default function HomeFilters() {
   useEffect(() => {
     async function loadGenres() {
       const endpoint = mediaType === 'movie'
-        ? '/api/genres?type=movie'
-        : '/api/genres?type=tv'
+        ? `/api/genres?type=movie${lang}`
+        : `/api/genres?type=tv${lang}`
       const res = await fetch(endpoint)
       const data = await res.json()
       setGenres(data.genres ?? [])
@@ -36,7 +39,7 @@ export default function HomeFilters() {
     setSelectedGenre('')
     setSelectedProvider('')
     setResults([])
-  }, [mediaType])
+  }, [mediaType, lang])
 
   useEffect(() => {
     async function discover() {
@@ -44,28 +47,28 @@ export default function HomeFilters() {
       const params = new URLSearchParams({ type: mediaType })
       if (selectedGenre) params.set('genre', selectedGenre)
       if (selectedProvider) params.set('provider', selectedProvider)
-      const res = await fetch(`/api/discover?${params}`)
+      const res = await fetch(`/api/discover?${params}${lang}`)
       const data = await res.json()
       setResults(data.results ?? [])
       setLoading(false)
     }
     discover()
-  }, [mediaType, selectedGenre, selectedProvider])
+  }, [mediaType, selectedGenre, selectedProvider, lang])
 
   return (
     <div>
       <div className="flex flex-wrap gap-3 mb-6">
         {/* Media type toggle */}
         <div className="flex bg-[#1C1C27] rounded-lg p-1 gap-1">
-          {(['movie', 'tv'] as const).map(t => (
+          {(['movie', 'tv'] as const).map(tipo => (
             <button
-              key={t}
-              onClick={() => setMediaType(t)}
+              key={tipo}
+              onClick={() => setMediaType(tipo)}
               className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
-                mediaType === t ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'
+                mediaType === tipo ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'
               }`}
             >
-              {t === 'movie' ? 'Películas' : 'Series'}
+              {tipo === 'movie' ? t('Películas', 'Filmes') : t('Series', 'Séries')}
             </button>
           ))}
         </div>
@@ -76,7 +79,7 @@ export default function HomeFilters() {
           onChange={e => setSelectedGenre(e.target.value)}
           className="bg-[#1C1C27] text-white text-sm rounded-lg px-3 py-2 border border-[#2A2A3A] outline-none"
         >
-          <option value="">Todos los géneros</option>
+          <option value="">{t('Todos los géneros', 'Todos os gêneros')}</option>
           {genres.map(g => (
             <option key={g.id} value={g.id}>{g.name}</option>
           ))}
@@ -88,7 +91,7 @@ export default function HomeFilters() {
           onChange={e => setSelectedProvider(e.target.value)}
           className="bg-[#1C1C27] text-white text-sm rounded-lg px-3 py-2 border border-[#2A2A3A] outline-none"
         >
-          <option value="">Todas las plataformas</option>
+          <option value="">{t('Todas las plataformas', 'Todas as plataformas')}</option>
           {PROVIDER_FILTER_OPTIONS.map(p => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}

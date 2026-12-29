@@ -8,26 +8,42 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  *
  * Lo decide la app (el idioma del teléfono, o el que se elija en Ajustes) y lo
  * guarda en `profiles.idioma` (supabase-idioma-2026-10.sql). NULL —versiones
- * anteriores de la app, o la web, que es sólo en castellano— es español: es lo
- * que todos recibían hasta la 1.0.16.
+ * anteriores de la app, o la web en castellano— es español: es lo que todos
+ * recibían hasta la 1.0.16. El portugués (de Brasil) lo guarda la app desde la
+ * 1.0.29, y la web (`components/SincronizarIdioma.tsx`).
  *
  * Todo lo que lee la columna tolera que el SQL todavía no se haya corrido: si
  * la columna no existe, todos en español, como antes.
  */
 
-export type Idioma = 'es' | 'en'
+export type Idioma = 'es' | 'en' | 'pt'
 
 export const IDIOMA_POR_DEFECTO: Idioma = 'es'
 
-/** 'en' y sus variantes ('en-US', 'EN') son inglés; cualquier otra cosa, español. */
+/** 'en' y sus variantes ('en-US', 'EN') son inglés; 'pt', 'pt-BR' y 'pt-PT', portugués; cualquier otra cosa, español. */
 export function normalizarIdioma(v: unknown): Idioma {
-  return typeof v === 'string' && v.trim().toLowerCase().startsWith('en') ? 'en' : 'es'
+  const s = typeof v === 'string' ? v.trim().toLowerCase() : ''
+  return s.startsWith('en') ? 'en' : s.startsWith('pt') ? 'pt' : 'es'
+}
+
+/**
+ * El texto en el idioma pedido: `tr(idioma, 'Guardar', 'Salvar', 'Save')`. Sin
+ * inglés, en inglés sale el castellano (las partes del sitio que no tienen
+ * versión en inglés). En los componentes de cliente, `useTr()`.
+ */
+export function tr<T>(idioma: Idioma, es: T, pt: T, en: T = es): T {
+  return idioma === 'pt' ? pt : idioma === 'en' ? en : es
 }
 
 /** El parámetro `language` de TMDB para cada idioma. */
 export function idiomaTmdb(idioma: Idioma): string {
-  return idioma === 'en' ? 'en-US' : 'es-AR'
+  return LOCALES[idioma]
 }
+
+const LOCALES: Record<Idioma, string> = { es: 'es-AR', en: 'en-US', pt: 'pt-BR' }
+
+/** Para `Intl`, `toLocaleString`, `toLocaleDateString` y `localeCompare`. */
+export const localeDe = (idioma: Idioma): string => LOCALES[idioma]
 
 /** La columna no existe: falta correr supabase-idioma-2026-10.sql. */
 function faltaLaColumna(error: { code?: string; message?: string }): boolean {
@@ -68,40 +84,128 @@ export async function idiomasDe(admin: SupabaseClient, ids: string[]): Promise<M
       return mapa
     }
     for (const row of (data ?? []) as { id: string; idioma: unknown }[]) {
-      if (normalizarIdioma(row.idioma) === 'en') mapa.set(row.id, 'en')
+      const idioma = normalizarIdioma(row.idioma)
+      if (idioma !== IDIOMA_POR_DEFECTO) mapa.set(row.id, idioma)
     }
   }
   return mapa
 }
 
-// ── Fichas en inglés ─────────────────────────────────────────────────────────
+// ── El idioma de cada página ─────────────────────────────────────────────────
 //
-// Las fichas tienen versión en inglés: `/en/movie/[id]`, `/en/tv/[id]` y
-// `/en/tv/[id]/season/[n]`. El resto del sitio está sólo en castellano. Los
-// componentes de servidor reciben el idioma por prop (`idioma`); los de cliente
-// lo sacan de la URL con `useIdioma()` (`components/useIdioma.ts`). Sin idioma,
-// siempre castellano: las fichas en castellano no cambian.
+// Lo dice la URL:
+//
+//   · Inglés: sólo las fichas (`/en/movie/[id]`, `/en/tv/[id]`,
+//     `/en/tv/[id]/season/[n]`), el Wrapped y las páginas legales.
+//   · Portugués: todo el sitio, con las mismas rutas y `/pt` adelante
+//     (`/pt`, `/pt/movie/[id]`, `/pt/comunidad`, `/pt/privacidad`).
+//   · Castellano: lo demás, como siempre.
+//
+// Los componentes de servidor reciben el idioma por prop (`idioma`); los de
+// cliente lo sacan de la URL con `useIdioma()` y `useTr()`
+// (`components/useIdioma.ts`). Los links internos se escriben sin idioma y se
+// los pone `components/Enlace.tsx` (y `components/useRouter.ts`).
+//
+// Quien entra desde Brasil o Portugal a una página en castellano pasa a la de
+// portugués, y quien elige un idioma a mano (`components/CambiarIdioma.tsx`)
+// se queda con ése: son redirecciones de `next.config.ts`, que Vercel resuelve
+// antes de la CDN y sin ejecutar nada. Los rastreadores nunca se redirigen.
 
-/** Si la ruta es de la parte en inglés (`/en/...`). */
-export function esRutaEnIngles(pathname: string | null | undefined): boolean {
-  return !!pathname && (pathname === '/en' || pathname.startsWith('/en/'))
+/** La cookie con el idioma elegido a mano. La lee `next.config.ts`. */
+export const COOKIE_IDIOMA = 'glynbox_idioma'
+/** El idioma de la página desde la que se salió a entrar con Google, Apple o Facebook. Dura 10 minutos y no es una elección. */
+export const COOKIE_VUELTA = 'glynbox_vuelta'
+
+/** El primer tramo de las rutas que tienen versión en portugués (además de la portada). */
+export const SECCIONES_PT = [
+  'actor', 'ajustes', 'anunciantes', 'auth', 'comunidad', 'contacto', 'descargar', 'director', 'eliminar-cuenta',
+  'estrenos', 'favorites', 'generos', 'guias', 'importar', 'listas', 'movie', 'onboarding', 'platform', 'privacidad',
+  'profile', 'que-ver', 'review', 'ruleta', 'search', 'sobre', 'soporte', 'terminos', 'tv', 'usuario', 'wrapped',
+] as const
+
+const CON_VERSION_PT = new RegExp(`^/(?:(?:${SECCIONES_PT.join('|')})(?=[/?#]|$)|(?=[?#]|$))`)
+/** Rutas de esas secciones que no son páginas: la vuelta del login y las imágenes de `public/guias`. */
+const SIN_VERSION_PT = /^\/auth\/callback|^\/guias\/[^/?#]+\.\w+(?:[?#]|$)/
+
+export function idiomaDeRuta(pathname: string | null | undefined): Idioma {
+  const m = /^\/(en|pt)(?=\/|$)/.exec(pathname ?? '')
+  return m ? (m[1] as Idioma) : 'es'
 }
 
-/** `/movie/27205` o `/en/movie/27205`. */
+/**
+ * Un link interno en el idioma de la página: `/comunidad` → `/pt/comunidad`.
+ * Sólo cambia en portugués, y sólo las rutas que tienen esa versión: los links
+ * de afuera, `/api`, `/admin`, las imágenes y lo que ya tiene idioma quedan igual.
+ */
+export function conIdioma(idioma: Idioma, href: string): string {
+  if (idioma !== 'pt' || !CON_VERSION_PT.test(href) || SIN_VERSION_PT.test(href)) return href
+  return href.startsWith('/?') || href.startsWith('/#') || href === '/' ? `/pt${href.slice(1)}` : `/pt${href}`
+}
+
+const EN_A_ES: [RegExp, string][] = [
+  [/^\/en\/tv\/(\d+)\/season\/(\d+)$/, '/tv/$1/temporada/$2'],
+  [/^\/en\/(movie|tv|wrapped)\/(.+)$/, '/$1/$2'],
+  [/^\/en\/privacy$/, '/privacidad'],
+  [/^\/en\/terms$/, '/terminos'],
+  [/^\/en\/support$/, '/soporte'],
+  [/^\/en\/delete-account$/, '/eliminar-cuenta'],
+]
+const ES_A_EN: [RegExp, string][] = [
+  [/^\/tv\/(\d+)\/temporada\/(\d+)$/, '/en/tv/$1/season/$2'],
+  [/^\/(movie|tv|wrapped)\/(.+)$/, '/en/$1/$2'],
+  [/^\/privacidad$/, '/en/privacy'],
+  [/^\/terminos$/, '/en/terms'],
+  [/^\/soporte$/, '/en/support'],
+  [/^\/eliminar-cuenta$/, '/en/delete-account'],
+]
+
+/** La ruta sin el idioma, como en castellano: `/pt/comunidad` → `/comunidad`, `/en/privacy` → `/privacidad`. */
+export function sinIdioma(pathname: string): string {
+  if (idiomaDeRuta(pathname) === 'pt') return pathname.slice(3) || '/'
+  for (const [de, a] of EN_A_ES) if (de.test(pathname)) return pathname.replace(de, a)
+  return pathname
+}
+
+/** La misma página en otro idioma, o `null` si no la tiene. */
+export function rutaEn(idioma: Idioma, pathname: string): string | null {
+  const base = sinIdioma(pathname)
+  if (idioma === 'es') return base
+  if (idioma === 'pt') return conIdioma('pt', base) === base ? null : conIdioma('pt', base)
+  for (const [de, a] of ES_A_EN) if (de.test(base)) return base.replace(de, a)
+  return null
+}
+
+/**
+ * Los hreflang de una página que está en castellano y en portugués (y en
+ * inglés, si la tiene), para `alternates.languages` de la metadata. `ruta` es
+ * la de castellano. `x-default` es el castellano.
+ */
+export function alternativasDe(ruta: string): Record<string, string> {
+  const url = (r: string) => `https://www.glynbox.com${r === '/' ? '' : r}`
+  const en = rutaEn('en', ruta)
+  return {
+    es: url(ruta),
+    ...(en ? { en: url(en) } : {}),
+    'pt-BR': url(conIdioma('pt', ruta)),
+    'x-default': url(ruta),
+  }
+}
+
+/** `/movie/27205`, `/en/movie/27205` o `/pt/movie/27205`. */
 export function rutaFicha(idioma: Idioma, tipo: 'movie' | 'tv', id: number | string): string {
-  return `${idioma === 'en' ? '/en' : ''}/${tipo}/${id}`
+  return `${idioma === 'es' ? '' : `/${idioma}`}/${tipo}/${id}`
 }
 
-/** `/tv/1399/temporada/2` o `/en/tv/1399/season/2`. */
+/** `/tv/1399/temporada/2`, `/en/tv/1399/season/2` o `/pt/tv/1399/temporada/2`. */
 export function rutaTemporada(idioma: Idioma, id: number | string, n: number | string): string {
-  return idioma === 'en' ? `/en/tv/${id}/season/${n}` : `/tv/${id}/temporada/${n}`
+  return idioma === 'en' ? `/en/tv/${id}/season/${n}` : `${idioma === 'pt' ? '/pt' : ''}/tv/${id}/temporada/${n}`
 }
 
 /** El país de las fichas: el del bloque "Dónde ver" y el de entrada del selector. */
-export const paisDeFicha = (idioma: Idioma) => (idioma === 'en' ? 'US' : 'AR')
+export const paisDeFicha = (idioma: Idioma) => tr(idioma, 'AR', 'BR', 'US')
 
-/** "A", "A and B", "A, B and C" (o con "y"). */
+/** "A", "A and B", "A, B and C" (con "y" en castellano y "e" en portugués). */
 export function enumerarEn(xs: string[], idioma: Idioma): string {
   if (xs.length <= 1) return xs[0] ?? ''
-  return `${xs.slice(0, -1).join(', ')} ${idioma === 'en' ? 'and' : 'y'} ${xs[xs.length - 1]}`
+  return `${xs.slice(0, -1).join(', ')} ${tr(idioma, 'y', 'e', 'and')} ${xs[xs.length - 1]}`
 }

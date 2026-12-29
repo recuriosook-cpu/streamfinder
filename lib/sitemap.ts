@@ -5,7 +5,7 @@ import { esResenaIndexable, filtroIndexable, MIN_ITEMS_LISTA } from '@/lib/ficha
 import { indiceEstrenos } from '@/lib/estrenos'
 
 /**
- * Los sitemaps de glynbox.com. `/sitemap.xml` es un índice con tres:
+ * Los sitemaps de glynbox.com. `/sitemap.xml` es un índice con cuatro:
  *
  *   · páginas    — las fijas, guías, géneros, plataformas, los estrenos de la
  *                  semana (sólo las páginas indexables), listas públicas,
@@ -13,7 +13,7 @@ import { indiceEstrenos } from '@/lib/estrenos'
  *   · actividad  — las fichas en castellano con algo propio de Glynbox
  *                  (`fichasIndexables`): reseñas escritas acá o
  *                  recomendaciones de creadores.
- *   · en         — las mismas, en inglés (con la regla de inglés).
+ *   · en, pt     — las mismas, en inglés y en portugués (con la regla de cada uno).
  *
  * Sólo van páginas indexables: una ficha `noindex` en el sitemap es una
  * señal contradictoria. Hasta diciembre de 2026 había también uno con lo más
@@ -103,26 +103,35 @@ const masReciente = (a: string | undefined, b: string | null | undefined) => (!a
 // Sin /que-ver: es `noindex` (app/que-ver/page.tsx).
 const FIJAS = ['', '/comunidad', '/listas', '/guias', '/sobre', '/contacto', '/descargar', '/ruleta', '/privacidad', '/terminos', '/soporte', '/anunciantes', '/eliminar-cuenta', '/en/privacy', '/en/terms', '/en/support', '/en/delete-account']
 
+/** Las mismas en portugués, sin comunidad ni listas: ahí el texto es de los usuarios, en castellano, y van `noindex`. */
+const FIJAS_PT = FIJAS.filter(r => !r.startsWith('/en/') && r !== '/comunidad' && r !== '/listas').map(r => `/pt${r}`)
+
 /** Perfiles con al menos estas reseñas: los demás son casi vacíos. */
 const MIN_RESENAS_PERFIL = 3
 
 export async function paginas(): Promise<Entrada[]> {
-  const entradas: Entrada[] = FIJAS.map(r => ({ url: `${BASE}${r}` }))
+  const entradas: Entrada[] = [...FIJAS, ...FIJAS_PT].map(r => ({ url: `${BASE}${r}` }))
 
   try {
-    for (const g of getAllGuides()) entradas.push({ url: `${BASE}/guias/${g.slug}`, lastmod: g.updatedAt })
+    for (const g of getAllGuides()) {
+      for (const pre of ['', '/pt']) entradas.push({ url: `${BASE}${pre}/guias/${g.slug}`, lastmod: g.updatedAt })
+    }
   } catch { /* sin guías: sigue lo demás */ }
 
-  for (const id of Object.keys(GENRE_NAMES)) entradas.push({ url: `${BASE}/generos/${id}` })
-  for (const p of ALL_PLATFORMS) entradas.push({ url: `${BASE}/platform/${p.slug}` })
+  for (const pre of ['', '/pt']) {
+    for (const id of Object.keys(GENRE_NAMES)) entradas.push({ url: `${BASE}${pre}/generos/${id}` })
+    for (const p of ALL_PLATFORMS) entradas.push({ url: `${BASE}${pre}/platform/${p.slug}` })
+  }
 
   // Estrenos de la semana: las que esta semana tienen 5 títulos o más. Las
   // demás salen `noindex` y entran solas cuando los tienen.
   try {
     const estrenos = (await indiceEstrenos()).filter(e => e.indexable)
     const ultima = estrenos.reduce((max, e) => (e.hasta! > max ? e.hasta! : max), '')
-    if (ultima) entradas.push({ url: `${BASE}/estrenos`, lastmod: ultima })
-    for (const e of estrenos) entradas.push({ url: `${BASE}${e.pagina.ruta}`, lastmod: e.hasta! })
+    for (const pre of ['', '/pt']) {
+      if (ultima) entradas.push({ url: `${BASE}${pre}/estrenos`, lastmod: ultima })
+      for (const e of estrenos) entradas.push({ url: `${BASE}${pre}${e.pagina.ruta}`, lastmod: e.hasta! })
+    }
   } catch (e) {
     console.error('[sitemap] estrenos:', e)
   }
@@ -172,21 +181,28 @@ export async function paginas(): Promise<Entrada[]> {
  * tantas en inglés) sin nada propio: casi todas terminaban "rastreadas sin
  * indexar" y Google le bajaba la confianza al sitio entero.
  */
-export async function fichasIndexables(idioma: 'es' | 'en'): Promise<Entrada[]> {
+export async function fichasIndexables(idioma: 'es' | 'en' | 'pt'): Promise<Entrada[]> {
   if (!SUPABASE_URL || !SUPABASE_KEY) throw new Error('Faltan las variables de Supabase')
   const filas: { media_type: string; media_id: number; ultima_actividad: string | null }[] = []
+  let filtro = filtroIndexable(idioma)
   // De a 1000 (el máximo de PostgREST), con un orden fijo.
   for (let desde = 0; ; desde += 1000) {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/ficha_glynbox?select=media_type,media_id,ultima_actividad`
-      + `&or=${filtroIndexable(idioma)}&order=media_type,media_id&offset=${desde}&limit=1000`,
+      + `&or=${filtro}&order=media_type,media_id&offset=${desde}&limit=1000`,
       { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }, cache: 'no-store' },
     )
+    // Falta correr supabase-portugues-web-2026-12-28.sql (no existe `resenas_pt`): sólo las recomendadas.
+    if (res.status === 400 && idioma === 'pt' && filtro.includes('resenas_pt')) {
+      filtro = '(recomendaciones.gt.0)'
+      desde -= 1000
+      continue
+    }
     if (!res.ok) throw new Error(`Supabase ficha_glynbox: ${res.status}`)
     const lote = await res.json()
     filas.push(...lote)
     if (lote.length < 1000) break
   }
-  const pre = idioma === 'en' ? '/en' : ''
+  const pre = idioma === 'es' ? '' : `/${idioma}`
   return filas.map(f => ({ url: `${BASE}${pre}/${f.media_type}/${f.media_id}`, lastmod: f.ultima_actividad ?? undefined }))
 }

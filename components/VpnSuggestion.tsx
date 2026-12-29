@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { COUNTRIES, countryName } from '@/lib/countries'
-import { useIdioma } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
 import { FlagCircle } from '@/components/CountrySelector'
 import ProviderBadge from '@/components/ProviderBadge'
 import { esReventa, familiaGrande, nombreBase } from '@/lib/providers'
@@ -311,7 +311,7 @@ export default function VpnSuggestion({ results, country, mediaType, mediaId }: 
   // hidratado.
   const visible = useSyncExternalStore(sinSuscripcion, fueraDeLaApp, enElServidor)
   const idioma = useIdioma()
-  const en = idioma === 'en'
+  const t = useTr()
 
   if (!visible) return null
 
@@ -341,7 +341,7 @@ export default function VpnSuggestion({ results, country, mediaType, mediaId }: 
           label={
             <>
               <FlagCircle code={code} size={18} />
-              {en ? `Available in ${countryName(code, idioma)}` : `Disponible en ${countryName(code)}`}
+              {t(`Disponible en ${countryName(code)}`, `Disponível: ${countryName(code, idioma)}`, `Available in ${countryName(code, idioma)}`)}
             </>
           }
         />
@@ -362,9 +362,9 @@ export default function VpnSuggestion({ results, country, mediaType, mediaId }: 
           onClick={onClick}
           className="inline-flex items-center justify-center shrink-0 rounded-full border border-[#FFFD02]/40 px-5 py-2.5 text-sm font-semibold text-[#FFFD02] hover:bg-[#FFFD02] hover:text-black transition-colors"
         >
-          {en ? 'Watch with Surfshark' : 'Ver con Surfshark'}
+          {t('Ver con Surfshark', 'Ver com Surfshark', 'Watch with Surfshark')}
         </a>
-        <span className="text-xs text-[#A0A0B0]">{en ? 'Sponsored' : 'Patrocinado'}</span>
+        <span className="text-xs text-[#A0A0B0]">{t('Patrocinado', 'Patrocinado', 'Sponsored')}</span>
       </div>
     </div>
   )

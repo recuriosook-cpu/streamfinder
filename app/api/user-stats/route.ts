@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase-server'
 import { enforceRateLimit } from '@/lib/rate-limit'
-import { normalizarIdioma } from '@/lib/idioma'
+import { normalizarIdioma, tr } from '@/lib/idioma'
 import { GENEROS_EN } from '@/lib/generos-en'
+import { GENRE_NAMES_PT } from '@/app/generos/[id]/genre-constants'
 
 const KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 
@@ -44,9 +45,10 @@ export async function GET(req: NextRequest) {
   if (limited) return limited
 
   const userId = req.nextUrl.searchParams.get('userId')
-  // `lang=en`: nombres de géneros e idiomas en inglés. Va en la URL, así que la
+  // `lang=en` y `lang=pt`: nombres de géneros e idiomas en ese idioma. Va en la URL, así que la
   // caché privada de una hora guarda cada idioma por separado.
-  const en = normalizarIdioma(req.nextUrl.searchParams.get('lang')) === 'en'
+  const idioma = normalizarIdioma(req.nextUrl.searchParams.get('lang'))
+  const generos = { es: GENRE_MAP, en: GENEROS_EN, pt: GENRE_NAMES_PT }[idioma]
   if (!userId) return NextResponse.json({ error: 'missing userId' }, { status: 400 })
 
   const supabase = createServerClient()
@@ -114,7 +116,13 @@ export async function GET(req: NextRequest) {
   const actressCount:  Record<string, { name: string; profilePath: string | null; count: number }> = {}
   const directorCount: Record<string, { name: string; profilePath: string | null; count: number }> = {}
 
-  const LANG_MAP: Record<string, string> = en
+  const LANG_MAP: Record<string, string> = idioma === 'pt'
+    ? {
+        en: 'Inglês', es: 'Espanhol', fr: 'Francês', ko: 'Coreano',
+        ja: 'Japonês', it: 'Italiano', de: 'Alemão', pt: 'Português',
+        zh: 'Chinês', hi: 'Hindi',
+      }
+    : idioma === 'en'
     ? {
         en: 'English', es: 'Spanish', fr: 'French', ko: 'Korean',
         ja: 'Japanese', it: 'Italian', de: 'German', pt: 'Portuguese',
@@ -148,7 +156,7 @@ export async function GET(req: NextRequest) {
     // ── Genres ───────────────────────────────────────────────────
     const genres = (details.genres as { id: number; name: string }[]) ?? []
     for (const g of genres) {
-      const name = (en ? GENEROS_EN : GENRE_MAP)[g.id] ?? g.name
+      const name = generos[g.id] ?? g.name
       genreCount[name] = (genreCount[name] ?? 0) + 1
     }
 
@@ -165,7 +173,7 @@ export async function GET(req: NextRequest) {
     // ── Language ──────────────────────────────────────────────────
     const lang = (details.original_language as string) ?? ''
     if (lang) {
-      const langName = LANG_MAP[lang] ?? (en ? 'Other' : 'Otro')
+      const langName = LANG_MAP[lang] ?? tr(idioma, 'Otro', 'Outro', 'Other')
       langCount[langName] = (langCount[langName] ?? 0) + 1
     }
 
@@ -220,7 +228,7 @@ export async function GET(req: NextRequest) {
 
   const top5 = sortedLangs.slice(0, 5)
   const othersCount = sortedLangs.slice(5).reduce((s, l) => s + l.count, 0)
-  if (othersCount > 0) top5.push({ name: en ? 'Others' : 'Otros', count: othersCount })
+  if (othersCount > 0) top5.push({ name: tr(idioma, 'Otros', 'Outros', 'Others'), count: othersCount })
 
   const topLanguages = top5.map(l => ({
     name: l.name,

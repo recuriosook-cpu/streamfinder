@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { notFound } from 'next/navigation'
 import type { Idioma } from '@/lib/idioma'
 import { cargarWrapped } from '@/lib/wrapped-datos'
@@ -12,8 +12,8 @@ import DescargarHistoria from './DescargarHistoria'
 import Historias from './Historias'
 
 /**
- * La página del Wrapped, en castellano (`/wrapped/[usuario]/[año]`) y en
- * inglés (`/en/wrapped/[usuario]/[año]`). Ver lib/wrapped.ts.
+ * La página del Wrapped, en castellano (`/wrapped/[usuario]/[año]`), en
+ * inglés (`/en/wrapped/...`) y en portugués (`/pt/wrapped/...`). Ver lib/wrapped.ts.
  *
  * Antes del 1 de diciembre de cada año el 404 lo da `proxy.ts` (desde acá
  * saldría 200: ver el comentario de next.config.ts sobre el loading raíz); el
@@ -53,6 +53,7 @@ export async function metadataWrapped(params: Params, idioma: Idioma): Promise<M
     languages: {
       es: `${SITIO}${rutaWrapped('es', usuario, anio)}`,
       en: `${SITIO}${rutaWrapped('en', usuario, anio)}`,
+      'pt-BR': `${SITIO}${rutaWrapped('pt', usuario, anio)}`,
     },
   }
   // Páginas personales: se comparten, no se indexan.
@@ -70,6 +71,7 @@ export async function metadataWrapped(params: Params, idioma: Idioma): Promise<M
     robots,
     openGraph: {
       title, description, url, type: 'website',
+      ...(idioma === 'pt' && { locale: 'pt_BR' }),
       images: [{ url: imagen, width: 1200, height: 630, alt: title }],
     },
     twitter: { card: 'summary_large_image', title, description, images: [imagen] },
@@ -219,9 +221,9 @@ function Tarjeta({ vista, idioma, anio }: { vista: WrappedVista; idioma: Idioma;
             >
               <span style={{ fontSize: '2.9cqw', color: 'rgba(255,255,255,0.6)', lineHeight: 1.2 }}>{c.titulo}</span>
               <span
-                className={`font-extrabold ${c.clave === 'persona' ? 'line-clamp-2' : 'truncate'}`}
+                className={`font-extrabold ${c.clave === 'persona' || c.largo ? 'line-clamp-2' : 'truncate'}`}
                 // Un nombre ("Christopher Nolan") no entra con la letra de los números: más chica y hasta dos renglones.
-                style={c.clave === 'persona' ? { fontSize: '4cqw', lineHeight: 1.05 } : { fontSize: '5.6cqw', lineHeight: 1.15 }}
+                style={c.clave === 'persona' || c.largo ? { fontSize: '4cqw', lineHeight: 1.05 } : { fontSize: '5.6cqw', lineHeight: 1.15 }}
               >
                 {c.valor}
                 {c.clave === 'puntaje' && <span style={{ color: '#FFFD02' }}> ★</span>}

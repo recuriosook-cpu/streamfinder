@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase'
 import { aFormatoFicha, parseAwards, type OMDBRatings } from '@/lib/omdb'
 import AwardsSection from '@/components/AwardsSection'
 import type { OMDBRatingsResponse } from '@/app/api/omdb-ratings/[imdbId]/route'
-import { useIdioma } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { decimal } from '@/lib/decimal'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -75,7 +76,8 @@ export default function RatingsSection({ tmdbScore, tmdbVotes, omdb: omdbServido
   const [omdb, setOmdb] = useState(omdbServidor)
   const { imdbScore, imdbVotes, rtCritics, metacritic } = omdb
   const [userRating, setUserRating] = useState<number | null>(null)
-  const en = useIdioma() === 'en'
+  const idioma = useIdioma()
+  const t = useTr()
 
   // La ficha se generó sin los puntajes guardados (no estaban, o vencieron):
   // el servidor nunca va a OMDb al generarla, para que bingbot no se coma el
@@ -113,14 +115,12 @@ export default function RatingsSection({ tmdbScore, tmdbVotes, omdb: omdbServido
   const rtNum        = rtCritics ? parseInt(rtCritics)   : null
   const metacriticNum = metacritic
 
-  const fmtVotes = (n: number) => en
-    ? (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M votes`
-      : n >= 1_000   ? `${Math.round(n / 1_000)}K votes`
-      :                `${n} votes`)
-    :
-    n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M votos`
-    : n >= 1_000   ? `${Math.round(n / 1_000)}K votos`
-    :                `${n} votos`
+  const fmtVotes = (n: number) => {
+    const votos = t('votos', 'votos', 'votes')
+    return n >= 1_000_000 ? `${t(`${(n / 1_000_000).toFixed(1)}M`, `${(n / 1_000_000).toFixed(1).replace('.', ',')} mi`)} ${votos}`
+      : n >= 1_000 ? `${Math.round(n / 1_000)}${t('K', ' mil')} ${votos}`
+      : `${n} ${votos}`
+  }
 
   const hasAnyRating =
     tmdbScore > 0 ||
@@ -133,19 +133,19 @@ export default function RatingsSection({ tmdbScore, tmdbVotes, omdb: omdbServido
   // fichas), así que se dibuja acá con lo que llegó.
   const premiosNuevos = !omdbServidor.awards ? parseAwards(omdb.awards) : null
 
-  if (!hasAnyRating) return premiosNuevos ? <AwardsSection awards={premiosNuevos} idioma={en ? 'en' : 'es'} /> : null
+  if (!hasAnyRating) return premiosNuevos ? <AwardsSection awards={premiosNuevos} idioma={idioma} /> : null
 
   return (
     <>
-    {premiosNuevos && <AwardsSection awards={premiosNuevos} idioma={en ? 'en' : 'es'} />}
+    {premiosNuevos && <AwardsSection awards={premiosNuevos} idioma={idioma} />}
     <div className="mt-8">
-      <h2 className="text-lg font-bold mb-5 text-zinc-200">{en ? 'Ratings' : 'Puntajes'}</h2>
+      <h2 className="text-lg font-bold mb-5 text-zinc-200">{t('Puntajes', 'Notas', 'Ratings')}</h2>
       <div className="flex flex-wrap gap-6 items-start">
 
         {/* TMDB */}
         {tmdbScore > 0 && (
           <ScoreCircle
-            score={tmdbScore.toFixed(1)}
+            score={decimal(tmdbScore, idioma, 1)}
             pct={tmdbScore / 10}
             color={scoreColor(tmdbScore / 10)}
             label="TMDB"
@@ -156,11 +156,11 @@ export default function RatingsSection({ tmdbScore, tmdbVotes, omdb: omdbServido
         {/* IMDb */}
         {imdbNum !== null && !isNaN(imdbNum) && imdbNum > 0 && (
           <ScoreCircle
-            score={imdbScore!}
+            score={t(imdbScore!, imdbScore!.replace('.', ','))}
             pct={imdbNum / 10}
             color={scoreColor(imdbNum / 10)}
             label="IMDb"
-            sub={imdbVotes ? (en ? imdbVotes + ' votes' : imdbVotes.replace(/,/g, '.') + ' votos') : undefined}
+            sub={imdbVotes ? t(imdbVotes.replace(/,/g, '.') + ' votos', imdbVotes.replace(/,/g, '.') + ' votos', imdbVotes + ' votes') : undefined}
           />
         )}
 
@@ -171,7 +171,7 @@ export default function RatingsSection({ tmdbScore, tmdbVotes, omdb: omdbServido
             pct={rtNum / 100}
             color={rtNum >= 60 ? '#22C55E' : '#EF4444'}
             label="Rotten Tomatoes"
-            sub={en ? 'Critics' : 'Críticos'}
+            sub={t('Críticos', 'Críticos', 'Critics')}
           />
         )}
 
@@ -191,10 +191,10 @@ export default function RatingsSection({ tmdbScore, tmdbVotes, omdb: omdbServido
           <>
             <div className="w-px h-16 bg-[#2A2A3A] self-center hidden sm:block" />
             <ScoreCircle
-              score={userRating.toFixed(1)}
+              score={decimal(userRating, idioma, 1)}
               pct={userRating / 5}
               color={scoreColor(userRating / 5)}
-              label={en ? 'Your rating' : 'Tu rating'}
+              label={t('Tu rating', 'Sua nota', 'Your rating')}
               sub="/5"
               size={60}
             />

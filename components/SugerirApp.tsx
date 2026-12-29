@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { X } from 'lucide-react'
+import { useTr } from '@/components/useIdioma'
 
 /**
  * Cartel chico, abajo, para bajar la app. Sale en la ficha de película cuando
@@ -37,6 +38,7 @@ function mostrarAhora(): boolean {
 const sinCambios = () => () => {}
 
 export default function SugerirApp() {
+  const t = useTr()
   const mostrar = useSyncExternalStore(sinCambios, mostrarAhora, () => false)
   const [cerrado, setCerrado] = useState(false)
 
@@ -54,21 +56,21 @@ export default function SugerirApp() {
   if (!mostrar || cerrado) return null
 
   return (
-    <div role="complementary" aria-label="Bajar la app de Glynbox"
+    <div role="complementary" aria-label={t('Bajar la app de Glynbox', 'Baixar o app do Glynbox')}
       className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md"
       style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="flex items-center gap-3 rounded-2xl border border-[#2A2A3A] bg-[#13131A]/95 backdrop-blur px-3 py-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.6)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon-192.png" alt="" width={40} height={40} className="w-10 h-10 rounded-xl shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-white leading-tight">Glynbox es mejor en la app</p>
-          <p className="text-xs text-[#A0A0B0] leading-snug">Guardá tus pelis y recibí avisos.</p>
+          <p className="text-sm font-semibold text-white leading-tight">{t('Glynbox es mejor en la app', 'O Glynbox é melhor no app')}</p>
+          <p className="text-xs text-[#A0A0B0] leading-snug">{t('Guardá tus pelis y recibí avisos.', 'Salve seus filmes e receba avisos.')}</p>
         </div>
         <Link href={DESTINO} prefetch={false}
           className="shrink-0 h-9 px-3.5 rounded-full bg-[#FFFD02] text-[#0A0A0F] text-sm font-semibold flex items-center">
-          Descargar
+          {t('Descargar', 'Baixar')}
         </Link>
-        <button type="button" onClick={() => { setCerrado(true); if (decidido) decidido.mostrar = false }} aria-label="Cerrar"
+        <button type="button" onClick={() => { setCerrado(true); if (decidido) decidido.mostrar = false }} aria-label={t('Cerrar', 'Fechar')}
           className="shrink-0 -mr-1 w-8 h-8 flex items-center justify-center rounded-full text-[#A0A0B0] hover:text-white hover:bg-white/10">
           <X size={16} />
         </button>

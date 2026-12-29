@@ -1,6 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
+import { sinIdioma } from '@/lib/idioma'
 
 /**
  * Decide si el armazón del sitio —navbar, pie, aviso de la app— se monta.
@@ -20,7 +21,7 @@ import { usePathname } from 'next/navigation'
 const RUTAS_SIN_ARMAZON = ['/admin', '/descargar', '/ruleta']
 
 export function ConditionalShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  if (RUTAS_SIN_ARMAZON.some(ruta => pathname?.startsWith(ruta))) return null
+  const pathname = sinIdioma(usePathname() ?? '')
+  if (RUTAS_SIN_ARMAZON.some(ruta => pathname.startsWith(ruta))) return null
   return <>{children}</>
 }

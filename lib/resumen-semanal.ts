@@ -8,6 +8,7 @@ import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage, type ExpoTick
 import { envioApagado, faltaLaTabla } from './push-envios'
 import { recomendacionesPorPersona } from './recomendaciones-envio'
 import { idiomaDe, idiomaTmdb, idiomasDe, type Idioma } from './idioma'
+import { enPlataformaPt } from './plataforma-pt'
 
 /**
  * "Tu resumen semanal": los viernes a las 18 de Argentina, una push por
@@ -51,17 +52,18 @@ import { idiomaDe, idiomaTmdb, idiomasDe, type Idioma } from './idioma'
  *
  * ── El idioma ──────────────────────────────────────────────────────────────
  *
- * Se elige igual para todos; después, a quien tiene la app en inglés
- * (`profiles.idioma`, ver `lib/idioma.ts`) se le cambian el título de la push,
+ * Se elige igual para todos; después, a quien usa Glynbox en inglés o en
+ * portugués (`profiles.idioma`, ver `lib/idioma.ts`) se le cambian el título de la push,
  * el texto y el nombre de la película o serie. El panel y
  * `push_semanal_enviados` guardan lo que de verdad se mandó.
  */
 
 export const TITULO_SEMANAL = 'Tu resumen semanal'
 
-const TITULO_POR_IDIOMA: Record<Idioma, string> = {
+export const TITULO_POR_IDIOMA: Record<Idioma, string> = {
   es: TITULO_SEMANAL,
   en: 'Your weekly recap',
+  pt: 'Seu resumo semanal',
 }
 
 export const LIMITE_NOTIFICACIONES = 3
@@ -369,11 +371,16 @@ async function filasDe<T>(
   }
 }
 
-function cuerpoDe(motivo: Motivo, plataforma: string, nombre: string, idioma: Idioma): string {
+export function cuerpoDe(motivo: Motivo, plataforma: string, nombre: string, idioma: Idioma): string {
   if (idioma === 'en') {
     return motivo === 'watchlist'
       ? `Now on ${plataforma}: ${nombre}, from your watchlist`
       : `For this weekend on ${plataforma}: ${nombre}`
+  }
+  if (idioma === 'pt') {
+    return motivo === 'watchlist'
+      ? `Já está ${enPlataformaPt(plataforma)}: ${nombre}, que você salvou`
+      : `Para este fim de semana ${enPlataformaPt(plataforma)}: ${nombre}`
   }
   return motivo === 'watchlist'
     ? `Ya está en ${plataforma}: ${nombre}, que tenías guardada`
@@ -382,7 +389,7 @@ function cuerpoDe(motivo: Motivo, plataforma: string, nombre: string, idioma: Id
 
 /**
  * La elección, en el idioma de la persona. En castellano queda igual; si TMDB
- * no da el nombre en inglés, va el de castellano con el resto en inglés.
+ * no da el nombre en su idioma, va el de castellano con el resto traducido.
  */
 async function enSuIdioma(tmdb: Tmdb, e: Eleccion, idioma: Idioma): Promise<Eleccion> {
   if (idioma === 'es') return e

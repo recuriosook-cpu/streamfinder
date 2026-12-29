@@ -6,6 +6,7 @@ import {
   isKnownSlug,
   sharedCache,
 } from '@/lib/guias-api'
+import { normalizarIdioma } from '@/lib/idioma'
 import { enforceRateLimit } from '@/lib/rate-limit'
 
 /**
@@ -13,6 +14,8 @@ import { enforceRateLimit } from '@/lib/rate-limit'
  *
  * El slug se valida contra las guías que existen antes de tocar el disco: sin
  * eso, `lib/guides.ts` armaría un path con lo que venga en la URL.
+ *
+ * `?lang=pt` (o `idioma=pt`): en portugués, o en castellano si falta la traducción.
  */
 
 export const revalidate = 86_400
@@ -38,7 +41,10 @@ export async function GET(
   }
 
   try {
-    const guia = await buildDetail(slug)
+    const guia = await buildDetail(
+      slug,
+      normalizarIdioma(req.nextUrl.searchParams.get('lang') ?? req.nextUrl.searchParams.get('idioma')),
+    )
     if (!guia) {
       return NextResponse.json(
         { error: 'Guía no encontrada' },

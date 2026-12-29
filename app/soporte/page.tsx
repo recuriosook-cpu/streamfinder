@@ -2,39 +2,56 @@
 
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { useTr } from '@/components/useIdioma'
 
 const FAQS = [
   {
     q: '¿Cómo creo una cuenta?',
+    qPt: 'Como crio uma conta?',
     a: 'Hacé clic en "Entrar" en la barra de navegación. Podés registrarte con tu email y contraseña, o usar tu cuenta de Google para un acceso más rápido.',
+    aPt: 'Clique em "Entrar" na barra de navegação. Você pode criar a conta com seu e-mail e uma senha, ou usar sua conta do Google para entrar mais rápido.',
   },
   {
     q: '¿Cómo agrego una película a mi lista?',
+    qPt: 'Como adiciono um filme à minha lista?',
     a: 'En la página de cualquier película o serie, hacé clic en el botón "Agregar a lista". Podés crear listas personalizadas o usar las predefinidas como "Para ver" o "Favoritas".',
+    aPt: 'Na página de qualquer filme ou série, clique no botão "Adicionar à lista". Você pode criar listas personalizadas ou usar as predefinidas, como "Para ver" ou "Favoritos".',
   },
   {
     q: '¿Cómo escribo una reseña?',
+    qPt: 'Como escrevo uma resenha?',
     a: 'Entrá a la página de la película o serie que querés reseñar. Bajá hasta la sección "Reseñas" y hacé clic en "Escribir reseña". Podés darle una calificación de 1 a 5 estrellas y agregar tu opinión.',
+    aPt: 'Entre na página do filme ou da série que você quer resenhar. Role até a seção "Resenhas" e clique em "Escrever resenha". Você pode dar uma nota de 1 a 5 estrelas e acrescentar sua opinião.',
   },
   {
     q: '¿Cómo sigo a otros usuarios?',
+    qPt: 'Como sigo outros usuários?',
     a: 'Visitá el perfil de cualquier usuario haciendo clic en su nombre o buscándolo. En su perfil vas a ver el botón "Seguir". También podés encontrar usuarios en la sección Comunidad.',
+    aPt: 'Visite o perfil de qualquer usuário clicando no nome ou buscando por ele. No perfil, você vai ver o botão "Seguir". Também dá para encontrar usuários na seção Comunidade.',
   },
   {
     q: '¿Cómo reporto un error?',
+    qPt: 'Como informo um erro?',
     a: 'Escribinos a soporte@glynbox.com con una descripción del error, el dispositivo que usás y los pasos para reproducirlo. También podés usar el formulario de esta página.',
+    aPt: 'Escreva para soporte@glynbox.com com uma descrição do erro, o dispositivo que você usa e os passos para reproduzi-lo. Você também pode usar o formulário desta página.',
   },
   {
     q: '¿Cómo elimino mi cuenta?',
+    qPt: 'Como excluo minha conta?',
     a: 'Para eliminar tu cuenta, escribinos a soporte@glynbox.com con el asunto "Eliminar cuenta". Procesamos las solicitudes en menos de 48 horas.',
+    aPt: 'Para excluir sua conta, escreva para soporte@glynbox.com com o assunto "Excluir conta". Processamos os pedidos em menos de 48 horas.',
   },
   {
     q: '¿Glynbox es gratuito?',
+    qPt: 'O Glynbox é gratuito?',
     a: 'Sí, Glynbox es completamente gratuito. Podés registrarte, crear listas, escribir reseñas y participar en la comunidad sin costo alguno.',
+    aPt: 'Sim, o Glynbox é totalmente gratuito. Você pode criar sua conta, fazer listas, escrever resenhas e participar da comunidade sem nenhum custo.',
   },
   {
     q: '¿En qué países está disponible Glynbox?',
+    qPt: 'Em quais países o Glynbox está disponível?',
     a: 'Glynbox está disponible en toda Latinoamérica y España. La disponibilidad del streaming varía según tu país, y nos adaptamos para mostrar las opciones correctas en tu región.',
+    aPt: 'O Glynbox está disponível em toda a América Latina e na Espanha. A disponibilidade de streaming varia de acordo com o seu país, e nos adaptamos para mostrar as opções certas na sua região.',
   },
 ]
 
@@ -59,21 +76,22 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 }
 
 export default function SoportePage() {
+  const t = useTr()
   return (
     <div className="min-h-screen bg-[#0A0A0F] text-white">
       <div className="max-w-2xl mx-auto px-4 pt-16 pb-20">
 
         {/* Header */}
         <div className="text-center mb-12">
-          <h1 className="text-3xl sm:text-4xl font-bold mb-3">Centro de ayuda</h1>
-          <p className="text-[#A0A0B0]">Encontrá respuestas a las preguntas más frecuentes.</p>
+          <h1 className="text-3xl sm:text-4xl font-bold mb-3">{t('Centro de ayuda', 'Central de ajuda')}</h1>
+          <p className="text-[#A0A0B0]">{t('Encontrá respuestas a las preguntas más frecuentes.', 'Encontre respostas para as perguntas mais frequentes.')}</p>
         </div>
 
         {/* FAQ */}
         <section className="space-y-3 mb-14">
-          <h2 className="text-lg font-bold mb-5">Preguntas frecuentes</h2>
+          <h2 className="text-lg font-bold mb-5">{t('Preguntas frecuentes', 'Perguntas frequentes')}</h2>
           {FAQS.map(faq => (
-            <FaqItem key={faq.q} q={faq.q} a={faq.a} />
+            <FaqItem key={faq.q} q={t(faq.q, faq.qPt)} a={t(faq.a, faq.aPt)} />
           ))}
         </section>
 
@@ -86,16 +104,16 @@ export default function SoportePage() {
               <polyline points="22,6 12,13 2,6"/>
             </svg>
           </div>
-          <h2 className="text-xl font-bold mb-2">¿No encontraste lo que buscabas?</h2>
+          <h2 className="text-xl font-bold mb-2">{t('¿No encontraste lo que buscabas?', 'Não encontrou o que procurava?')}</h2>
           <p className="text-sm text-[#A0A0B0] mb-6 max-w-sm mx-auto">
-            Escribinos a{' '}
+            {t('Escribinos a', 'Escreva para')}{' '}
             <a href="mailto:soporte@glynbox.com" className="text-[#FFFD02] hover:underline">
               soporte@glynbox.com
             </a>{' '}
-            y te respondemos en menos de 48 horas.
+            {t('y te respondemos en menos de 48 horas.', 'e respondemos em menos de 48 horas.')}
           </p>
           <a
-            href="mailto:soporte@glynbox.com?subject=Consulta de soporte — Glynbox"
+            href={`mailto:soporte@glynbox.com?subject=${t('Consulta de soporte', 'Pedido de suporte')} — Glynbox`}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-black transition-all hover:opacity-90"
             style={{ backgroundColor: '#FFFD02' }}
           >
@@ -103,14 +121,14 @@ export default function SoportePage() {
               <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
               <polyline points="22,6 12,13 2,6"/>
             </svg>
-            Enviar email a soporte
+            {t('Enviar email a soporte', 'Enviar e-mail para o suporte')}
           </a>
         </section>
 
         {/* Redes sociales */}
         <section className="mt-10">
           <p className="text-center text-sm text-[#A0A0B0] mb-5">
-            También podés contactarnos por redes sociales:
+            {t('También podés contactarnos por redes sociales:', 'Você também pode falar com a gente pelas redes sociais:')}
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             {[
@@ -152,7 +170,7 @@ export default function SoportePage() {
                 href={s.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Glynbox en ${s.label}`}
+                aria-label={t(`Glynbox en ${s.label}`, `Glynbox no ${s.label}`)}
                 className="group flex items-center justify-center gap-2.5 bg-[#13131A] border border-[#2A2A3A] hover:border-[#FFFD02]/40 rounded-xl px-5 py-3 text-sm text-[#A0A0B0] hover:text-[#FFFD02] transition-all"
               >
                 <span className="shrink-0">{s.icon}</span>

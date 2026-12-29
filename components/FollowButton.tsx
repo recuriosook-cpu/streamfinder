@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import { UserPlus, UserCheck } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 
 interface Props {
   targetUserId: string
@@ -11,6 +12,7 @@ interface Props {
 
 export default function FollowButton({ targetUserId }: Props) {
   const supabase = createClient()
+  const t = useTr()
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [following, setFollowing]         = useState(false)
   const [loading, setLoading]             = useState(true)
@@ -71,7 +73,7 @@ export default function FollowButton({ targetUserId }: Props) {
       }`}
     >
       {following ? <UserCheck size={15} /> : <UserPlus size={15} />}
-      {following ? 'Siguiendo' : 'Seguir'}
+      {following ? t('Siguiendo', 'Seguindo') : 'Seguir'}
     </button>
   )
 }

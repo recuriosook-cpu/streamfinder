@@ -1,7 +1,6 @@
 import { cache } from 'react'
 import { createServerClient } from './supabase-server'
-import { GENRE_NAMES } from '@/app/generos/[id]/genre-constants'
-import { GENEROS_EN } from './generos-en'
+import { nombreGenero } from '@/app/generos/[id]/genre-constants'
 import type { Idioma } from './idioma'
 import {
   armarTarjetas, textosWrapped, WRAPPED_MINIMO,
@@ -38,7 +37,7 @@ export const cargarWrapped = cache(async (usuario: string, anio: number, idioma:
 
   const t = textosWrapped(idioma)
   const genero = datos.genero_id != null
-    ? (idioma === 'en' ? GENEROS_EN : GENRE_NAMES)[datos.genero_id] ?? null
+    ? nombreGenero(datos.genero_id, idioma) || null
     : null
   // Horas reales y la peor calificada, para la tarjeta y la imagen; y las
   // pantallas de las historias. Si falla, las horas de `wrapped_anual` y sin peor.

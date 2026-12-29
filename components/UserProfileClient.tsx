@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import {
   UserPlus, UserCheck, Plus, X,
   Search as SearchIcon, CheckCircle,
@@ -12,7 +12,7 @@ import { createClient } from '@/lib/supabase'
 import { todasLasFilas } from '@/lib/todas-las-filas'
 import { useBlockedUsers } from '@/lib/use-blocked-users'
 import { getPosterUrl } from '@/lib/tmdb'
-import { getLevelInfo } from '@/lib/points'
+import { getLevelInfo, nombreNivel } from '@/lib/points'
 import { sendNotification } from '@/lib/notify'
 import { usePushPrompt } from '@/lib/use-push-prompt'
 import ReviewCard from '@/components/ReviewCard'
@@ -20,7 +20,10 @@ import { RESENA_COMPLETA, esDestacada, lecturasDe, type ExtrasResena } from '@/l
 import StarDisplay from '@/components/StarDisplay'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { toast } from 'sonner'
-import { avisoDeLinks, esRechazoPorLinks, MENSAJE_SIN_LINKS } from '@/lib/sin-links'
+import { avisoDeLinksEn, esRechazoPorLinks, mensajeSinLinks } from '@/lib/sin-links'
+import { useIdioma, useTr } from '@/components/useIdioma'
+import { idiomaTmdb, localeDe } from '@/lib/idioma'
+import { textoDeResena } from '@/lib/ferlage'
 import CompartirHistoria from '@/components/CompartirHistoria'
 import { tocoCompartir } from '@/lib/compartir'
 import { acomodarTop } from '@/lib/top3'
@@ -79,7 +82,7 @@ interface PinnedSlot {
 interface ReviewItem extends ExtrasResena {
   id: string; user_id: string; media_id: number; media_type: 'movie' | 'tv'
   title: string; poster_path: string | null
-  rating: number | null; body: string | null; recommended: boolean; has_spoiler: boolean
+  rating: number | null; body: string | null; body_en?: string | null; body_pt?: string | null; recommended: boolean; has_spoiler: boolean
   created_at: string
   review_likes?: { user_id: string }[]
   author?: { username: string | null; avatar_url: string | null }
@@ -118,6 +121,9 @@ interface TmdbResult {
 }
 
 type Tab = 'perfil' | 'yavi' | 'resenas' | 'listas' | 'paraVer' | 'favoritos' | 'stats'
+
+/** El resto de los idiomas en `/api/user-stats`, en castellano y en portugués. */
+const esOtros = (nombre: string) => nombre === 'Otros' || nombre === 'Outros'
 
 interface StatsData {
   moviesMonth: number
@@ -215,6 +221,8 @@ function PosterLink({
 
 export default function UserProfileClient({ profile }: { profile: PublicProfile }) {
   const supabase      = useRef(createClient()).current
+  const idioma        = useIdioma()
+  const t             = useTr()
   const loadedTabs    = useRef<Set<Tab>>(new Set(['perfil']))
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const fileInputRef  = useRef<HTMLInputElement>(null)
@@ -481,7 +489,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
     const trimmed = val.trim().toLowerCase()
     if (!trimmed || trimmed === localProfile.username) return fail(null)
     if (!/^[a-z0-9_.]{3,30}$/.test(trimmed)) {
-      return fail('Solo minúsculas, números, punto y guion bajo (3 a 30 caracteres)')
+      return fail(t('Solo minúsculas, números, punto y guion bajo (3 a 30 caracteres)', 'Só letras minúsculas, números, ponto e underline (3 a 30 caracteres)'))
     }
     // Rate limit: once per 30 days. Se lee acá, con la sesión del dueño: la
     // página arma el perfil como visitante y un visitante no ve esta columna.
@@ -496,8 +504,11 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
     if (usernameChangedAt) {
       const nextAvailable = new Date(new Date(usernameChangedAt).getTime() + 30 * 24 * 60 * 60 * 1000)
       if (new Date() < nextAvailable) {
-        const formatted = nextAvailable.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })
-        return fail(`Solo podés cambiar tu @ una vez por mes. Próximo cambio disponible el ${formatted}`)
+        const formatted = nextAvailable.toLocaleDateString(localeDe(idioma), { day: 'numeric', month: 'long' })
+        return fail(t(
+          `Solo podés cambiar tu @ una vez por mes. Próximo cambio disponible el ${formatted}`,
+          `Você só pode mudar seu @ uma vez por mês. Próxima mudança disponível em ${formatted}`,
+        ))
       }
     }
     setUsernameChecking(true)
@@ -510,7 +521,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
       .limit(1)
       .maybeSingle()
     setUsernameChecking(false)
-    return fail(data ? 'Este nombre de usuario ya está en uso' : null)
+    return fail(data ? t('Este nombre de usuario ya está en uso', 'Este nome de usuário já está em uso') : null)
   }
 
   // "Coinciden en X%" (`/api/community/gusto`): en el perfil de otro, con sesión.
@@ -544,7 +555,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
 
   async function saveProfile() {
     if (!currentUserId || currentUserId !== profile.id || editSaving) return
-    const aviso = avisoDeLinks('bio', editBio)
+    const aviso = avisoDeLinksEn(idioma, 'bio', editBio)
     if (aviso) { toast.error(aviso); return }
     const candidate = editUsername.trim().toLowerCase()
     if (candidate && candidate !== localProfile.username && await checkUsername(candidate)) return
@@ -599,9 +610,9 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
       ...(usernameChanged ? { username_changed_at: new Date().toISOString() } : {}),
     }).eq('id', profile.id)
     if (saveError) {
-      if (esRechazoPorLinks(saveError)) toast.error(MENSAJE_SIN_LINKS.bio)
-      else if (saveError.code === '23505') setUsernameError('Este nombre de usuario ya está en uso')
-      else toast.error('No se pudo guardar el perfil. Intentá de nuevo.')
+      if (esRechazoPorLinks(saveError)) toast.error(mensajeSinLinks('bio', idioma))
+      else if (saveError.code === '23505') setUsernameError(t('Este nombre de usuario ya está en uso', 'Este nome de usuário já está em uso'))
+      else toast.error(t('No se pudo guardar el perfil. Intentá de nuevo.', 'Não conseguimos salvar o perfil. Tente de novo.'))
       setEditSaving(false)
       return
     }
@@ -704,7 +715,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
     setSearchBusy(true)
     debounceTimer.current = setTimeout(async () => {
       const res  = await fetch(
-        `https://api.themoviedb.org/3/search/multi?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}&query=${encodeURIComponent(searchQuery.trim())}&language=es-AR`
+        `https://api.themoviedb.org/3/search/multi?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}&query=${encodeURIComponent(searchQuery.trim())}&language=${idiomaTmdb(idioma)}`
       )
       const data = await res.json()
       setSearchResults(
@@ -715,7 +726,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
       setSearchBusy(false)
     }, 400)
     return () => { if (debounceTimer.current) clearTimeout(debounceTimer.current) }
-  }, [searchQuery])
+  }, [searchQuery, idioma])
 
   async function savePin(slot: number, item: TmdbResult) {
     if (!currentUserId || currentUserId !== profile.id) return
@@ -733,6 +744,9 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
     await supabase.from('pinned_favorites').delete().eq('user_id', profile.id).eq('slot', slot)
     setFijadas(prev => (prev ?? []).filter(p => p.slot !== slot))
   }
+
+  /** "ene": el mes corto del gráfico (en portugués viene con punto). */
+  const mesCorto = (d: Date) => d.toLocaleString(localeDe(idioma), { month: 'short' }).replace('.', '')
 
   // ── Stats load ────────────────────────────────────────────────
   async function loadStats() {
@@ -784,7 +798,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
       const d = new Date(); d.setMonth(d.getMonth() - (11 - i))
       const m = d.getMonth(); const y = d.getFullYear()
       return {
-        month: d.toLocaleString('es-AR', { month: 'short' }),
+        month: mesCorto(d),
         year: y,
         count: watchedDates.filter(w => {
           const wd = new Date(w.watched_at)
@@ -867,7 +881,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
     // ── Rich stats (genres, hours, people) — heavier, separate state ───
     setRichBusy(true)
     try {
-      const res  = await fetch(`/api/user-stats?userId=${profile.id}`)
+      const res  = await fetch(`/api/user-stats?userId=${profile.id}${idioma === 'pt' ? '&lang=pt' : ''}`)
       const data = await res.json() as RichStats
       setRichStats(data)
     } catch {
@@ -875,6 +889,18 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
     } finally {
       setRichBusy(false)
     }
+  }
+
+  /**
+   * El género más visto con el nombre que se guarda al compartirlo: siempre en
+   * castellano, como el resto de `shared_stats` (el feed es uno solo).
+   */
+  async function generoACompartir(genero: string): Promise<string> {
+    if (idioma !== 'pt') return genero
+    const stats = await fetch(`/api/user-stats?userId=${profile.id}`)
+      .then(r => (r.ok ? r.json() as Promise<RichStats> : null))
+      .catch(() => null)
+    return stats?.topGenres?.[0]?.name ?? genero
   }
 
   // ── Share statistic ────────────────────────────────────────────
@@ -896,7 +922,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
       stat_image_url: statImageUrl ?? null,
     })
     if (!error) toque.eligio('feed')
-    setSharedToast('¡Estadística compartida en tu feed!')
+    setSharedToast(t('¡Estadística compartida en tu feed!', 'Estatística compartilhada no seu feed!'))
     setTimeout(() => setSharedToast(null), 3000)
   }
 
@@ -909,18 +935,19 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
   // ── Derived ────────────────────────────────────────────────────
   const isOwner   = currentUserId === profile.id
   const isBlocked = !isOwner && currentUserId != null && blockedIds.has(profile.id)
-  const displayName = localProfile.display_name ?? localProfile.username ?? 'Usuario'
+  const displayName = localProfile.display_name ?? localProfile.username ?? t('Usuario', 'Usuário')
   const top3        = acomodarTop(fijadas ?? [])
   const hasPinned   = top3.some(Boolean)
+  const esteUsuario = localProfile.username ?? t('Este usuario', 'Este usuário')
 
   const TABS: { id: Tab; label: string; count?: number }[] = [
     { id: 'perfil',    label: 'Perfil'                                                         },
-    { id: 'yavi',      label: 'Ya vi',     count: moviesWatched + seriesWatched || undefined   },
-    { id: 'resenas',   label: 'Reseñas',   count: allReviews.length || undefined               },
+    { id: 'yavi',      label: t('Ya vi', 'Já vi'),     count: moviesWatched + seriesWatched || undefined   },
+    { id: 'resenas',   label: t('Reseñas', 'Resenhas'), count: allReviews.length || undefined               },
     { id: 'listas',    label: 'Listas',    count: userLists.length || undefined                },
     { id: 'paraVer',   label: 'Para ver',  count: watchlistCount || undefined                  },
-    { id: 'favoritos', label: 'Me gusta',  count: allFavorites.length || undefined             },
-    ...(isOwner ? [{ id: 'stats' as Tab, label: 'Estadísticas' }] : []),
+    { id: 'favoritos', label: t('Me gusta', 'Curtidos'), count: allFavorites.length || undefined             },
+    ...(isOwner ? [{ id: 'stats' as Tab, label: t('Estadísticas', 'Estatísticas') }] : []),
   ]
 
   // ── Render ─────────────────────────────────────────────────────
@@ -970,7 +997,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 <VerifiedBadge userId={localProfile.id} size={20} />
                 {followsMe && (
                   <span className="text-xs bg-[#1C1C27] border border-[#2A2A3A] text-[#A0A0B0] px-2.5 py-1 rounded-full">
-                    Te sigue
+                    {t('Te sigue', 'Segue você')}
                   </span>
                 )}
               </div>
@@ -982,18 +1009,19 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 const pts   = localProfile.points ?? 0
                 const lvl   = localProfile.level ?? 1
                 const info  = getLevelInfo(lvl, pts)
+                const siguiente = info.next ? nombreNivel(info.next.name, idioma) : ''
                 return (
                   <div
                     className="inline-flex flex-col gap-1.5 mb-3 group"
                     title={info.next
-                      ? `${pts} puntos · Faltan ${info.next.min - pts} para ${info.next.name}`
-                      : `${pts} puntos · Nivel máximo`}
+                      ? t(`${pts} puntos · Faltan ${info.next.min - pts} para ${siguiente}`, `${pts} pontos · Faltam ${info.next.min - pts} para ${siguiente}`)
+                      : t(`${pts} puntos · Nivel máximo`, `${pts} pontos · Nível máximo`)}
                   >
                     <div className="flex items-center gap-2">
                       <span className="text-lg leading-none">{info.emoji}</span>
-                      <span className="text-sm font-semibold text-[#F5A623]">{info.name}</span>
+                      <span className="text-sm font-semibold text-[#F5A623]">{nombreNivel(info.name, idioma)}</span>
                       {info.next && (
-                        <span className="text-xs text-[#A0A0B0]">→ {info.next.name}</span>
+                        <span className="text-xs text-[#A0A0B0]">→ {siguiente}</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
@@ -1023,7 +1051,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                       href={`https://instagram.com/${localProfile.instagram_username}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title={`@${localProfile.instagram_username} en Instagram`}
+                      title={`@${localProfile.instagram_username} ${t('en Instagram', 'no Instagram')}`}
                       className="text-[#A0A0B0] hover:text-white transition-colors"
                     >
                       <InstagramIcon />
@@ -1034,7 +1062,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                       href={`https://tiktok.com/@${localProfile.tiktok_username}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title={`@${localProfile.tiktok_username} en TikTok`}
+                      title={`@${localProfile.tiktok_username} ${t('en TikTok', 'no TikTok')}`}
                       className="text-[#A0A0B0] hover:text-white transition-colors"
                     >
                       <TikTokIcon />
@@ -1045,7 +1073,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                       href={`https://x.com/${localProfile.x_username}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title={`@${localProfile.x_username} en X`}
+                      title={`@${localProfile.x_username} ${t('en X', 'no X')}`}
                       className="text-[#A0A0B0] hover:text-white transition-colors"
                     >
                       <XIcon />
@@ -1057,9 +1085,9 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
               {/* Stats — cards */}
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-5">
                 {[
-                  { value: moviesWatched,  label: 'Películas',  onClick: undefined },
-                  { value: seriesWatched,  label: 'Series',     onClick: undefined },
-                  { value: followingCount, label: 'Siguiendo',  onClick: () => loadFollowList('following') },
+                  { value: moviesWatched,  label: t('Películas', 'Filmes'),  onClick: undefined },
+                  { value: seriesWatched,  label: t('Series', 'Séries'),     onClick: undefined },
+                  { value: followingCount, label: t('Siguiendo', 'Seguindo'),  onClick: () => loadFollowList('following') },
                   { value: followersCount, label: 'Seguidores', onClick: () => loadFollowList('followers') },
                 ].map(s => (
                   s.onClick ? (
@@ -1093,7 +1121,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     href="/importar"
                     className="inline-flex items-center gap-1.5 text-xs text-[#A0A0B0] hover:text-white transition-colors"
                   >
-                    📥 Importar desde Letterboxd →
+                    {t('📥 Importar desde Letterboxd →', '📥 Importar do Letterboxd →')}
                   </Link>
                 </div>
               ) : currentUserId ? (
@@ -1108,7 +1136,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     }`}
                   >
                     {isFollowing ? <UserCheck size={14} /> : <UserPlus size={14} />}
-                    {isFollowing ? 'Siguiendo' : 'Seguir'}
+                    {isFollowing ? t('Siguiendo', 'Seguindo') : 'Seguir'}
                   </button>
                   <button
                     onClick={() => isBlocked ? unblockUser(profile.id) : setShowBlockConfirm(true)}
@@ -1163,8 +1191,8 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
             <Ban size={24} className="text-zinc-500" />
           </div>
           <div>
-            <p className="text-base font-semibold text-white">Has bloqueado a este usuario</p>
-            <p className="text-sm text-zinc-500 mt-1">No podés ver su contenido mientras esté bloqueado</p>
+            <p className="text-base font-semibold text-white">{t('Has bloqueado a este usuario', 'Você bloqueou este usuário')}</p>
+            <p className="text-sm text-zinc-500 mt-1">{t('No podés ver su contenido mientras esté bloqueado', 'Você não pode ver o conteúdo dessa pessoa enquanto ela estiver bloqueada')}</p>
           </div>
           <button
             onClick={() => unblockUser(profile.id)}
@@ -1185,7 +1213,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
 
               {coincidencia !== null && !isOwner && (
                 <p className="inline-flex items-center rounded-full border border-[#FFFD02] bg-[#FFFD02]/10 px-3 py-1 text-sm font-bold text-[#FFFD02]">
-                  Coinciden en {coincidencia}%
+                  {t('Coinciden en', 'Vocês combinam em')} {coincidencia}%
                 </p>
               )}
 
@@ -1210,10 +1238,10 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     <Trophy size={22} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-white">Armá tu Top 3 de Glynbox</span>
-                    <span className="mt-0.5 block text-xs text-zinc-300">Elegí tus tres películas o series preferidas y compartilas.</span>
+                    <span className="block text-sm font-bold text-white">{t('Armá tu Top 3 de Glynbox', 'Monte seu Top 3 do Glynbox')}</span>
+                    <span className="mt-0.5 block text-xs text-zinc-300">{t('Elegí tus tres películas o series preferidas y compartilas.', 'Escolha seus três filmes ou séries preferidos e compartilhe.')}</span>
                   </span>
-                  <span className="shrink-0 text-sm font-bold text-[#FFFD02]">Elegir →</span>
+                  <span className="shrink-0 text-sm font-bold text-[#FFFD02]">{t('Elegir →', 'Escolher →')}</span>
                 </button>
               )}
 
@@ -1223,7 +1251,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   {/* Sin `SectionLabel`: pasa todo a mayúsculas, y el @usuario va como es. */}
                   <h2 className="mb-3 break-words text-base font-bold text-white">
                     {isOwner
-                      ? 'Mi Top 3 de Glynbox'
+                      ? t('Mi Top 3 de Glynbox', 'Meu Top 3 do Glynbox')
                       : `Top 3 de ${localProfile.username ? `@${localProfile.username}` : displayName}`}
                   </h2>
                   <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -1251,14 +1279,14 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                               <button
                                 onClick={() => { setSearchingSlot(slot); setSearchQuery('') }}
                                 className="bg-[#13131A]/90 hover:bg-[#E5EB00] text-black rounded-full p-1.5 transition-colors"
-                                title="Cambiar"
+                                title={t('Cambiar', 'Trocar')}
                               >
                                 <SearchIcon size={12} />
                               </button>
                               <button
                                 onClick={() => removePin(slot)}
                                 className="bg-[#13131A]/90 hover:bg-red-600 text-white rounded-full p-1.5 transition-colors"
-                                title="Quitar"
+                                title={t('Quitar', 'Remover')}
                               >
                                 <X size={12} />
                               </button>
@@ -1286,9 +1314,9 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                       que="top5"
                       contenido={profile.id}
                       desde="perfil"
-                      imagen="/api/share/top5?jpg=1"
-                      mensaje="Mi Top 3 de Glynbox"
-                      etiqueta="Compartir mi Top 3"
+                      imagen={`/api/share/top5?jpg=1${idioma === 'pt' ? '&lang=pt' : ''}`}
+                      mensaje={t('Mi Top 3 de Glynbox', 'Meu Top 3 do Glynbox')}
+                      etiqueta={t('Compartir mi Top 3', 'Compartilhar meu Top 3')}
                       className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FFFD02] px-4 text-[15px] font-bold text-black transition-colors hover:bg-[#E5EB00] disabled:opacity-60"
                     />
                   )}
@@ -1298,24 +1326,24 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
               {/* Actividad reciente */}
               <section>
                 <div className="flex items-center justify-between mb-3">
-                  <SectionLabel>Actividad reciente</SectionLabel>
+                  <SectionLabel>{t('Actividad reciente', 'Atividade recente')}</SectionLabel>
                   {recentActivity.length > 0 && (
                     <button
                       onClick={() => setActiveTab('resenas')}
                       className="text-xs text-[#A0A0B0] hover:text-[#FFFD02] transition-colors"
                     >
-                      Ver reseñas →
+                      {t('Ver reseñas →', 'Ver resenhas →')}
                     </button>
                   )}
                 </div>
                 {recentActivity.length === 0 ? (
-                  <p className="text-zinc-600 text-sm">Sin actividad reciente.</p>
+                  <p className="text-zinc-600 text-sm">{t('Sin actividad reciente.', 'Sem atividade recente.')}</p>
                 ) : (
                   <div className="divide-y divide-[#2A2A3A]/60">
                     {recentActivity.map((item, i) => {
                       const d    = item.data
                       const href = item.kind === 'review' ? `/review/${d.id}` : `/${d.media_type}/${d.media_id}`
-                      const date = new Date(item.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
+                      const date = new Date(item.date).toLocaleDateString(localeDe(idioma), { day: 'numeric', month: 'short' })
                       return (
                         <div key={`${item.kind}-${d.id}-${i}`} className="flex items-start gap-3 py-3">
                           {/* Poster */}
@@ -1341,7 +1369,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                                   ? 'bg-[#FFFD02]/10 text-[#FFFD02]'
                                   : 'bg-yellow-900/40 text-yellow-400'
                               }`}>
-                                {item.kind === 'review' ? 'Reseña' : 'Valoración'}
+                                {item.kind === 'review' ? t('Reseña', 'Resenha') : t('Valoración', 'Nota')}
                               </span>
                               {d.rating != null && (
                                 <StarDisplay rating={d.rating} size={10} />
@@ -1350,7 +1378,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                             {/* Review excerpt */}
                             {item.kind === 'review' && (item.data as ReviewItem).body && (
                               <p className="text-xs text-[#A0A0B0] line-clamp-2 mt-1 leading-relaxed">
-                                {(item.data as ReviewItem).body}
+                                {textoDeResena(item.data as ReviewItem, idioma)}
                               </p>
                             )}
                           </div>
@@ -1377,7 +1405,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   )}
                 </div>
                 {watchlistPreview.length === 0 ? (
-                  <p className="text-zinc-700 text-xs">Lista vacía.</p>
+                  <p className="text-zinc-700 text-xs">{t('Lista vacía.', 'Lista vazia.')}</p>
                 ) : (
                   <div className="grid grid-cols-3 gap-1.5">
                     {watchlistPreview.slice(0, 6).map(item => (
@@ -1402,7 +1430,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
             ? allWatched
             : allWatched.filter(w => w.media_type === watchedFilter)
           const displayed = [...filtered].sort((a, b) => {
-            if (watchedSort === 'name') return a.title.localeCompare(b.title, 'es')
+            if (watchedSort === 'name') return a.title.localeCompare(b.title, t('es', 'pt-BR'))
             if (watchedSort === 'rated') {
               const ra = watchedRatings.get(`${a.media_type}:${a.media_id}`) ?? 0
               const rb = watchedRatings.get(`${b.media_type}:${b.media_id}`) ?? 0
@@ -1413,12 +1441,12 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
           return allWatched.length === 0 ? (
             <EmptyCard
               icon="🎬"
-              actionLabel={isOwner ? 'Empezar →' : undefined}
+              actionLabel={isOwner ? t('Empezar →', 'Começar →') : undefined}
               actionHref={isOwner ? '/que-ver' : undefined}
             >
               {isOwner
-                ? 'Todavía no marcaste películas como vistas. Empezá a llevar registro de lo que ves.'
-                : `${localProfile.username ?? 'Este usuario'} todavía no tiene películas marcadas como vistas.`}
+                ? t('Todavía no marcaste películas como vistas. Empezá a llevar registro de lo que ves.', 'Você ainda não marcou filmes como vistos. Comece a registrar o que você vê.')
+                : t(`${esteUsuario} todavía no tiene películas marcadas como vistas.`, `${esteUsuario} ainda não marcou filmes como vistos.`)}
             </EmptyCard>
           ) : (
             <>
@@ -1433,7 +1461,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                         watchedFilter === f ? 'bg-[#FFFD02] text-black' : 'bg-[#1C1C27] text-[#A0A0B0] hover:text-white'
                       }`}
                     >
-                      {f === 'all' ? 'Todo' : f === 'movie' ? 'Películas' : 'Series'}
+                      {f === 'all' ? t('Todo', 'Tudo') : f === 'movie' ? t('Películas', 'Filmes') : t('Series', 'Séries')}
                     </button>
                   ))}
                 </div>
@@ -1442,9 +1470,9 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   onChange={e => setWatchedSort(e.target.value as 'recent' | 'name' | 'rated')}
                   className="bg-[#1C1C27] text-zinc-300 text-xs rounded-lg px-3 py-1.5 border border-[#2A2A3A] outline-none focus:border-[#FFFD02] cursor-pointer"
                 >
-                  <option value="recent">Más reciente</option>
-                  <option value="rated">Mejor calificadas</option>
-                  <option value="name">Nombre</option>
+                  <option value="recent">{t('Más reciente', 'Mais recentes')}</option>
+                  <option value="rated">{t('Mejor calificadas', 'Melhores notas')}</option>
+                  <option value="name">{t('Nombre', 'Nome')}</option>
                 </select>
               </div>
               <p className="text-xs text-zinc-600 mb-4">
@@ -1472,7 +1500,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                           <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                             <div className="text-center">
                               <p className="text-2xl font-bold" style={{ color: '#FFFD02' }}>{rating}</p>
-                              <p className="text-[11px] text-white/70 mt-0.5">★ Tu nota</p>
+                              <p className="text-[11px] text-white/70 mt-0.5">{t('★ Tu nota', '★ Sua nota')}</p>
                             </div>
                           </div>
                         )}
@@ -1493,12 +1521,12 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
           allReviews.length === 0 ? (
             <EmptyCard
               icon="✍️"
-              actionLabel={isOwner ? 'Calificar mi primera peli →' : undefined}
+              actionLabel={isOwner ? t('Calificar mi primera peli →', 'Dar nota ao meu primeiro filme →') : undefined}
               actionHref={isOwner ? '/que-ver' : undefined}
             >
               {isOwner
-                ? 'Todavía no escribiste reseñas. Cuando califiques una peli con texto, va a aparecer acá.'
-                : `${localProfile.username ?? 'Este usuario'} todavía no tiene reseñas públicas.`}
+                ? t('Todavía no escribiste reseñas. Cuando califiques una peli con texto, va a aparecer acá.', 'Você ainda não escreveu resenhas. Quando der nota a um filme com texto, vai aparecer aqui.')
+                : t(`${esteUsuario} todavía no tiene reseñas públicas.`, `${esteUsuario} ainda não tem resenhas públicas.`)}
             </EmptyCard>
           ) : (
             <div className="space-y-4">
@@ -1507,7 +1535,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   key={r.id}
                   id={r.id}
                   authorId={profile.id}
-                  authorUsername={localProfile.username ?? 'Usuario'}
+                  authorUsername={localProfile.username ?? t('Usuario', 'Usuário')}
                   authorDisplayName={localProfile.display_name}
                   authorAvatarUrl={localProfile.avatar_url}
                   mediaId={r.media_id}
@@ -1516,7 +1544,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   mediaPosterPath={r.poster_path}
                   rating={r.rating}
                   hasSpoiler={r.has_spoiler ?? false}
-                  body={r.body}
+                  body={textoDeResena(r, idioma)}
                   date={r.created_at}
                   likeCount={r.review_likes?.length ?? 0}
                   lecturas={lecturasDe(r)}
@@ -1538,19 +1566,19 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
               <div className="mb-5">
                 <Link href="/listas/nueva"
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-black bg-[#FFFD02] hover:bg-[#E5EB00] transition-colors">
-                  <Plus size={16} /> Crear nueva lista
+                  <Plus size={16} /> {t('Crear nueva lista', 'Criar nova lista')}
                 </Link>
               </div>
             )}
             {userLists.length === 0 ? (
               <EmptyCard
                 icon="📋"
-                actionLabel={isOwner ? 'Crear lista →' : undefined}
+                actionLabel={isOwner ? t('Crear lista →', 'Criar lista →') : undefined}
                 actionHref={isOwner ? '/listas/nueva' : undefined}
               >
                 {isOwner
-                  ? 'Creá tu primera lista. Por ejemplo: tu top 10 personal, o las pendientes del verano.'
-                  : `${localProfile.username ?? 'Este usuario'} todavía no tiene listas públicas.`}
+                  ? t('Creá tu primera lista. Por ejemplo: tu top 10 personal, o las pendientes del verano.', 'Crie sua primeira lista. Por exemplo: seu top 10 pessoal ou o que ficou para ver nas férias.')
+                  : t(`${esteUsuario} todavía no tiene listas públicas.`, `${esteUsuario} ainda não tem listas públicas.`)}
               </EmptyCard>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1571,7 +1599,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     ))}
                   </div>
                   <p className="text-sm font-semibold text-white group-hover:text-[#FFFD02] transition-colors line-clamp-1 mb-1">{l.title}</p>
-                  <p className="text-xs text-[#A0A0B0]">{l.itemCount} títulos · {l.likeCount} likes</p>
+                  <p className="text-xs text-[#A0A0B0]">{l.itemCount} títulos · {l.likeCount} {t('likes', 'curtidas')}</p>
                 </Link>
               ))}
               </div>
@@ -1584,12 +1612,12 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
           allWatchlist.length === 0 ? (
             <EmptyCard
               icon="🔖"
-              actionLabel={isOwner ? 'Explorar películas →' : undefined}
+              actionLabel={isOwner ? t('Explorar películas →', 'Explorar filmes →') : undefined}
               actionHref={isOwner ? '/que-ver' : undefined}
             >
               {isOwner
-                ? 'Tu watchlist está vacía. Agregá películas que querés ver para no perderte nada.'
-                : `${localProfile.username ?? 'Este usuario'} no tiene títulos en su watchlist.`}
+                ? t('Tu watchlist está vacía. Agregá películas que querés ver para no perderte nada.', 'Sua lista para ver está vazia. Adicione filmes que você quer ver para não perder nada.')
+                : t(`${esteUsuario} no tiene títulos en su watchlist.`, `${esteUsuario} não tem títulos na lista para ver.`)}
             </EmptyCard>
           ) : (
             <>
@@ -1612,8 +1640,8 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
               actionHref={isOwner ? '/que-ver' : undefined}
             >
               {isOwner
-                ? 'Marcá tus películas favoritas. Las que más te gustaron, para tenerlas a mano.'
-                : `${localProfile.username ?? 'Este usuario'} todavía no marcó favoritos.`}
+                ? t('Marcá tus películas favoritas. Las que más te gustaron, para tenerlas a mano.', 'Marque seus filmes favoritos. Os que você mais gostou, para ter sempre à mão.')
+                : t(`${esteUsuario} todavía no marcó favoritos.`, `${esteUsuario} ainda não marcou favoritos.`)}
             </EmptyCard>
           ) : (
             <>
@@ -1658,17 +1686,17 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
 
                 {/* ── Period breakdown ────────────────────────────── */}
                 <div>
-                  <SectionLabel>Contenido visto</SectionLabel>
+                  <SectionLabel>{t('Contenido visto', 'Conteúdo visto')}</SectionLabel>
                   <div className="grid grid-cols-3 gap-4">
                     {[
                       {
-                        label:   'Este mes',
+                        label:   t('Este mes', 'Este mês'),
                         movies:  statsData.moviesMonth,
                         series:  statsData.seriesMonth,
                         minutes: richStats?.minutesMonth,
                       },
                       {
-                        label:   'Este año',
+                        label:   t('Este año', 'Este ano'),
                         movies:  statsData.moviesYear,
                         series:  statsData.seriesYear,
                         minutes: richStats?.minutesYear,
@@ -1684,7 +1712,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                         <p className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#A0A0B0] mb-3">{period.label}</p>
                         <div className="space-y-2.5">
                           <div className="flex items-center justify-between">
-                            <span className="text-xs text-[#A0A0B0]">Películas</span>
+                            <span className="text-xs text-[#A0A0B0]">{t('Películas', 'Filmes')}</span>
                             <span className="text-lg font-bold text-white">{period.movies}</span>
                           </div>
                           <div className="w-full bg-[#1C1C27] rounded-full h-1">
@@ -1694,7 +1722,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                             />
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-xs text-[#A0A0B0]">Series</span>
+                            <span className="text-xs text-[#A0A0B0]">{t('Series', 'Séries')}</span>
                             <span className="text-lg font-bold text-white">{period.series}</span>
                           </div>
                           <div className="w-full bg-[#1C1C27] rounded-full h-1">
@@ -1722,7 +1750,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 {richBusy && (
                   <div className="flex items-center gap-3 text-[#A0A0B0] text-sm py-4">
                     <div className="w-5 h-5 border-2 border-[#FFFD02] border-t-transparent rounded-full animate-spin shrink-0" />
-                    Calculando estadísticas…
+                    {t('Calculando estadísticas…', 'Calculando estatísticas…')}
                   </div>
                 )}
 
@@ -1731,7 +1759,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     {/* ── Horas vistas ──────────────────────────── */}
                     {richStats.totalMinutes > 0 && (
                       <div>
-                        <SectionLabel>Horas vistas en total</SectionLabel>
+                        <SectionLabel>{t('Horas vistas en total', 'Total de horas vistas')}</SectionLabel>
                         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-6">
                           <div className="flex items-end justify-between gap-3">
                             <div className="flex items-end gap-3">
@@ -1755,7 +1783,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                                 className="flex items-center gap-1.5 text-xs text-[#A0A0B0] hover:text-[#FFFD02] transition-colors px-3 py-1.5 rounded-lg border border-[#2A2A3A] hover:border-[#FFFD02]"
                               >
                                 <Share2 size={13} />
-                                Compartir
+                                {t('Compartir', 'Compartilhar')}
                               </button>
                             )}
                           </div>
@@ -1772,19 +1800,19 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     {richStats.topGenres.length > 0 && (
                       <div>
                         <div className="flex items-center justify-between mb-3">
-                          <SectionLabel>Géneros más vistos</SectionLabel>
+                          <SectionLabel>{t('Géneros más vistos', 'Gêneros mais vistos')}</SectionLabel>
                           {isOwner && (
                             <button
-                              onClick={() => shareStatistic(
+                              onClick={async () => shareStatistic(
                                 'top_genre',
                                 `Género favorito de ${localProfile.username}`,
-                                richStats.topGenres[0].name,
+                                await generoACompartir(richStats.topGenres[0].name),
                                 `Visto en ${richStats.topGenres[0].count} título${richStats.topGenres[0].count !== 1 ? 's' : ''}`,
                               )}
                               className="flex items-center gap-1.5 text-xs text-[#A0A0B0] hover:text-[#FFFD02] transition-colors px-3 py-1.5 rounded-lg border border-[#2A2A3A] hover:border-[#FFFD02] mb-3"
                             >
                               <Share2 size={13} />
-                              Compartir
+                              {t('Compartir', 'Compartilhar')}
                             </button>
                           )}
                         </div>
@@ -1817,7 +1845,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     {/* ── Décadas favoritas ─────────────────────── */}
                     {richStats.topDecades?.length > 0 && (
                       <div>
-                        <SectionLabel>Décadas favoritas</SectionLabel>
+                        <SectionLabel>{t('Décadas favoritas', 'Décadas favoritas')}</SectionLabel>
                         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 space-y-4">
                           {richStats.topDecades.map((d, i) => {
                             const max = richStats.topDecades[0].count
@@ -1847,13 +1875,13 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     {/* ── Idiomas más vistos ────────────────────── */}
                     {richStats.topLanguages?.length > 0 && (
                       <div>
-                        <SectionLabel>Idiomas más vistos</SectionLabel>
+                        <SectionLabel>{t('Idiomas más vistos', 'Idiomas mais vistos')}</SectionLabel>
                         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 space-y-4">
                           {richStats.topLanguages.map((l, i) => (
                             <div key={l.name}>
                               <div className="flex items-center justify-between mb-1.5">
                                 <span className="text-sm font-medium text-white">
-                                  {i === 0 && l.name !== 'Otros' && <span className="text-[#FFFD02] mr-1.5">▲</span>}
+                                  {i === 0 && !esOtros(l.name) && <span className="text-[#FFFD02] mr-1.5">▲</span>}
                                   {l.name}
                                 </span>
                                 <span className="text-xs text-[#A0A0B0]">{l.pct}%</span>
@@ -1863,7 +1891,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                                   className="h-1.5 rounded-full transition-all"
                                   style={{
                                     width: `${l.pct}%`,
-                                    backgroundColor: l.name === 'Otros' ? '#52525b' : '#FFFD02',
+                                    backgroundColor: esOtros(l.name) ? '#52525b' : '#FFFD02',
                                   }}
                                 />
                               </div>
@@ -1876,22 +1904,17 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     {/* ── Personas favoritas ────────────────────── */}
                     {(richStats.topActor || richStats.topActress || richStats.topDirector) && (
                       <div>
-                        <SectionLabel>Personas favoritas</SectionLabel>
+                        <SectionLabel>{t('Personas favoritas', 'Pessoas favoritas')}</SectionLabel>
                         <div className="space-y-3">
                           {(
                             [
-                              { label: 'Actor favorito',    person: richStats.topActor    },
-                              { label: 'Actriz favorita',   person: richStats.topActress  },
-                              { label: 'Director favorito', person: richStats.topDirector },
-                            ] as { label: string; person: PersonStat | null }[]
-                          ).filter(row => row.person !== null).map(({ label, person }) => {
-                            const statTypeMap: Record<string, string> = {
-                              'Actor favorito':    'top_actor',
-                              'Actriz favorita':   'top_actress',
-                              'Director favorito': 'top_director',
-                            }
+                              { tipo: 'top_actor',    enCastellano: 'Actor favorito',    label: t('Actor favorito', 'Ator favorito'),        person: richStats.topActor    },
+                              { tipo: 'top_actress',  enCastellano: 'Actriz favorita',   label: t('Actriz favorita', 'Atriz favorita'),      person: richStats.topActress  },
+                              { tipo: 'top_director', enCastellano: 'Director favorito', label: t('Director favorito', 'Diretor favorito'), person: richStats.topDirector },
+                            ] as { tipo: string; enCastellano: string; label: string; person: PersonStat | null }[]
+                          ).filter(row => row.person !== null).map(({ tipo, enCastellano, label, person }) => {
                             return (
-                              <div key={label} className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 flex items-center gap-4">
+                              <div key={tipo} className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-4 flex items-center gap-4">
                                 {/* Square photo */}
                                 <div className="shrink-0 w-20 h-20 rounded-xl overflow-hidden bg-zinc-700">
                                   {person!.profilePath ? (
@@ -1913,20 +1936,20 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                                   <p className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#A0A0B0] mb-0.5">{label}</p>
                                   <p className="text-base font-bold text-white truncate">{person!.name}</p>
                                   <p className="text-xs text-[#A0A0B0] mt-0.5">
-                                    Apareció en {person!.count} título{person!.count !== 1 ? 's' : ''} que viste
+                                    {t('Apareció en', 'Apareceu em')} {person!.count} título{person!.count !== 1 ? 's' : ''} {t('que viste', 'que você viu')}
                                   </p>
                                 </div>
                                 {isOwner && (
                                   <button
                                     onClick={() => shareStatistic(
-                                      statTypeMap[label] ?? 'top_actor',
-                                      `${label} de ${localProfile.username}`,
+                                      tipo,
+                                      `${enCastellano} de ${localProfile.username}`,
                                       person!.name,
                                       `Apareció en ${person!.count} título${person!.count !== 1 ? 's' : ''} que viste`,
                                       person!.profilePath ? `https://image.tmdb.org/t/p/w185${person!.profilePath}` : undefined,
                                     )}
                                     className="shrink-0 flex items-center gap-1 text-xs text-[#A0A0B0] hover:text-[#FFFD02] transition-colors p-2 rounded-lg border border-[#2A2A3A] hover:border-[#FFFD02]"
-                                    title="Compartir"
+                                    title={t('Compartir', 'Compartilhar')}
                                   >
                                     <Share2 size={13} />
                                   </button>
@@ -1943,7 +1966,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 {!richBusy && richStats?.tooFew && (
                   <div className="bg-[#13131A] border border-[#2A2A3A] rounded-xl p-6 text-center">
                     <p className="text-[#A0A0B0] text-sm">
-                      Mirá más contenido para ver tus estadísticas detalladas.
+                      {t('Mirá más contenido para ver tus estadísticas detalladas.', 'Veja mais conteúdo para ter suas estatísticas detalhadas.')}
                     </p>
                   </div>
                 )}
@@ -1951,14 +1974,14 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 {/* ── Gráfico mensual ──────────────────────────── */}
                 {monthlyData.length > 0 && monthlyData.some(m => m.count > 0) && (
                   <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-5">
-                    <p className="text-[13px] font-semibold uppercase tracking-wider mb-5" style={{ color: '#FFFD02' }}>Actividad mensual</p>
+                    <p className="text-[13px] font-semibold uppercase tracking-wider mb-5" style={{ color: '#FFFD02' }}>{t('Actividad mensual', 'Atividade mensal')}</p>
                     {(() => {
                       const maxCount = Math.max(...monthlyData.map(m => m.count), 1)
                       const nowMonth = new Date().getMonth(); const nowYear = new Date().getFullYear()
                       return (
                         <div className="flex items-end gap-1.5" style={{ height: 140 }}>
                           {monthlyData.map((m, i) => {
-                            const isCurrent = m.month === new Date().toLocaleString('es-AR', { month: 'short' }) && m.year === nowYear
+                            const isCurrent = m.month === mesCorto(new Date()) && m.year === nowYear
                             const barH = Math.max(m.count > 0 ? Math.round((m.count / maxCount) * 100) : 0, m.count > 0 ? 4 : 0)
                             return (
                               <div key={i} className="flex-1 flex flex-col items-center gap-1">
@@ -1979,7 +2002,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 {/* ── Mejor y peor calificada ──────────────────── */}
                 {(extTopRating || extLowRating) && (
                   <div>
-                    <p className="text-[13px] font-semibold uppercase tracking-wider mb-3" style={{ color: '#FFFD02' }}>Tus valoraciones extremas</p>
+                    <p className="text-[13px] font-semibold uppercase tracking-wider mb-3" style={{ color: '#FFFD02' }}>{t('Tus valoraciones extremas', 'Suas notas extremas')}</p>
                     <div className="grid grid-cols-2 gap-3">
                       {extTopRating && (
                         <Link prefetch={false} href={`/${extTopRating.mediaType}/${extTopRating.mediaId}`} className="bg-[#13131A] border border-[#2A2A3A] hover:border-[#FFFD02]/40 rounded-2xl p-4 flex gap-3 transition-colors">
@@ -1987,7 +2010,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                             <Image src={getPosterUrl(extTopRating.posterPath, 'w92')} alt={extTopRating.title} width={40} height={60} className="rounded-md object-cover shrink-0" />
                           )}
                           <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: '#22c55e' }}>Tu favorita ⭐</p>
+                            <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: '#22c55e' }}>{t('Tu favorita ⭐', 'Sua favorita ⭐')}</p>
                             <p className="text-xs font-semibold text-white line-clamp-2 mb-1">{extTopRating.title}</p>
                             <p className="text-sm font-bold" style={{ color: '#22c55e' }}>{extTopRating.rating}/5</p>
                           </div>
@@ -1999,7 +2022,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                             <Image src={getPosterUrl(extLowRating.posterPath, 'w92')} alt={extLowRating.title} width={40} height={60} className="rounded-md object-cover shrink-0" />
                           )}
                           <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: '#ef4444' }}>La peor 💀</p>
+                            <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: '#ef4444' }}>{t('La peor 💀', 'A pior 💀')}</p>
                             <p className="text-xs font-semibold text-white line-clamp-2 mb-1">{extLowRating.title}</p>
                             <p className="text-sm font-bold" style={{ color: '#ef4444' }}>{extLowRating.rating}/5</p>
                           </div>
@@ -2020,9 +2043,9 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                       )}
                     </div>
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#A0A0B0] mb-0.5">Tu plataforma favorita</p>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#A0A0B0] mb-0.5">{t('Tu plataforma favorita', 'Sua plataforma favorita')}</p>
                       <p className="text-base font-bold text-white">{favPlatform.name}</p>
-                      <p className="text-xs text-[#A0A0B0] mt-0.5">{favPlatform.count} título{favPlatform.count !== 1 ? 's' : ''} vistos</p>
+                      <p className="text-xs text-[#A0A0B0] mt-0.5">{favPlatform.count} título{favPlatform.count !== 1 ? 's' : ''} {t('vistos', 'vistos')}</p>
                     </div>
                   </div>
                 )}
@@ -2030,7 +2053,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 {/* ── Top interactores (solo owner) ───────────── */}
                 {topInteractors.length > 0 && (
                   <div>
-                    <p className="text-[13px] font-semibold uppercase tracking-wider mb-3" style={{ color: '#FFFD02' }}>Quiénes más interactúan con vos</p>
+                    <p className="text-[13px] font-semibold uppercase tracking-wider mb-3" style={{ color: '#FFFD02' }}>{t('Quiénes más interactúan con vos', 'Quem mais interage com você')}</p>
                     <div className="space-y-2">
                       {topInteractors.map(u => (
                         <Link key={u.userId} href={`/usuario/${u.username}`} className="flex items-center gap-3 bg-[#13131A] border border-[#2A2A3A] hover:border-[#FFFD02]/30 rounded-xl p-3 transition-colors">
@@ -2046,7 +2069,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-semibold text-white truncate flex items-center gap-1"><span className="truncate">{u.displayName ?? u.username}</span><VerifiedBadge userId={u.userId} size={12} /></p>
-                            <p className="text-xs text-[#A0A0B0]">{u.count} interacción{u.count !== 1 ? 'es' : ''}</p>
+                            <p className="text-xs text-[#A0A0B0]">{u.count} {u.count !== 1 ? t('interacciones', 'interações') : t('interacción', 'interação')}</p>
                           </div>
                         </Link>
                       ))}
@@ -2070,7 +2093,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
           <div className="bg-[#13131A] border border-[#2A2A3A]/60 rounded-2xl w-full max-w-sm shadow-2xl flex flex-col max-h-[80vh]">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#2A2A3A] shrink-0">
               <p className="text-sm font-semibold text-white">
-                {followListMode === 'followers' ? 'Seguidores' : 'Siguiendo'}
+                {followListMode === 'followers' ? 'Seguidores' : t('Siguiendo', 'Seguindo')}
               </p>
               <button onClick={() => setFollowListMode(null)} className="text-[#A0A0B0] hover:text-white transition-colors">
                 <X size={18} />
@@ -2083,12 +2106,14 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 </div>
               ) : followList.length === 0 ? (
                 <p className="text-[#A0A0B0] text-sm text-center py-10">
-                  Sin {followListMode === 'followers' ? 'seguidores' : 'seguidos'} todavía.
+                  {followListMode === 'followers'
+                    ? t('Sin seguidores todavía.', 'Ainda sem seguidores.')
+                    : t('Sin seguidos todavía.', 'Ainda não segue ninguém.')}
                 </p>
               ) : (
                 <div className="space-y-0.5">
                   {followList.map(u => {
-                    const name    = u.display_name ?? u.username ?? 'Usuario'
+                    const name    = u.display_name ?? u.username ?? t('Usuario', 'Usuário')
                     const isMe    = currentUserId === u.id
                     const isFwg   = followingInList.has(u.id)
                     return (
@@ -2117,7 +2142,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                                 : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
                             }`}
                           >
-                            {isFwg ? 'Siguiendo' : 'Seguir'}
+                            {isFwg ? t('Siguiendo', 'Seguindo') : 'Seguir'}
                           </button>
                         )}
                       </div>
@@ -2168,7 +2193,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   onClick={() => fileInputRef.current?.click()}
                   className="text-xs text-[#FFFD02] hover:text-[#FFF84D] font-medium transition-colors"
                 >
-                  Cambiar foto
+                  {t('Cambiar foto', 'Mudar foto')}
                 </button>
                 <input
                   ref={fileInputRef}
@@ -2179,7 +2204,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     const file = e.target.files?.[0]
                     if (!file) return
                     if (file.size > 5 * 1024 * 1024) {
-                      alert('La imagen no puede superar los 5 MB')
+                      alert(t('La imagen no puede superar los 5 MB', 'A imagem não pode passar de 5 MB'))
                       return
                     }
                     setAvatarFile(file)
@@ -2191,14 +2216,14 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
               {/* Username */}
               <div>
                 <label className="text-xs font-medium text-[#A0A0B0] uppercase tracking-wider block mb-1.5">
-                  Nombre de usuario (@)
+                  {t('Nombre de usuario (@)', 'Nome de usuário (@)')}
                 </label>
                 <div className="relative">
                   <input
                     value={editUsername}
                     onChange={e => { setEditUsername(e.target.value.toLowerCase()); setUsernameError(null) }}
                     onBlur={() => checkUsername(editUsername)}
-                    placeholder="tu_usuario"
+                    placeholder={t('tu_usuario', 'seu_usuario')}
                     maxLength={30}
                     className={`w-full bg-[#1C1C27] border rounded-lg px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition-colors ${
                       usernameError ? 'border-red-500' : 'border-[#2A2A3A] focus:border-[#FFFD02]'
@@ -2216,12 +2241,12 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
               {/* Display name */}
               <div>
                 <label className="text-xs font-medium text-[#A0A0B0] uppercase tracking-wider block mb-1.5">
-                  Nombre a mostrar
+                  {t('Nombre a mostrar', 'Nome de exibição')}
                 </label>
                 <input
                   value={editName}
                   onChange={e => setEditName(e.target.value)}
-                  placeholder={localProfile.username ?? 'Tu nombre'}
+                  placeholder={localProfile.username ?? t('Tu nombre', 'Seu nome')}
                   maxLength={50}
                   className="w-full bg-[#1C1C27] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-lg px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition-colors"
                 />
@@ -2235,7 +2260,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                 <textarea
                   value={editBio}
                   onChange={e => setEditBio(e.target.value)}
-                  placeholder="Contá algo sobre vos..."
+                  placeholder={t('Contá algo sobre vos...', 'Conte algo sobre você...')}
                   maxLength={200}
                   rows={3}
                   className="w-full bg-[#1C1C27] border border-[#2A2A3A] focus:border-[#FFFD02] rounded-lg px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition-colors resize-none"
@@ -2245,7 +2270,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
 
               {/* Social divider */}
               <div className="border-t border-[#2A2A3A] pt-1">
-                <p className="text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider mb-3">Redes sociales</p>
+                <p className="text-[11px] font-semibold text-[#A0A0B0] uppercase tracking-wider mb-3">{t('Redes sociales', 'Redes sociais')}</p>
 
                 {/* Instagram */}
                 <div className="space-y-3">
@@ -2302,7 +2327,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   ? <div className="w-3.5 h-3.5 border border-white/40 border-t-white rounded-full animate-spin" />
                   : <Check size={14} />
                 }
-                Guardar
+                {t('Guardar', 'Salvar')}
               </button>
             </div>
           </div>
@@ -2322,7 +2347,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
           <div className="bg-[#13131A] border border-[#2A2A3A]/60 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#2A2A3A]">
               <p className="text-sm font-semibold text-white">
-                Elegí para tu Top 3
+                {t('Elegí para tu Top 3', 'Escolha para o seu Top 3')}
               </p>
               <button
                 onClick={() => { setSearchingSlot(null); setSearchQuery(''); setSearchResults([]) }}
@@ -2338,7 +2363,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   autoFocus
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="Buscar película o serie..."
+                  placeholder={t('Buscar película o serie...', 'Buscar filme ou série...')}
                   className="bg-transparent text-sm text-white placeholder-zinc-500 outline-none flex-1"
                 />
                 {searchBusy && (
@@ -2366,9 +2391,9 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                   })}
                 </div>
               ) : searchQuery.trim() && !searchBusy ? (
-                <p className="text-zinc-600 text-sm text-center pt-6">Sin resultados para &quot;{searchQuery}&quot;</p>
+                <p className="text-zinc-600 text-sm text-center pt-6">{t('Sin resultados para', 'Sem resultados para')} &quot;{searchQuery}&quot;</p>
               ) : !searchQuery.trim() ? (
-                <p className="text-zinc-700 text-sm text-center pt-6">Escribí el título para buscar</p>
+                <p className="text-zinc-700 text-sm text-center pt-6">{t('Escribí el título para buscar', 'Digite o título para buscar')}</p>
               ) : null}
             </div>
           </div>
@@ -2382,9 +2407,9 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
           onClick={e => { if (e.target === e.currentTarget && !blockBusy) setShowBlockConfirm(false) }}
         >
           <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl w-full max-w-xs shadow-2xl p-5 space-y-4">
-            <p className="text-sm font-semibold text-white">¿Bloquear a @{localProfile.username}?</p>
+            <p className="text-sm font-semibold text-white">{t('¿Bloquear a', 'Bloquear')} @{localProfile.username}?</p>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              No verás más su contenido y no podrá interactuar con vos.
+              {t('No verás más su contenido y no podrá interactuar con vos.', 'Você não vai mais ver o conteúdo dessa pessoa e ela não vai poder interagir com você.')}
             </p>
             <div className="flex gap-3">
               <button

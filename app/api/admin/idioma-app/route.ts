@@ -65,11 +65,13 @@ export interface IdiomaApp {
   instalaciones: number
   es: ConteoIdioma
   en: ConteoIdioma
+  /** Desde la 1.0.29. Falta en lo que quedó calculado antes del SQL. */
+  pt?: ConteoIdioma
   sinDato: number
   /** El primer evento con idioma: desde cuándo lo manda la app. */
   desde: string | null
   /** Elecciones en Ajustes en la ventana, por idioma elegido. */
-  cambios: { aEs: number; aEn: number }
+  cambios: { aEs: number; aEn: number; aPt?: number }
 }
 
 // ── GET ────────────────────────────────────────────────────────────────────

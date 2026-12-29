@@ -88,16 +88,16 @@ const CLARO_PAIS: Record<string, string> = {
 
 const PROVIDER_URL_TEMPLATES: Record<number, (q: string, pais: string) => string | null> = {
   8:    q => `https://www.netflix.com/search?q=${q}`,
-  337:  q => `https://www.disneyplus.com/es-419/search?q=${q}`,
+  337:  (q, pais) => `https://www.disneyplus.com/${pais === 'BR' ? 'pt-br' : 'es-419'}/search?q=${q}`,
   119:  q => `https://www.primevideo.com/search?phrase=${q}`,
   1899: (q, pais) => (pais === 'AR' ? `https://www.max.com/es-ar/search?q=${q}` : `https://www.max.com/search?q=${q}`),
   350:  q => `https://tv.apple.com/search?term=${q}`,
   531:  (q, pais) => (pais === 'AR' ? `https://www.paramountplus.com/ar/search/${q}/` : `https://www.paramountplus.com/search/${q}/`),
-  11:   q => `https://mubi.com/es/search?q=${q}`,
-  283:  q => `https://www.crunchyroll.com/es/search?q=${q}`,
+  11:   (q, pais) => `https://mubi.com/${pais === 'BR' ? 'pt' : 'es'}/search?q=${q}`,
+  283:  (q, pais) => `https://www.crunchyroll.com/${pais === 'BR' ? 'pt-br' : 'es'}/search?q=${q}`,
   300:  q => `https://pluto.tv/es/search?q=${q}`,
   457:  q => `https://www.vix.com/es/search?q=${q}`,
-  619:  q => `https://www.disneyplus.com/es-419/search?q=${q}`, // Star+ → Disney+ in LATAM
+  619:  (q, pais) => `https://www.disneyplus.com/${pais === 'BR' ? 'pt-br' : 'es-419'}/search?q=${q}`, // Star+ → Disney+ in LATAM
   167:  (q, pais) => (CLARO_PAIS[pais] ? `https://www.clarovideo.com/${CLARO_PAIS[pais]}/search?q=${q}` : null),
   467:  q => `https://www.directvgo.com/buscar?q=${q}`,
   339:  (q, pais) => (pais === 'AR' ? `https://www.movistartv.com.ar/search?q=${q}` : null),

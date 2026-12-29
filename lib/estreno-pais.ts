@@ -128,17 +128,18 @@ export function estadoEstreno(ref: EstrenoRef, pais: string, hoy: string): Estad
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const MESES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
 /** '2026-12-12' → '12 de diciembre' (en inglés, 'December 12'). El año sólo si no es el de `hoy`. */
-export function fechaEstreno(iso: string, hoy: string, idioma: 'es' | 'en' = 'es'): string {
+export function fechaEstreno(iso: string, hoy: string, idioma: 'es' | 'en' | 'pt' = 'es'): string {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
   const conAnio = String(y) !== hoy.slice(0, 4)
   if (idioma === 'en') return `${MONTHS[m - 1]} ${d}${conAnio ? `, ${y}` : ''}`
-  return `${d} de ${MESES[m - 1]}${conAnio ? ` de ${y}` : ''}`
+  return `${d} de ${(idioma === 'pt' ? MESES_PT : MESES)[m - 1]}${conAnio ? ` de ${y}` : ''}`
 }
 
 /** El texto cuando no hay plataformas; `null` = el mensaje de siempre. */
-export function mensajeEstreno(estado: EstadoEstreno, hoy: string, idioma: 'es' | 'en' = 'es'): string | null {
+export function mensajeEstreno(estado: EstadoEstreno, hoy: string, idioma: 'es' | 'en' | 'pt' = 'es'): string | null {
   if (!estado) return null
   if (idioma === 'en') {
     switch (estado.tipo) {
@@ -148,6 +149,16 @@ export function mensajeEstreno(estado: EstadoEstreno, hoy: string, idioma: 'es' 
         return 'Not released in your country yet.'
       case 'soloCines':
         return 'Currently only in theaters.'
+    }
+  }
+  if (idioma === 'pt') {
+    switch (estado.tipo) {
+      case 'proximo':
+        return `Ainda não estreou no seu país. Estreia em ${fechaEstreno(estado.fecha, hoy, 'pt')}.`
+      case 'proximoSinFecha':
+        return 'Ainda não estreou no seu país.'
+      case 'soloCines':
+        return 'No momento, só nos cinemas.'
     }
   }
   switch (estado.tipo) {
@@ -190,6 +201,29 @@ export function fraseEstrenoEstadosUnidos(estado: EstadoEstreno, titulo: string,
     case 'soloCines':
       return `In the United States, ${titulo} is currently only in theaters.`
   }
+}
+
+/** Lo mismo para "Onde assistir X no Brasil" (`DondeVer` en `/pt/`). `null` = la frase de siempre. */
+export function fraseEstrenoBrasil(estado: EstadoEstreno, titulo: string, hoy: string): string | null {
+  if (!estado) return null
+  switch (estado.tipo) {
+    case 'proximo':
+      return `${titulo} ainda não estreou no Brasil. Estreia em ${fechaEstreno(estado.fecha, hoy, 'pt')}.`
+    case 'proximoSinFecha':
+      return `${titulo} ainda não estreou no Brasil.`
+    case 'soloCines':
+      return `No Brasil, ${titulo} está só nos cinemas no momento.`
+  }
+}
+
+/** La fecha de hoy en el país de la ficha (`paisDeFicha`). */
+export function hoyDeFicha(idioma: 'es' | 'en' | 'pt'): string {
+  return idioma === 'en' ? hoyEstadosUnidos() : idioma === 'pt' ? hoyBrasil() : hoyArgentina()
+}
+
+/** Hoy como 'AAAA-MM-DD' en la hora de Brasil (São Paulo): la de las fichas en portugués. */
+export function hoyBrasil(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 }
 
 /** Hoy como 'AAAA-MM-DD' en la hora de Estados Unidos (Nueva York): la de las fichas en inglés. */

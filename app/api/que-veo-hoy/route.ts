@@ -3,7 +3,7 @@ import { CORS_HEADERS, corsPreflight, jsonError } from '@/lib/community-api'
 import { getRequestUserId } from '@/lib/request-user'
 import { getAdminClient } from '@/lib/service-role'
 import { enforceRateLimit } from '@/lib/rate-limit'
-import { normalizarIdioma } from '@/lib/idioma'
+import { normalizarIdioma, paisDeFicha } from '@/lib/idioma'
 import {
   COMPANIAS,
   DURACIONES,
@@ -25,7 +25,8 @@ import {
  *       &compania=solo|pareja|amigos|familia
  *       &ganas=reirme|emocionarme|asustarme|accion|intriga
  *       &duracion=corta|hasta2|larga|capitulo|sinApuro  (sin ella, sin apuro)
- *       &pais=AR  &idioma=es|en  &excluir=movie:1,tv:2  (lo mostrado hace poco)
+ *       &pais=AR (sin él, Argentina; en portugués, Brasil)
+ *       &idioma=es|en|pt  &excluir=movie:1,tv:2  (lo mostrado hace poco)
  *
  * Con sesión (Bearer desde la app, cookie desde la web) usa sus plataformas y
  * lo que calificó; sin sesión, conocidas del país. Responde `{ resultados }`,
@@ -54,8 +55,10 @@ export async function GET(req: NextRequest) {
   ) {
     return jsonError('Respuestas inválidas', 400)
   }
-  const paisPedido = (q.get('pais') ?? 'AR').toUpperCase()
-  const pais = /^[A-Z]{2}$/.test(paisPedido) ? paisPedido : 'AR'
+  const idioma = normalizarIdioma(q.get('idioma') ?? q.get('lang'))
+  const paisDeSiempre = idioma === 'pt' ? paisDeFicha('pt') : 'AR'
+  const paisPedido = (q.get('pais') ?? paisDeSiempre).toUpperCase()
+  const pais = /^[A-Z]{2}$/.test(paisPedido) ? paisPedido : paisDeSiempre
   const excluir = new Set(
     (q.get('excluir') ?? '').split(',').filter(k => /^(movie|tv):\d+$/.test(k)).slice(0, 60)
   )
@@ -69,7 +72,7 @@ export async function GET(req: NextRequest) {
       ganas,
       duracion,
       pais,
-      idioma: normalizarIdioma(q.get('idioma')),
+      idioma,
       excluir,
     })
     return NextResponse.json(

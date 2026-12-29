@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useIdioma } from '@/components/useIdioma'
+import { idiomaTmdb } from '@/lib/idioma'
 
 const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 const IMG = 'https://image.tmdb.org/t/p/w342'
@@ -22,19 +24,20 @@ interface MovieCardProps {
 }
 
 export function MovieCard({ tmdbId, mediaType = 'movie' }: MovieCardProps) {
+  const idioma = useIdioma()
   const [data, setData] = useState<TmdbData | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!TMDB_KEY) { setLoading(false); return }
     fetch(
-      `https://api.themoviedb.org/3/${mediaType}/${tmdbId}?api_key=${TMDB_KEY}&language=es-AR`,
+      `https://api.themoviedb.org/3/${mediaType}/${tmdbId}?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`,
       { cache: 'force-cache' }
     )
       .then(r => r.ok ? r.json() : null)
       .then(d => { setData(d); setLoading(false) })
       .catch(() => setLoading(false))
-  }, [tmdbId, mediaType])
+  }, [tmdbId, mediaType, idioma])
 
   const title = mediaType === 'movie' ? data?.title : data?.name
   const year  = (mediaType === 'movie' ? data?.release_date : data?.first_air_date)?.split('-')[0]

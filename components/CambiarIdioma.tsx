@@ -1,68 +1,113 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { Languages } from 'lucide-react'
-import type { Idioma } from '@/lib/idioma'
+import { idiomaDeRuta, normalizarIdioma, rutaEn, type Idioma } from '@/lib/idioma'
+import { idiomaElegido, recordarIdioma } from '@/lib/idioma-elegido'
 
 const sinSuscripcion = () => () => {}
 
-/** Si el navegador prefiere inglés (el primer idioma de la lista). */
-function navegadorEnIngles(): boolean {
+const NOMBRES: Record<Idioma, string> = { es: 'Español', en: 'English', pt: 'Português' }
+const LANG: Record<Idioma, string> = { es: 'es', en: 'en', pt: 'pt-BR' }
+const TODOS: Idioma[] = ['es', 'en', 'pt']
+
+/** El idioma que prefiere el navegador (el primero de la lista), si no es castellano y no se eligió otro a mano. */
+function idiomaSugerido(): Idioma {
   try {
-    const preferido = navigator.languages?.[0] ?? navigator.language ?? ''
-    return preferido.toLowerCase().startsWith('en')
+    if (idiomaElegido()) return 'es'
+    return normalizarIdioma(navigator.languages?.[0] ?? navigator.language)
   } catch {
-    return false
+    return 'es'
   }
 }
 
-/**
- * El enlace chico de la ficha a su versión en el otro idioma ("English" /
- * "Español").
- *
- * En la ficha en castellano, si el navegador está en inglés, sale además un
- * aviso más visible con el enlace a la versión en inglés. Nunca se redirige
- * solo: Google rastrea desde Estados Unidos con el navegador en inglés y tiene
- * que poder ver las dos versiones. El aviso se decide en el navegador, después
- * de cargar: el HTML (el mismo para todos, cacheado en la CDN) no lo trae.
- */
-export default function CambiarIdioma({ idioma, otra }: {
-  /** El idioma de esta ficha. */
-  idioma: Idioma
-  /** La ruta de la misma ficha en el otro idioma. */
-  otra: string
-}) {
-  const sugerir = useSyncExternalStore(sinSuscripcion, navegadorEnIngles, () => false) && idioma === 'es'
+const AVISO = {
+  en: { texto: 'This page is also available in English.', boton: 'Read in English →' },
+  pt: { texto: 'Esta página também está em português.', boton: 'Ler em português →' },
+}
 
-  if (sugerir) {
+/**
+ * Un link a esta misma página en otro idioma. Guarda la elección (cookie), así
+ * quien entra desde Brasil y elige castellano no vuelve al portugués. Es un
+ * `<a>` y no un `Link`: carga la página de nuevo, con la elección ya guardada.
+ */
+function AOtroIdioma({ a, href, className, children }: {
+  a: Idioma
+  href: string
+  className: string
+  children: React.ReactNode
+}) {
+  return (
+    <a href={href} hrefLang={LANG[a]} lang={LANG[a]} onClick={() => recordarIdioma(a)} className={className}>
+      {children}
+    </a>
+  )
+}
+
+/** Los otros idiomas en que está la página actual, con su ruta. */
+function useOtros(): { a: Idioma; href: string }[] {
+  const ruta = usePathname() ?? '/'
+  const actual = idiomaDeRuta(ruta)
+  return TODOS.filter(a => a !== actual).flatMap(a => {
+    const href = rutaEn(a, ruta)
+    return href ? [{ a, href }] : []
+  })
+}
+
+/**
+ * Los enlaces chicos de la ficha a sus versiones en los otros idiomas.
+ *
+ * En la ficha en castellano, si el navegador está en inglés o en portugués,
+ * sale además un aviso más visible. Se decide en el navegador, después de
+ * cargar: el HTML (el mismo para todos, cacheado en la CDN) no lo trae.
+ */
+export default function CambiarIdioma() {
+  const actual = idiomaDeRuta(usePathname())
+  const otros = useOtros()
+  const sugerido = useSyncExternalStore(sinSuscripcion, idiomaSugerido, () => 'es' as Idioma)
+  const sugerencia = actual === 'es' && sugerido !== 'es' ? otros.find(o => o.a === sugerido) : undefined
+
+  if (sugerencia && sugerido !== 'es') {
     return (
-      <Link
-        prefetch={false}
-        href={otra}
-        hrefLang="en"
-        lang="en"
+      <AOtroIdioma
+        {...sugerencia}
         className="mb-4 flex items-center gap-2 rounded-xl border border-[#FFFD02]/30 bg-[#FFFD02]/10 px-4 py-2.5 text-sm text-white hover:border-[#FFFD02]/60 transition-colors"
       >
         <Languages size={16} className="shrink-0 text-[#FFFD02]" aria-hidden="true" />
-        <span className="flex-1">This page is also available in English.</span>
-        <span className="shrink-0 font-semibold text-[#FFFD02]">Read in English →</span>
-      </Link>
+        <span className="flex-1">{AVISO[sugerido].texto}</span>
+        <span className="shrink-0 font-semibold text-[#FFFD02]">{AVISO[sugerido].boton}</span>
+      </AOtroIdioma>
     )
   }
 
   return (
-    <p className="-mt-2 mb-3 text-xs">
-      <Link
-        prefetch={false}
-        href={otra}
-        hrefLang={idioma === 'es' ? 'en' : 'es'}
-        lang={idioma === 'es' ? 'en' : 'es'}
-        className="inline-flex items-center gap-1 text-[#A0A0B0] hover:text-white transition-colors"
-      >
-        <Languages size={12} aria-hidden="true" />
-        {idioma === 'es' ? 'English' : 'Español'}
-      </Link>
+    <p className="-mt-2 mb-3 flex items-center gap-3 text-xs">
+      {otros.map((o, i) => (
+        <AOtroIdioma key={o.a} {...o} className="inline-flex items-center gap-1 text-[#A0A0B0] hover:text-white transition-colors">
+          {i === 0 && <Languages size={12} aria-hidden="true" />}
+          {NOMBRES[o.a]}
+        </AOtroIdioma>
+      ))}
+    </p>
+  )
+}
+
+/** El selector del pie, en todas las páginas: el idioma actual y en cuáles más está la página. */
+export function SelectorIdioma() {
+  const actual = idiomaDeRuta(usePathname())
+  const otros = useOtros()
+  if (otros.length === 0) return null
+  return (
+    <p className="mb-4 flex items-center justify-center gap-4 text-xs text-[#A0A0B0]">
+      <Languages size={14} aria-hidden="true" />
+      {TODOS.map(a => {
+        if (a === actual) return <span key={a} lang={LANG[a]} aria-current="true" className="font-semibold text-white">{NOMBRES[a]}</span>
+        const otro = otros.find(o => o.a === a)
+        return otro && (
+          <AOtroIdioma key={a} {...otro} className="hover:text-white transition-colors">{NOMBRES[a]}</AOtroIdioma>
+        )
+      })}
     </p>
   )
 }

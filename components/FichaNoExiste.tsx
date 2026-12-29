@@ -1,29 +1,33 @@
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { tr, type Idioma } from '@/lib/idioma'
 
 /**
  * Lo que se ve en una ficha de película o serie que no existe. La muestran los
  * `not-found.tsx` de `/movie/[id]` y `/tv/[id]`, así que sale con status 404.
  */
-export default function FichaNoExiste({ tipo, idioma = 'es' }: { tipo: 'movie' | 'tv'; idioma?: 'es' | 'en' }) {
+export default function FichaNoExiste({ tipo, idioma = 'es' }: { tipo: 'movie' | 'tv'; idioma?: Idioma }) {
   const peli = tipo === 'movie'
   if (idioma === 'en') return <FichaNoExisteEn peli={peli} />
+  const t = (es: string, pt: string) => tr(idioma, es, pt)
   return (
     <div className="min-h-screen bg-[#0A0A0F] flex flex-col items-center justify-center gap-6 px-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/logo.png" alt="Glynbox" style={{ height: '48px' }} />
       <div style={{ fontSize: '80px' }}>{peli ? '🎬' : '📺'}</div>
       <h1 style={{ color: '#fff', fontSize: '24px', fontWeight: 700, textAlign: 'center' }}>
-        {peli ? 'Esta película no existe' : 'Esta serie no existe'}
+        {peli ? t('Esta película no existe', 'Este filme não existe') : t('Esta serie no existe', 'Esta série não existe')}
       </h1>
       <p style={{ color: '#A0A0B0', textAlign: 'center', maxWidth: '400px' }}>
-        No encontramos información sobre este título. Puede que el ID sea incorrecto o que {peli ? 'la película' : 'la serie'} haya sido eliminada de nuestra base de datos.
+        {idioma === 'pt'
+          ? <>Não encontramos informações sobre este título. O ID pode estar errado ou {peli ? 'o filme pode ter sido removido' : 'a série pode ter sido removida'} da nossa base de dados.</>
+          : <>No encontramos información sobre este título. Puede que el ID sea incorrecto o que {peli ? 'la película' : 'la serie'} haya sido eliminada de nuestra base de datos.</>}
       </p>
       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
         <Link href="/" style={{ background: '#FFFD02', color: '#000', padding: '12px 24px', borderRadius: '50px', fontWeight: 600, textDecoration: 'none' }}>
-          Volver al inicio
+          {t('Volver al inicio', 'Voltar ao início')}
         </Link>
         <Link href="/que-ver" style={{ border: '1px solid #2A2A3A', color: '#fff', padding: '12px 24px', borderRadius: '50px', textDecoration: 'none' }}>
-          Explorar títulos
+          {t('Explorar títulos', 'Explorar títulos')}
         </Link>
       </div>
     </div>

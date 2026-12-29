@@ -10,7 +10,7 @@ import { normalizarIdioma } from '@/lib/idioma'
  *     og:image de /wrapped/[usuario]/[año];
  *   - `?formato=historia`: la historia (1080 × 1920), igual a la tarjeta de
  *     la página; en JPEG con `?jpg=1`.
- *   - `?lang=en`: en inglés.
+ *   - `?lang=en`: en inglés; `?lang=pt`: en portugués.
  *
  * Antes del 1 de diciembre da 404 (`proxy.ts`; acá también, por las dudas).
  * Pública y con caché corta: los datos cambian mientras dura diciembre.

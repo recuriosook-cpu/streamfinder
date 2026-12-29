@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
-import { useIdioma } from '@/components/useIdioma'
+import { useTr } from '@/components/useIdioma'
 
 /**
  * Cuántos comentarios tiene una guía, al lado de "Compartir guía". Lleva a la
@@ -13,7 +13,7 @@ import { useIdioma } from '@/components/useIdioma'
  */
 export default function CantidadComentarios({ slug }: { slug: string }) {
   const [supabase] = useState(createClient)
-  const en = useIdioma() === 'en'
+  const t = useTr()
   const [cantidad, setCantidad] = useState<number | null>(null)
 
   useEffect(() => {
@@ -33,9 +33,9 @@ export default function CantidadComentarios({ slug }: { slug: string }) {
       className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A0A0B0] hover:text-white transition-colors"
     >
       <MessageCircle size={14} />
-      {en
-        ? (cantidad === null ? 'Comments' : `${cantidad} ${cantidad === 1 ? 'comment' : 'comments'}`)
-        : cantidad === null ? 'Comentarios' : `${cantidad} ${cantidad === 1 ? 'comentario' : 'comentarios'}`}
+      {cantidad === null
+        ? t('Comentarios', 'Comentários', 'Comments')
+        : `${cantidad} ${cantidad === 1 ? t('comentario', 'comentário', 'comment') : t('comentarios', 'comentários', 'comments')}`}
     </a>
   )
 }

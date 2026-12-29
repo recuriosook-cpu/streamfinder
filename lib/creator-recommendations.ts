@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Idioma } from '@/lib/idioma'
 
 /**
  * Recomendaciones de creadores para una ficha: "Recomendado por Fer Lage" y el
@@ -129,7 +130,7 @@ export async function getCreatorRecommendations(
   }
 }
 
-/** "Fer Lage", "Fer Lage y Ana", "Fer Lage, Ana y Luis". */
-export function creatorNames(items: CreatorRecommendation[]): string {
-  return new Intl.ListFormat('es', { type: 'conjunction' }).format(items.map(i => i.creator.name))
+/** "Fer Lage", "Fer Lage y Ana", "Fer Lage, Ana y Luis" (con "e" en portugués). */
+export function creatorNames(items: CreatorRecommendation[], idioma: Idioma = 'es'): string {
+  return new Intl.ListFormat(idioma, { type: 'conjunction' }).format(items.map(i => i.creator.name))
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { track } from '@/lib/analytics'
-import { useIdioma } from '@/components/useIdioma'
+import { useTr } from '@/components/useIdioma'
 import { marcarLink, type TipoCompartido } from '@/lib/compartir-datos'
 import { quienComparte, tocoCompartir } from '@/lib/compartir'
 
@@ -46,7 +46,7 @@ interface Props {
 
 export default function CompartirHistoria({ que, contenido, desde, imagen, mensaje, etiqueta, copiar, className }: Props) {
   const [armando, setArmando] = useState(false)
-  const en = useIdioma() === 'en'
+  const t = useTr()
   // De antes del toque: copiar el link tiene que ser apenas se toca.
   const quien = useRef<string | null>(null)
   useEffect(() => { void quienComparte().then(id => { quien.current = id }) }, [])
@@ -61,7 +61,7 @@ export default function CompartirHistoria({ que, contenido, desde, imagen, mensa
       try {
         await navigator.clipboard.writeText(marcarLink(copiar, 'link', quien.current))
         toque.eligio('link')
-        toast.success(en ? 'Link copied: paste it into your story with the link sticker' : 'Link copiado: pegalo en la historia con el sticker de enlace')
+        toast.success(t('Link copiado: pegalo en la historia con el sticker de enlace', 'Link copiado: cole no story com a figurinha de link', 'Link copied: paste it into your story with the link sticker'))
       } catch { /* sin permiso: se comparte igual */ }
     }
     try {
@@ -71,7 +71,7 @@ export default function CompartirHistoria({ que, contenido, desde, imagen, mensa
       const blob = await res.blob()
       const jpeg = blob.type === 'image/jpeg'
       const archivo = new File([blob], `glynbox-${que}.${jpeg ? 'jpg' : 'png'}`, { type: jpeg ? 'image/jpeg' : 'image/png' })
-      const texto = `${mensaje} ${marcarLink(LINK_COMPARTIR, 'menu', quien.current)}`
+      const texto = `${mensaje} ${marcarLink(t(LINK_COMPARTIR, LINK_COMPARTIR.replace('/descargar', '/pt/descargar')), 'menu', quien.current)}`
 
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [archivo] })) {
         try {
@@ -90,10 +90,10 @@ export default function CompartirHistoria({ que, contenido, desde, imagen, mensa
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
       track('compartir_hecho', { que, desde, metodo: 'descarga' })
       toque.eligio('descarga')
-      toast.success(en ? 'Image downloaded: post it to your story' : 'Imagen descargada: subila a tu historia')
+      toast.success(t('Imagen descargada: subila a tu historia', 'Imagem baixada: poste no seu story', 'Image downloaded: post it to your story'))
     } catch (err) {
       console.error('[CompartirHistoria]', err)
-      toast.error(en ? "Couldn't create the image. Please try again." : 'No se pudo armar la imagen. Probá de nuevo.')
+      toast.error(t('No se pudo armar la imagen. Probá de nuevo.', 'Não foi possível gerar a imagem. Tente de novo.', "Couldn't create the image. Please try again."))
     } finally {
       setArmando(false)
     }

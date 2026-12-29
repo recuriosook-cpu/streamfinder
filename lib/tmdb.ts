@@ -36,6 +36,8 @@ type FetchOptions = {
    * pierde si hace esperar a la landing.
    */
   revalidate?: number
+  /** El idioma de TMDB (`idiomaTmdb`), si no es el castellano. */
+  language?: string
 }
 
 async function tmdbFetch(
@@ -45,7 +47,7 @@ async function tmdbFetch(
 ) {
   const url = new URL(`${BASE_URL}${endpoint}`)
   url.searchParams.set('api_key', TMDB_API_KEY!)
-  url.searchParams.set('language', 'es-AR')
+  url.searchParams.set('language', options.language ?? 'es-AR')
   for (const [k, v] of Object.entries(params)) {
     url.searchParams.set(k, v)
   }
@@ -131,12 +133,13 @@ export async function discoverTV(params: Record<string, string>) {
   return tmdbFetch('/discover/tv', params)
 }
 
-export async function getMovieGenres() {
-  return tmdbFetch('/genre/movie/list')
+/** `language`: el de TMDB (`idiomaTmdb`); sin él, castellano. */
+export async function getMovieGenres(language?: string) {
+  return tmdbFetch('/genre/movie/list', language ? { language } : {})
 }
 
-export async function getTVGenres() {
-  return tmdbFetch('/genre/tv/list')
+export async function getTVGenres(language?: string) {
+  return tmdbFetch('/genre/tv/list', language ? { language } : {})
 }
 
 export async function getRegionProviders(country = 'AR') {
@@ -156,25 +159,25 @@ export async function getARProviders() {
   return getRegionProviders('AR')
 }
 
-export async function getProviderTopMovies(providerId: number | string, country = 'AR') {
+export async function getProviderTopMovies(providerId: number | string, country = 'AR', language?: string) {
   return tmdbFetch('/discover/movie', {
     with_watch_providers: String(providerId),
     watch_region: country,
     sort_by: 'popularity.desc',
     'vote_count.gte': '10',
-  })
+  }, { language })
 }
 
-export async function getProviderTopTV(providerId: number | string, country = 'AR') {
+export async function getProviderTopTV(providerId: number | string, country = 'AR', language?: string) {
   return tmdbFetch('/discover/tv', {
     with_watch_providers: String(providerId),
     watch_region: country,
     sort_by: 'popularity.desc',
     'vote_count.gte': '10',
-  })
+  }, { language })
 }
 
-export async function getProviderCatalog(providerId: number | string, type: 'movie' | 'tv', page = 1, country = 'AR') {
+export async function getProviderCatalog(providerId: number | string, type: 'movie' | 'tv', page = 1, country = 'AR', language?: string) {
   const today = new Date().toISOString().split('T')[0]
   if (type === 'movie') {
     return tmdbFetch('/discover/movie', {
@@ -184,7 +187,7 @@ export async function getProviderCatalog(providerId: number | string, type: 'mov
       'release_date.lte': today,
       'vote_count.gte': '5',
       page: String(page),
-    })
+    }, { language })
   }
   return tmdbFetch('/discover/tv', {
     with_watch_providers: String(providerId),
@@ -193,22 +196,22 @@ export async function getProviderCatalog(providerId: number | string, type: 'mov
     'first_air_date.lte': today,
     'vote_count.gte': '5',
     page: String(page),
-  })
+  }, { language })
 }
 
-export async function getPersonDetails(id: number) {
-  return tmdbFetch(`/person/${id}`)
+export async function getPersonDetails(id: number, language?: string) {
+  return tmdbFetch(`/person/${id}`, language ? { language } : {})
 }
 
-export async function getPersonCredits(id: number) {
-  return tmdbFetch(`/person/${id}/combined_credits`)
+export async function getPersonCredits(id: number, language?: string) {
+  return tmdbFetch(`/person/${id}/combined_credits`, language ? { language } : {})
 }
 
-export async function getUpcomingMovies(country = 'AR', page = 1) {
-  return tmdbFetch('/movie/upcoming', { region: country, page: String(page) })
+export async function getUpcomingMovies(country = 'AR', page = 1, language?: string) {
+  return tmdbFetch('/movie/upcoming', { region: country, page: String(page), ...(language ? { language } : {}) })
 }
 
-export async function getProviderMovies(providerId: number | string, country = 'AR') {
+export async function getProviderMovies(providerId: number | string, country = 'AR', language?: string) {
   const today = new Date().toISOString().split('T')[0]
   return tmdbFetch('/discover/movie', {
     with_watch_providers: String(providerId),
@@ -216,10 +219,11 @@ export async function getProviderMovies(providerId: number | string, country = '
     sort_by: 'release_date.desc',
     'release_date.lte': today,
     'vote_count.gte': '5',
+    ...(language ? { language } : {}),
   })
 }
 
-export async function getProviderTV(providerId: number | string, country = 'AR') {
+export async function getProviderTV(providerId: number | string, country = 'AR', language?: string) {
   const today = new Date().toISOString().split('T')[0]
   return tmdbFetch('/discover/tv', {
     with_watch_providers: String(providerId),
@@ -227,5 +231,6 @@ export async function getProviderTV(providerId: number | string, country = 'AR')
     sort_by: 'first_air_date.desc',
     'first_air_date.lte': today,
     'vote_count.gte': '5',
+    ...(language ? { language } : {}),
   })
 }

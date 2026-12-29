@@ -1,14 +1,14 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/components/useRouter'
 import { toast } from 'sonner'
 import { Check, CheckCheck } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { todasLasFilas } from '@/lib/todas-las-filas'
 import { sinEstrenar, type TmdbSeason } from '@/lib/seasons'
 import { claveCapitulo, progresoSerie, textoProgreso } from '@/lib/episodios-vistos'
-import { useIdioma } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
 
 /**
  * Capítulos vistos en la web: tildes por capítulo, marcar o desmarcar la
@@ -32,7 +32,7 @@ const VistosContext = createContext<Contexto | null>(null)
 
 export function EpisodiosVistosProvider({ serieId, children }: { serieId: number; children: ReactNode }) {
   const router = useRouter()
-  const en = useIdioma() === 'en'
+  const t = useTr()
   const [supabase] = useState(createClient)
   const [listo, setListo] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
@@ -96,9 +96,9 @@ export function EpisodiosVistosProvider({ serieId, children }: { serieId: number
       if (!error) return
       console.error('[episodios_vistos] guardar:', error)
       poner(!visto)
-      toast.error(en ? "We couldn't save your watched episodes. Please try again." : 'No pudimos guardar los capítulos vistos. Probá de nuevo.')
+      toast.error(t('No pudimos guardar los capítulos vistos. Probá de nuevo.', 'Não conseguimos salvar os episódios vistos. Tente de novo.', "We couldn't save your watched episodes. Please try again."))
     })
-  }, [userId, supabase, serieId, router, en])
+  }, [userId, supabase, serieId, router, t])
 
   return (
     <VistosContext.Provider value={{ listo, userId, vistos, marcar }}>
@@ -133,7 +133,7 @@ export function ProgresoSerie({ seasons }: { seasons: TmdbSeason[] | null | unde
  */
 export function TildeVisto({ temporada, capitulo, airDate }: { temporada: number; capitulo: number; airDate: string | null }) {
   const ctx = useContext(VistosContext)
-  const en = useIdioma() === 'en'
+  const t = useTr()
   if (!ctx?.listo || sinEstrenar({ air_date: airDate })) return null
   const visto = ctx.vistos.has(claveCapitulo(temporada, capitulo))
   return (
@@ -141,8 +141,8 @@ export function TildeVisto({ temporada, capitulo, airDate }: { temporada: number
       type="button"
       role="checkbox"
       aria-checked={visto}
-      aria-label={en ? `Mark episode ${capitulo} as watched` : `Marcar el capítulo ${capitulo} como visto`}
-      title={en ? (visto ? 'Watched' : 'Mark as watched') : (visto ? 'Visto' : 'Marcar como visto')}
+      aria-label={t(`Marcar el capítulo ${capitulo} como visto`, `Marcar o episódio ${capitulo} como visto`, `Mark episode ${capitulo} as watched`)}
+      title={visto ? t('Visto', 'Visto', 'Watched') : t('Marcar como visto', 'Marcar como visto', 'Mark as watched')}
       onClick={() => ctx.marcar(temporada, [capitulo], !visto)}
       className={`shrink-0 flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
         visto
@@ -167,7 +167,7 @@ export function MarcarTemporada({
   episodios: { episode_number: number; air_date: string | null }[]
 }) {
   const ctx = useContext(VistosContext)
-  const en = useIdioma() === 'en'
+  const t = useTr()
   if (!ctx?.listo) return null
   const estrenados = episodios.filter(e => !sinEstrenar(e)).map(e => e.episode_number)
   if (estrenados.length === 0) return null
@@ -180,13 +180,13 @@ export function MarcarTemporada({
     <button
       type="button"
       onClick={alternar}
-      aria-label={en
-        ? (todos ? "Unmark this season's watched episodes" : 'Mark the whole season as watched')
-        : (todos ? 'Desmarcar los capítulos vistos de la temporada' : 'Marcar la temporada entera como vista')}
+      aria-label={todos
+        ? t('Desmarcar los capítulos vistos de la temporada', 'Desmarcar os episódios vistos da temporada', "Unmark this season's watched episodes")
+        : t('Marcar la temporada entera como vista', 'Marcar a temporada inteira como vista', 'Mark the whole season as watched')}
       className={`inline-flex items-center gap-1.5 text-sm transition-colors ${todos ? 'text-[#FFFD02] hover:text-[#E5EB00]' : 'text-[#A0A0B0] hover:text-white'}`}
     >
       <CheckCheck size={18} />
-      {en ? (todos ? 'Unmark all' : 'Mark all') : (todos ? 'Desmarcar todos' : 'Marcar todos')}
+      {todos ? t('Desmarcar todos', 'Desmarcar todos', 'Unmark all') : t('Marcar todos', 'Marcar todos', 'Mark all')}
     </button>
   )
 }

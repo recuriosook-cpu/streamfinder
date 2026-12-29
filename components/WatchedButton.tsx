@@ -3,10 +3,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { CheckCircle, Calendar, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/components/useRouter'
 import { toast } from 'sonner'
 import { VISTA_POR_CALIFICAR } from '@/components/RatingStars'
-import { useIdioma } from '@/components/useIdioma'
+import { useTr } from '@/components/useIdioma'
 
 interface Props {
   mediaId: number
@@ -33,7 +33,7 @@ export default function WatchedButton({
   const [saveError,     setSaveError]     = useState<string | null>(null)
   const popupRef = useRef<HTMLDivElement>(null)
   const router   = useRouter()
-  const en       = useIdioma() === 'en'
+  const t        = useTr()
 
   const todayStr = new Date().toISOString().split('T')[0]
 
@@ -105,15 +105,15 @@ export default function WatchedButton({
 
     if (error) {
       console.error('[WatchedButton] upsert error:', error)
-      setSaveError(en ? "Couldn't save. Please try again." : 'No se pudo guardar. Intentá de nuevo.')
-      toast.error(en ? "Couldn't save. Please try again." : 'No se pudo guardar. Intentá de nuevo.')
+      setSaveError(t('No se pudo guardar. Intentá de nuevo.', 'Não conseguimos salvar. Tente de novo.', "Couldn't save. Please try again."))
+      toast.error(t('No se pudo guardar. Intentá de nuevo.', 'Não conseguimos salvar. Tente de novo.', "Couldn't save. Please try again."))
       setLoading(false)
       return
     }
 
     // Los puntos los da la base (trigger puntos_por_vista), una vez por título.
     setIsWatched(true)
-    toast.success(en ? 'Marked as watched!' : '¡Marcado como visto!')
+    toast.success(t('¡Marcado como visto!', 'Marcado como visto!', 'Marked as watched!'))
     closePopup()
     setLoading(false)
   }
@@ -130,7 +130,7 @@ export default function WatchedButton({
         .then(({ error }) => {
           if (error) {
             console.error('[WatchedButton] delete error:', error)
-            toast.error(en ? "Couldn't update. Please try again." : 'No se pudo actualizar. Intentá de nuevo.')
+            toast.error(t('No se pudo actualizar. Intentá de nuevo.', 'Não conseguimos atualizar. Tente de novo.', "Couldn't update. Please try again."))
           } else {
             setIsWatched(false)
           }
@@ -163,13 +163,13 @@ export default function WatchedButton({
         }`}
       >
         <CheckCircle size={18} fill={isWatched ? 'currentColor' : 'none'} />
-        {en ? (isWatched ? 'Watched ✓' : 'Watched') : (isWatched ? 'Ya la vi ✓' : 'Ya la vi')}
+        {isWatched ? t('Ya la vi ✓', 'Já vi ✓', 'Watched ✓') : t('Ya la vi', 'Já vi', 'Watched')}
       </button>
 
       {showPopup && (
         <div className="absolute left-0 top-full mt-2 z-50 bg-[#1C1C27] border border-[#2A2A3A] rounded-xl shadow-2xl p-4 w-64">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-sm font-semibold text-white">{en ? 'When did you watch it?' : '¿Cuándo lo viste?'}</p>
+            <p className="text-sm font-semibold text-white">{t('¿Cuándo lo viste?', 'Quando você viu?', 'When did you watch it?')}</p>
             <button onClick={closePopup} className="text-[#A0A0B0] hover:text-white transition-colors">
               <X size={14} />
             </button>
@@ -191,9 +191,9 @@ export default function WatchedButton({
                 {loading ? (
                   <span className="flex items-center justify-center gap-2">
                     <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" />
-                    {en ? 'Saving...' : 'Guardando...'}
+                    {t('Guardando...', 'Salvando...', 'Saving...')}
                   </span>
-                ) : (en ? 'Today' : 'Hoy')}
+                ) : t('Hoy', 'Hoje', 'Today')}
               </button>
               <button
                 onClick={() => setShowDatePicker(true)}
@@ -201,7 +201,7 @@ export default function WatchedButton({
                 className="w-full flex items-center justify-center gap-2 bg-zinc-700 hover:bg-zinc-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium py-2 rounded-lg transition-colors"
               >
                 <Calendar size={14} />
-                {en ? 'Another date' : 'Otra fecha'}
+                {t('Otra fecha', 'Outra data', 'Another date')}
               </button>
             </div>
           ) : (
@@ -218,14 +218,14 @@ export default function WatchedButton({
                   onClick={() => setShowDatePicker(false)}
                   className="flex-1 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 text-sm py-2 rounded-lg transition-colors"
                 >
-                  {en ? 'Back' : 'Atrás'}
+                  {t('Atrás', 'Voltar', 'Back')}
                 </button>
                 <button
                   onClick={handleConfirmDate}
                   disabled={!customDate || loading}
                   className="flex-1 bg-[#E5EB00] hover:bg-[#FFFD02] disabled:opacity-40 disabled:cursor-not-allowed text-black text-sm font-medium py-2 rounded-lg transition-colors"
                 >
-                  {en ? 'Confirm' : 'Confirmar'}
+                  {t('Confirmar', 'Confirmar', 'Confirm')}
                 </button>
               </div>
             </div>

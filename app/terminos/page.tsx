@@ -1,11 +1,12 @@
 ﻿import { Metadata } from "next";
+import { alternativasDe } from "@/lib/idioma";
 
 export const metadata: Metadata = {
   title: "Términos y Condiciones — Glynbox",
   description: "Lee los términos y condiciones de uso de Glynbox.",
   alternates: {
     canonical: "/terminos",
-    languages: { es: "/terminos", en: "/en/terms" },
+    languages: alternativasDe("/terminos"),
   },
 };
 

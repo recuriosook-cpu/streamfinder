@@ -1,6 +1,6 @@
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { etiquetaTemporada, temporadasParaPestanias, type TmdbSeason } from '@/lib/seasons'
-import { rutaTemporada, type Idioma } from '@/lib/idioma'
+import { rutaTemporada, tr, type Idioma } from '@/lib/idioma'
 
 /**
  * Fila de temporadas: "Temporadas (T1) (T2) … (Especiales) Ver episodios ›".
@@ -29,16 +29,15 @@ export default function SeasonStrip({
 
   const pestanias = temporadasParaPestanias(seasons)
   const url = (n: number) => rutaTemporada(idioma, seriesId, n)
-  const en = idioma === 'en'
 
   if (!pestanias) {
     const unica = seasons[0]
     if (activa !== undefined) return null
     return (
       <Link prefetch={false} href={url(unica.season_number)} className="inline-flex items-center gap-1 text-sm text-[#FFFD02] hover:underline mb-4">
-        {en
-          ? (unica.episode_count ? `See all ${unica.episode_count} episodes` : 'See episodes')
-          : (unica.episode_count ? `Ver los ${unica.episode_count} episodios` : 'Ver episodios')} ›
+        {unica.episode_count
+          ? tr(idioma, `Ver los ${unica.episode_count} episodios`, `Ver os ${unica.episode_count} episódios`, `See all ${unica.episode_count} episodes`)
+          : tr(idioma, 'Ver episodios', 'Ver episódios', 'See episodes')} ›
       </Link>
     )
   }
@@ -46,8 +45,8 @@ export default function SeasonStrip({
   const primera = pestanias.find(s => s.season_number > 0) ?? pestanias[0]
 
   return (
-    <nav aria-label={en ? 'Seasons' : 'Temporadas'} className="mb-4 flex items-center gap-3 min-w-0">
-      <span className="text-sm font-semibold text-white shrink-0">{en ? 'Seasons' : 'Temporadas'}</span>
+    <nav aria-label={tr(idioma, 'Temporadas', 'Temporadas', 'Seasons')} className="mb-4 flex items-center gap-3 min-w-0">
+      <span className="text-sm font-semibold text-white shrink-0">{tr(idioma, 'Temporadas', 'Temporadas', 'Seasons')}</span>
       <div className="flex gap-2 overflow-x-auto py-1 min-w-0 [scrollbar-width:none]">
         {pestanias.map(s => {
           const esActiva = s.season_number === activa
@@ -69,7 +68,7 @@ export default function SeasonStrip({
       </div>
       {activa === undefined && (
         <Link prefetch={false} href={url(primera.season_number)} className="hidden sm:inline shrink-0 text-sm text-[#FFFD02] hover:underline">
-          {en ? 'See episodes ›' : 'Ver episodios ›'}
+          {tr(idioma, 'Ver episodios ›', 'Ver episódios ›', 'See episodes ›')}
         </Link>
       )}
     </nav>

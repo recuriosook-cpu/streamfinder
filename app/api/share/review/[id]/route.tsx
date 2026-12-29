@@ -1,5 +1,5 @@
 import { loadShareAssets, renderShareImage, ReviewPost, DestacadaPost, ReviewStory, LinkPreview, SIZES, pideJpeg } from '@/lib/share-image'
-import { loadShareReview } from '@/lib/share-data'
+import { idiomaDeImagen, loadShareReview } from '@/lib/share-data'
 import { getRequestUserId } from '@/lib/request-user'
 
 /**
@@ -9,6 +9,7 @@ import { getRequestUserId } from '@/lib/request-user'
  *   ?formato=destacada    1080 × 1350 JPEG, la reseña destacada (la baja el panel)
  *   ?formato=link         1200 × 630 JPEG, la vista previa de los links
  *   ?v=...                versión (fecha de edición); sólo cambia la URL
+ *   ?lang=pt              en portugués
  *
  * Si el autor tiene "Ocultar actividad", sólo él la puede pedir (cookie en la
  * web, Bearer en la app) y la respuesta no se cachea.
@@ -17,8 +18,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params
   const formato = new URL(req.url).searchParams.get('formato') ?? 'historia'
 
+  const idioma = idiomaDeImagen(req)
   const [found, { logo }] = await Promise.all([
-    loadShareReview(id, () => getRequestUserId(req)),
+    loadShareReview(id, () => getRequestUserId(req), idioma),
     loadShareAssets(),
   ])
   if (!found) return new Response('No encontrada', { status: 404 })
@@ -26,13 +28,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const cache = privada ? 'privada' : 'publica'
 
   if (formato === 'publicacion') {
-    return renderShareImage(<ReviewPost review={review} logo={logo} />, SIZES.publicacion, { cache })
+    return renderShareImage(<ReviewPost review={review} logo={logo} idioma={idioma} />, SIZES.publicacion, { cache })
   }
   if (formato === 'destacada') {
-    return renderShareImage(<DestacadaPost review={review} logo={logo} />, SIZES.publicacion, { cache, jpeg: true })
+    return renderShareImage(<DestacadaPost review={review} logo={logo} idioma={idioma} />, SIZES.publicacion, { cache, jpeg: true })
   }
   if (formato === 'link') {
-    return renderShareImage(<LinkPreview media={review.media} review={review} logo={logo} />, SIZES.link, { cache, jpeg: true })
+    return renderShareImage(<LinkPreview media={review.media} review={review} logo={logo} idioma={idioma} />, SIZES.link, { cache, jpeg: true })
   }
-  return renderShareImage(<ReviewStory review={review} logo={logo} />, SIZES.historia, { cache, jpeg: pideJpeg(req) })
+  return renderShareImage(<ReviewStory review={review} logo={logo} idioma={idioma} />, SIZES.historia, { cache, jpeg: pideJpeg(req) })
 }

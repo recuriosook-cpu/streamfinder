@@ -1,11 +1,12 @@
 ﻿import { Metadata } from "next";
+import { alternativasDe } from "@/lib/idioma";
 
 export const metadata: Metadata = {
   title: "Política de Privacidad — Glynbox",
   description: "Conocé cómo Glynbox recopila, usa y protege tus datos personales.",
   alternates: {
     canonical: "/privacidad",
-    languages: { es: "/privacidad", en: "/en/privacy" },
+    languages: alternativasDe("/privacidad"),
   },
 };
 

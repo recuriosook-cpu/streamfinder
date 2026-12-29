@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { getPosterUrl } from '@/lib/tmdb'
 import { rutaFicha } from '@/lib/idioma'
-import { useIdioma } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
 
 interface CollectionMovie {
   id: number
@@ -34,7 +34,7 @@ export default function CollectionSection({
   const [watchedIds, setWatchedIds] = useState<Set<number>>(new Set())
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const idioma = useIdioma()
-  const en = idioma === 'en'
+  const t = useTr()
 
   useEffect(() => {
     async function loadWatched() {
@@ -70,17 +70,21 @@ export default function CollectionSection({
     <div className="mt-8 sm:mt-10">
       <div className="mb-3">
         <h2 className="text-lg sm:text-xl font-bold">
-          {en ? 'Part of:' : 'Parte de:'}{' '}
+          {t('Parte de:', 'Parte de:', 'Part of:')}{' '}
           <span className="text-[#FFFD02]">{collection.name}</span>
         </h2>
         <p className="text-sm text-[#A0A0B0] mt-0.5">
-          {en
-            ? (isLoggedIn
-              ? `You've seen ${watchedCount} of ${total} ${total === 1 ? 'movie' : 'movies'}`
-              : `${total} ${total === 1 ? 'movie' : 'movies'} in the collection`)
-            : isLoggedIn
-            ? `Viste ${watchedCount} de ${total} ${total === 1 ? 'película' : 'películas'}`
-            : `${total} ${total === 1 ? 'película' : 'películas'} en la saga`}
+          {isLoggedIn
+            ? t(
+              `Viste ${watchedCount} de ${total} ${total === 1 ? 'película' : 'películas'}`,
+              `Você viu ${watchedCount} de ${total} ${total === 1 ? 'filme' : 'filmes'}`,
+              `You've seen ${watchedCount} of ${total} ${total === 1 ? 'movie' : 'movies'}`,
+            )
+            : t(
+              `${total} ${total === 1 ? 'película' : 'películas'} en la saga`,
+              `${total} ${total === 1 ? 'filme' : 'filmes'} na saga`,
+              `${total} ${total === 1 ? 'movie' : 'movies'} in the collection`,
+            )}
         </p>
       </div>
 
@@ -88,7 +92,7 @@ export default function CollectionSection({
         <button
           onClick={() => scroll('left')}
           className="hidden md:flex absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 z-10 w-8 h-8 rounded-full bg-[#1C1C27] border border-[#2A2A3A] items-center justify-center text-white hover:bg-zinc-700 transition-all opacity-0 group-hover/carousel:opacity-100"
-          aria-label={en ? 'Previous' : 'Anterior'}
+          aria-label={t('Anterior', 'Anterior', 'Previous')}
         >
           <ChevronLeft size={16} />
         </button>
@@ -148,7 +152,7 @@ export default function CollectionSection({
         <button
           onClick={() => scroll('right')}
           className="hidden md:flex absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 z-10 w-8 h-8 rounded-full bg-[#1C1C27] border border-[#2A2A3A] items-center justify-center text-white hover:bg-zinc-700 transition-all opacity-0 group-hover/carousel:opacity-100"
-          aria-label={en ? 'Next' : 'Siguiente'}
+          aria-label={t('Siguiente', 'Próximo', 'Next')}
         >
           <ChevronRight size={16} />
         </button>

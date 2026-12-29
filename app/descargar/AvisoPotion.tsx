@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { track } from '@/lib/analytics'
+import { useTr } from '@/components/useIdioma'
 import type { Dispositivo } from '@/lib/device'
 
 /**
@@ -30,6 +31,7 @@ import type { Dispositivo } from '@/lib/device'
  * nunca se mueve.
  */
 export function AvisoPotion({ dispositivo }: { dispositivo: Dispositivo }) {
+  const t = useTr()
   const raiz = useRef<HTMLDivElement>(null)
   const [bajo, setBajo] = useState(false)
 
@@ -73,7 +75,7 @@ export function AvisoPotion({ dispositivo }: { dispositivo: Dispositivo }) {
           className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-white/15"
         />
         <span>
-          ¿Te gustan los juegos? <span className="text-[#D0D0DC]">Probá Potion Bottle</span>{' '}
+          {t('¿Te gustan los juegos?', 'Gosta de jogos?')} <span className="text-[#D0D0DC]">{t('Probá Potion Bottle', 'Experimente o Potion Bottle')}</span>{' '}
           <span aria-hidden="true">↓</span>
         </span>
       </a>

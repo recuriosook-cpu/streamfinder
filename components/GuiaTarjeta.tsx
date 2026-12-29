@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import type { GuideFrontmatter } from '@/lib/guides'
 
 /** Tarjeta chica de una guía, para la portada y las fichas. Server Component: sin JS. */

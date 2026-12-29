@@ -6,6 +6,8 @@
  * La app (glynbox-mobile, `src/lib/seasons.ts`) tiene las mismas reglas.
  */
 
+import { localeDe } from '@/lib/idioma'
+
 /** Una temporada tal como la manda TMDB en `/tv/{id}`. */
 export interface TmdbSeason {
   season_number: number
@@ -30,15 +32,16 @@ export function temporadasParaPestanias(seasons: TmdbSeason[] | null | undefined
 }
 
 /** "T3", o "Especiales" para la temporada 0. */
-export function etiquetaTemporada(s: Pick<TmdbSeason, 'season_number'>, idioma: 'es' | 'en' = 'es'): string {
+export function etiquetaTemporada(s: Pick<TmdbSeason, 'season_number'>, idioma: 'es' | 'en' | 'pt' = 'es'): string {
   if (idioma === 'en') return s.season_number === 0 ? 'Specials' : `S${s.season_number}`
+  if (idioma === 'pt') return s.season_number === 0 ? 'Especiais' : `T${s.season_number}`
   return s.season_number === 0 ? 'Especiales' : `T${s.season_number}`
 }
 
 /** "Temporada 3" / "Especiales" / el nombre de TMDB si es otro ("Miniserie"). */
-export function nombreTemporada(s: Pick<TmdbSeason, 'season_number' | 'name'>, idioma: 'es' | 'en' = 'es'): string {
+export function nombreTemporada(s: Pick<TmdbSeason, 'season_number' | 'name'>, idioma: 'es' | 'en' | 'pt' = 'es'): string {
   if (idioma === 'en') return s.season_number === 0 ? 'Specials' : s.name?.trim() || `Season ${s.season_number}`
-  if (s.season_number === 0) return 'Especiales'
+  if (s.season_number === 0) return idioma === 'pt' ? 'Especiais' : 'Especiales'
   return s.name?.trim() || `Temporada ${s.season_number}`
 }
 
@@ -57,6 +60,7 @@ export function sinEstrenar(s: Pick<TmdbSeason, 'air_date'>): boolean {
 }
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+const MESES_CORTOS_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 /**
  * '2009-03-08' → '8 mar 2009'. Meses a mano, como en las notificaciones: cada
@@ -64,12 +68,12 @@ const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 's
  */
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-export function fechaCorta(iso: string | null, idioma: 'es' | 'en' = 'es'): string | null {
+export function fechaCorta(iso: string | null, idioma: 'es' | 'en' | 'pt' = 'es'): string | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null
   const [y, m, d] = iso.split('-').map(Number)
   // En inglés: 'Sep 27, 2026'.
   if (idioma === 'en') return `${MONTHS[m - 1].slice(0, 3)} ${d}, ${y}`
-  return `${d} ${MESES_CORTOS[m - 1]} ${y}`
+  return `${d} ${(idioma === 'pt' ? MESES_CORTOS_PT : MESES_CORTOS)[m - 1]} ${y}`
 }
 
 /** 48 → '48 min', 65 → '1 h 5 min'. */
@@ -81,10 +85,10 @@ export function duracion(minutos: number | null | undefined): string | null {
 }
 
 /** '2026-09-27' → '27 de septiembre de 2026'. */
-export function fechaLarga(iso: string | null, idioma: 'es' | 'en' = 'es'): string | null {
+export function fechaLarga(iso: string | null, idioma: 'es' | 'en' | 'pt' = 'es'): string | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null
   const [y, m, d] = iso.split('-').map(Number)
   // En inglés: 'September 27, 2026'.
   if (idioma === 'en') return `${MONTHS[m - 1]} ${d}, ${y}`
-  return new Date(y, m - 1, d).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })
+  return new Date(y, m - 1, d).toLocaleDateString(localeDe(idioma), { day: 'numeric', month: 'long', year: 'numeric' })
 }

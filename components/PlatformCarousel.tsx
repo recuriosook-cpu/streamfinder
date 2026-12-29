@@ -2,7 +2,8 @@
 
 import { memo, useRef } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { useTr } from '@/components/useIdioma'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { getPosterUrl } from '@/lib/tmdb'
 
@@ -24,6 +25,7 @@ interface PlatformCarouselProps {
 const SCROLL_AMOUNT = 400
 
 function PlatformCarousel({ name, color, items }: PlatformCarouselProps) {
+  const t = useTr()
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const scroll = (dir: 'left' | 'right') => {
@@ -46,20 +48,20 @@ function PlatformCarousel({ name, color, items }: PlatformCarouselProps) {
           >
             {name}
           </span>
-          <span className="text-[#A0A0B0] text-base">Últimos estrenos</span>
+          <span className="text-[#A0A0B0] text-base">{t('Últimos estrenos', 'Últimas estreias')}</span>
         </h2>
         <div className="flex gap-2">
           <button
             onClick={() => scroll('left')}
             className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors"
-            aria-label={`${name}: ir a la izquierda`}
+            aria-label={`${name}: ${t('ir a la izquierda', 'ir para a esquerda')}`}
           >
             <ChevronLeft size={16} />
           </button>
           <button
             onClick={() => scroll('right')}
             className="w-8 h-8 bg-[#1C1C27] hover:bg-zinc-700 rounded-full flex items-center justify-center text-white transition-colors"
-            aria-label={`${name}: ir a la derecha`}
+            aria-label={`${name}: ${t('ir a la derecha', 'ir para a direita')}`}
           >
             <ChevronRight size={16} />
           </button>
@@ -91,7 +93,7 @@ function PlatformCarousel({ name, color, items }: PlatformCarouselProps) {
                       className="text-[10px] px-1.5 py-0.5 rounded font-medium"
                       style={{ backgroundColor: item.mediaType === 'movie' ? '#2563eb' : '#7c3aed', color: '#fff' }}
                     >
-                      {item.mediaType === 'movie' ? 'Peli' : 'Serie'}
+                      {item.mediaType === 'movie' ? t('Peli', 'Filme') : t('Serie', 'Série')}
                     </span>
                   </div>
 
@@ -107,10 +109,10 @@ function PlatformCarousel({ name, color, items }: PlatformCarouselProps) {
                   {/* Hover overlay with quick actions */}
                   <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-end pb-3 gap-1.5">
                     <span className="w-4/5 flex items-center justify-center gap-1 bg-white/20 hover:bg-white/30 text-white text-[10px] font-medium py-1 rounded-full transition-colors">
-                      + Para ver
+                      {t('+ Para ver', '+ Para ver')}
                     </span>
                     <span className="w-4/5 flex items-center justify-center gap-1 bg-white/20 hover:bg-white/30 text-white text-[10px] font-medium py-1 rounded-full transition-colors">
-                      ♥ Me gusta
+                      {t('♥ Me gusta', '♥ Curtir')}
                     </span>
                   </div>
                 </div>

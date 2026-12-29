@@ -1,6 +1,7 @@
 'use client'
 
 import { Check, Circle } from 'lucide-react'
+import { useTr } from '@/components/useIdioma'
 
 /**
  * "Completá tu perfil" en el perfil propio: foto, nombre visible y bio, por
@@ -25,9 +26,10 @@ interface Props {
 }
 
 export default function CompletarPerfil({ avatarUrl, displayName, bio, onCompletar }: Props) {
+  const t = useTr()
   const pasos = [
     { listo: lleno(avatarUrl), texto: 'Foto' },
-    { listo: lleno(displayName), texto: 'Nombre visible' },
+    { listo: lleno(displayName), texto: t('Nombre visible', 'Nome de exibição') },
     { listo: lleno(bio), texto: 'Bio' },
   ]
   const hechos = pasos.filter(p => p.listo).length
@@ -35,7 +37,7 @@ export default function CompletarPerfil({ avatarUrl, displayName, bio, onComplet
   return (
     <section className="rounded-2xl border border-[#2A2A3A] bg-[#13131A] p-4">
       <div className="flex items-center justify-between">
-        <p className="text-base font-bold text-white">Completá tu perfil</p>
+        <p className="text-base font-bold text-white">{t('Completá tu perfil', 'Complete seu perfil')}</p>
         <p className="text-xs font-bold text-[#FFFD02]">{hechos} de 3</p>
       </div>
       <div className="mt-3 flex gap-1">
@@ -52,8 +54,12 @@ export default function CompletarPerfil({ avatarUrl, displayName, bio, onComplet
         ))}
       </div>
       <p className="mt-3 text-xs leading-relaxed text-[#A0A0B0]">
-        Con foto aparecés en &quot;Gente con tu gusto&quot; y es más fácil que te sigan. Completalo y sumás{' '}
-        {PUNTOS_PERFIL_COMPLETO} puntos.
+        {t(
+          <>Con foto aparecés en &quot;Gente con tu gusto&quot; y es más fácil que te sigan. Completalo y sumás{' '}
+          {PUNTOS_PERFIL_COMPLETO} puntos.</>,
+          <>Com foto, você aparece em &quot;Gente com o seu gosto&quot; e fica mais fácil que te sigam. Complete e ganhe{' '}
+          {PUNTOS_PERFIL_COMPLETO} pontos.</>,
+        )}
       </p>
       <button
         type="button"

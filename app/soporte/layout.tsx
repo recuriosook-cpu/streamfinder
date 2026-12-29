@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { alternativasDe } from '@/lib/idioma'
 
 /**
  * Los metadatos de `/soporte`. Van acá y no en la página porque la página es
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   description: 'Respuestas a las preguntas frecuentes sobre Glynbox y cómo contactar al soporte.',
   alternates: {
     canonical: '/soporte',
-    languages: { es: '/soporte', en: '/en/support' },
+    languages: alternativasDe('/soporte'),
   },
 }
 

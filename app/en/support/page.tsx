@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import FaqItem from './FaqItem'
+import { alternativasDe } from '@/lib/idioma'
 
 /**
  * El centro de ayuda en inglés, para la app en inglés (1.0.16) y la ficha en
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   description: 'Answers to frequently asked questions about Glynbox, and how to contact support.',
   alternates: {
     canonical: '/en/support',
-    languages: { es: '/soporte', en: '/en/support' },
+    languages: alternativasDe('/soporte'),
   },
 }
 

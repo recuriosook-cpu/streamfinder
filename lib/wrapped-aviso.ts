@@ -47,6 +47,7 @@ const PAGINA = 1000
 const TEXTOS: Record<Idioma, { titulo: (anio: number) => string; cuerpo: string }> = {
   es: { titulo: anio => `Ya está tu resumen ${anio} 🎬`, cuerpo: 'Mirá tu año en películas y series' },
   en: { titulo: anio => `Your ${anio} recap is here 🎬`, cuerpo: 'See your year in movies and series' },
+  pt: { titulo: anio => `Seu resumo de ${anio} chegou 🎬`, cuerpo: 'Veja o seu ano em filmes e séries' },
 }
 
 /** El año cuyo aviso toca ahora, o `null` fuera de la ventana. */
@@ -204,13 +205,16 @@ export async function correrAvisoWrapped(
   const mensajes: ExpoMessage[] = []
   for (const id of reservados) {
     const idioma = idiomas.get(id) ?? 'es'
+    // En portugués, el link sin idioma: las versiones de la app anteriores a la
+    // 1.0.29 no conocen `/pt`, y la app abre el Wrapped en su idioma igual.
+    const idiomaDelLink = idioma === 'pt' ? 'es' : idioma
     for (const token of tokens.get(id) ?? []) {
       mensajes.push({
         token,
         title: TEXTOS[idioma].titulo(anio),
         body: TEXTOS[idioma].cuerpo,
         // `entityId` es el envío: la app lo devuelve en `push_abierta`.
-        data: { url: rutaWrapped(idioma, usuarios.get(id)!, anio), type: 'wrapped', entityId: String(fila.id) },
+        data: { url: rutaWrapped(idiomaDelLink, usuarios.get(id)!, anio), type: 'wrapped', entityId: String(fila.id) },
       })
     }
   }

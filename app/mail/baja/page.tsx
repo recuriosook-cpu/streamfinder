@@ -1,17 +1,24 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/Enlace'
+import { conIdioma } from '@/lib/idioma'
 
 /**
- * /mail/baja?t=<token>[&l=en] — el link "Darme de baja" de los mails.
+ * /mail/baja?t=<token>[&l=en|pt] — el link "Darme de baja" de los mails.
  *
  * Pide confirmar con un botón (un POST a /api/mail/baja) en vez de dar de baja
  * al abrir: los antivirus del correo abren los links solos, y con un GET se
  * daría de baja gente que no lo pidió. Al volver trae `estado`.
  */
 
-export const metadata: Metadata = {
-  title: 'Mails de Glynbox',
-  robots: { index: false, follow: false },
+type Parametros = Promise<{ [key: string]: string | string[] | undefined }>
+
+const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
+
+export async function generateMetadata({ searchParams }: { searchParams: Parametros }): Promise<Metadata> {
+  return {
+    title: uno((await searchParams).l) === 'pt' ? 'E-mails do Glynbox' : 'Mails de Glynbox',
+    robots: { index: false, follow: false },
+  }
 }
 
 const TEXTOS = {
@@ -33,16 +40,25 @@ const TEXTOS = {
     error: "We couldn't save that. Please try again later or email us at hola@glynbox.com.",
     volver: 'Go to Glynbox',
   },
+  pt: {
+    titulo: 'Parar de receber e-mails do Glynbox',
+    texto: 'Se você confirmar, não vamos mais te mandar e-mails. Sua conta continua igual.',
+    boton: 'Não quero mais receber',
+    listo: 'Pronto, você não vai mais receber e-mails do Glynbox.',
+    invalido: 'Este link não é válido ou já expirou. Se quiser parar de receber, escreva para hola@glynbox.com.',
+    error: 'Não conseguimos salvar. Tente de novo daqui a pouco ou escreva para hola@glynbox.com.',
+    volver: 'Ir para o Glynbox',
+  },
 } as const
 
 export default async function MailBajaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+  searchParams: Parametros
 }) {
   const sp = await searchParams
-  const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
-  const idioma = uno(sp.l) === 'en' ? 'en' : 'es'
+  const l = uno(sp.l)
+  const idioma = l === 'en' || l === 'pt' ? l : 'es'
   const x = TEXTOS[idioma]
   const token = uno(sp.t) ?? ''
   const estado = uno(sp.estado)
@@ -51,7 +67,7 @@ export default async function MailBajaPage({
     estado === 'listo' ? x.listo : estado === 'invalido' ? x.invalido : estado === 'error' ? x.error : null
 
   return (
-    <div className="min-h-screen bg-[#0A0A0F] py-16 px-4">
+    <div lang={idioma === 'pt' ? 'pt-BR' : undefined} className="min-h-screen bg-[#0A0A0F] py-16 px-4">
       <div className="max-w-md mx-auto bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-8 space-y-5">
         <p className="text-[#FFFD02] text-xl font-bold">Glynbox</p>
         <h1 className="text-xl font-bold text-white">{x.titulo}</h1>
@@ -73,7 +89,7 @@ export default async function MailBajaPage({
         ) : (
           <p className="text-sm text-[#A0A0B0]">{x.invalido}</p>
         )}
-        <Link href="/" className="block text-center text-sm text-[#A0A0B0] hover:text-white">{x.volver}</Link>
+        <Link href={conIdioma(idioma, '/')} className="block text-center text-sm text-[#A0A0B0] hover:text-white">{x.volver}</Link>
       </div>
     </div>
   )

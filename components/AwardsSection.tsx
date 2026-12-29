@@ -1,25 +1,28 @@
 ﻿import type { ParsedAwards } from '@/lib/omdb'
 import { Trophy, Star } from 'lucide-react'
+import { tr, type Idioma } from '@/lib/idioma'
 
 interface Props {
   awards: ParsedAwards
-  idioma?: 'es' | 'en'
+  idioma?: Idioma
 }
 
 /** Las dos etiquetas en castellano de `parseAwards` (`lib/omdb.ts`); las demás ya vienen en inglés. */
 const NOMBRES_EN: Record<string, string> = { 'Otros premios': 'Other awards', 'Premios': 'Awards' }
+const NOMBRES_PT: Record<string, string> = {
+  'Otros premios': 'Outros prêmios', 'Premios': 'Prêmios', 'Golden Globe': 'Globo de Ouro', 'Venecia': 'Veneza', 'Berlín': 'Berlim',
+}
 
 function plural(n: number, singular: string, plural: string) {
   return `${n} ${n === 1 ? singular : plural}`
 }
 
 export default function AwardsSection({ awards, idioma = 'es' }: Props) {
-  const en = idioma === 'en'
   const { entries } = awards
 
   return (
     <div className="mt-8">
-      <h2 className="text-xl font-bold mb-4">{en ? 'Awards' : 'Premios'}</h2>
+      <h2 className="text-xl font-bold mb-4">{tr(idioma, 'Premios', 'Prêmios', 'Awards')}</h2>
 
       <div className="flex flex-col gap-2">
         {entries.map(entry => {
@@ -28,8 +31,8 @@ export default function AwardsSection({ awards, idioma = 'es' }: Props) {
 
           // Build the wins · nominations string
           const parts: string[] = []
-          if (hasWins) parts.push(en ? plural(entry.wins, 'win', 'wins') : plural(entry.wins, 'ganado', 'ganados'))
-          if (hasNoms) parts.push(en ? plural(entry.nominations, 'nomination', 'nominations') : plural(entry.nominations, 'nominación', 'nominaciones'))
+          if (hasWins) parts.push(tr(idioma, plural(entry.wins, 'ganado', 'ganados'), plural(entry.wins, 'vitória', 'vitórias'), plural(entry.wins, 'win', 'wins')))
+          if (hasNoms) parts.push(tr(idioma, plural(entry.nominations, 'nominación', 'nominaciones'), plural(entry.nominations, 'indicação', 'indicações'), plural(entry.nominations, 'nomination', 'nominations')))
           const summary = parts.join('  ·  ')
 
           return (
@@ -56,7 +59,7 @@ export default function AwardsSection({ awards, idioma = 'es' }: Props) {
               <p className={`flex-1 text-sm font-semibold leading-tight ${
                 entry.isOscar ? 'text-yellow-200' : 'text-white'
               }`}>
-                {en ? (NOMBRES_EN[entry.name] ?? entry.name) : entry.name}
+                {tr(idioma, null, NOMBRES_PT, NOMBRES_EN)?.[entry.name] ?? entry.name}
               </p>
 
               {/* Wins · nominations — same line, right-aligned */}

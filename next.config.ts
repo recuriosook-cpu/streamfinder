@@ -2,6 +2,22 @@ import type { NextConfig } from "next";
 import withPWA from "@ducanh2912/next-pwa";
 import createMDX from "@next/mdx";
 import { PAGINAS_ESTRENOS } from "./lib/estrenos-paginas";
+import { COOKIE_IDIOMA, SECCIONES_PT } from "./lib/idioma";
+
+/**
+ * Las páginas con versión en portugués, como `source`: la portada y todas las
+ * secciones. `auth` va sola (`/auth/callback` no es una página) y en `guias`
+ * quedan afuera las imágenes de `public/guias`.
+ */
+const RUTAS_CON_PT = [
+  { source: '/', destination: '/pt' },
+  { source: `/:seccion(${SECCIONES_PT.join('|')})`, destination: '/pt/:seccion' },
+  { source: '/guias/:slug([^/.]+)', destination: '/pt/guias/:slug' },
+  { source: `/:seccion(${SECCIONES_PT.filter(s => s !== 'auth' && s !== 'guias').join('|')})/:resto+`, destination: '/pt/:seccion/:resto+' },
+]
+
+/** Rastreadores y vistas previas: nunca se redirigen, tienen que poder ver las dos versiones. */
+const ROBOT = '.*(?:[Bb][Oo][Tt]|[Cc]rawl|[Ss]pider|[Ss]lurp|Google-|GoogleOther|Mediapartners|facebookexternalhit|meta-external|Lighthouse|[Hh]eadless).*'
 
 const nextConfig: NextConfig = {
   pageExtensions: ['ts', 'tsx', 'js', 'jsx', 'md', 'mdx'],
@@ -29,6 +45,8 @@ const nextConfig: NextConfig = {
     '/tv/**': ['./content/guides/**/*'],
     '/en/movie/**': ['./content/guides/**/*'],
     '/en/tv/**': ['./content/guides/**/*'],
+    '/pt': ['./content/guides/**/*'],
+    '/pt/**': ['./content/guides/**/*'],
   },
   async redirects() {
     return [
@@ -44,6 +62,7 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       { source: '/siguiendo', destination: '/comunidad', permanent: true },
+      { source: '/pt/siguiendo', destination: '/pt/comunidad', permanent: true },
       // Ids de ficha con ceros adelante (`/movie/027205`) a la URL sin ceros.
       // Acá y no en la página: el `loading.tsx` raíz hace que la página empiece
       // a mandar el HTML (con 200) antes de poder redirigir, y la redirección
@@ -55,6 +74,33 @@ const nextConfig: NextConfig = {
       { source: '/en/:tipo(movie|tv)/:ceros(0+):id(\\d+)', destination: '/en/:tipo/:id', permanent: true },
       { source: '/en/tv/:ceros(0+):id(\\d+)/season/:n', destination: '/en/tv/:id/season/:n', permanent: true },
       { source: '/en/tv/:id(\\d+)/season/:ceros(0+):n(\\d+)', destination: '/en/tv/:id/season/:n', permanent: true },
+      // Y en portugués.
+      { source: '/pt/:tipo(movie|tv|actor|director)/:ceros(0+):id(\\d+)', destination: '/pt/:tipo/:id', permanent: true },
+      { source: '/pt/tv/:ceros(0+):id(\\d+)/temporada/:n', destination: '/pt/tv/:id/temporada/:n', permanent: true },
+      { source: '/pt/tv/:id(\\d+)/temporada/:ceros(0+):n(\\d+)', destination: '/pt/tv/:id/temporada/:n', permanent: true },
+      // El sitio en portugués, solo: a quien lo eligió a mano (la cookie de
+      // `lib/idioma-elegido.ts`) y a quien entra desde Brasil o Portugal sin
+      // haber elegido otro. Vercel lo resuelve antes de la CDN, sin ejecutar
+      // una función, y la copia en castellano de la CDN no cambia. A los
+      // robots nunca: Google tiene que ver cada versión en su dirección.
+      // Las páginas en inglés (`/en/...`) no se redirigen: son una elección.
+      ...RUTAS_CON_PT.flatMap(ruta => [
+        {
+          ...ruta,
+          has: [{ type: 'cookie' as const, key: COOKIE_IDIOMA, value: 'pt' }],
+          missing: [{ type: 'header' as const, key: 'user-agent', value: ROBOT }],
+          permanent: false,
+        },
+        {
+          ...ruta,
+          has: [{ type: 'header' as const, key: 'x-vercel-ip-country', value: '(?:BR|PT)' }],
+          missing: [
+            { type: 'cookie' as const, key: COOKIE_IDIOMA },
+            { type: 'header' as const, key: 'user-agent', value: ROBOT },
+          ],
+          permanent: false,
+        },
+      ]),
     ]
   },
   async rewrites() {
@@ -75,6 +121,11 @@ const nextConfig: NextConfig = {
       { source: '/en/:tipo(movie|tv)/:id((?!\\d+$)[^/]+)', destination: '/_ficha-inexistente' },
       { source: '/en/:tipo(movie|tv)/:id((?!\\d+(?:/|$))[^/]+)/:resto*', destination: '/_ficha-inexistente' },
       { source: '/en/tv/:id(\\d+)/season/:n((?!\\d+$)[^/]+)', destination: '/_ficha-inexistente' },
+      // Y en portugués.
+      { source: `/pt/estrenos/:pagina((?!(?:${PAGINAS_ESTRENOS.map(p => `${p.plataforma.slug}/${p.pais.slug}`).join('|')})$).+)`, destination: '/_ficha-inexistente' },
+      { source: '/pt/:tipo(movie|tv|actor|director)/:id((?!\\d+$)[^/]+)', destination: '/_ficha-inexistente' },
+      { source: '/pt/:tipo(movie|tv|actor|director)/:id((?!\\d+(?:/|$))[^/]+)/:resto*', destination: '/_ficha-inexistente' },
+      { source: '/pt/tv/:id(\\d+)/temporada/:n((?!\\d+$)[^/]+)', destination: '/_ficha-inexistente' },
     ]
   },
   async headers() {
@@ -97,26 +148,27 @@ const nextConfig: NextConfig = {
       // ISR: las escrituras de ISR se cobran y los bots generan fichas nuevas
       // sin parar (ver el comentario de app/movie/[id]/ficha.tsx). Este header
       // sólo lo lee Vercel: no llega al navegador ni a otros CDN.
-      // Las fichas en inglés (`/en/...`), igual.
+      // Las fichas en inglés (`/en/...`) y en portugués (`/pt/...`), igual.
       ...['/movie/:id(\\d+)', '/tv/:id(\\d+)', '/tv/:id(\\d+)/temporada/:n(\\d+)', '/actor/:id(\\d+)', '/director/:id(\\d+)',
-        '/en/movie/:id(\\d+)', '/en/tv/:id(\\d+)', '/en/tv/:id(\\d+)/season/:n(\\d+)'].map(source => ({
+        '/en/movie/:id(\\d+)', '/en/tv/:id(\\d+)', '/en/tv/:id(\\d+)/season/:n(\\d+)',
+        '/pt/movie/:id(\\d+)', '/pt/tv/:id(\\d+)', '/pt/tv/:id(\\d+)/temporada/:n(\\d+)', '/pt/actor/:id(\\d+)', '/pt/director/:id(\\d+)'].map(source => ({
         source,
         headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=86400' }],
       })),
       // La ruleta: la lista del Top 250 cambia muy de vez en cuando. Una hora
       // en la CDN (sin ISR), lo mismo que guarda los ítems en el Data Cache.
-      { source: '/ruleta', headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=3600' }] },
+      ...['/ruleta', '/pt/ruleta'].map(source => ({ source, headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=3600' }] })),
       // El Wrapped: 10 minutos en la CDN (sin ISR). En diciembre los datos cambian
       // mientras la gente marca lo que ve. Ver app/wrapped/[usuario]/[anio]/wrapped.tsx.
-      ...['/wrapped/:usuario/:anio(\\d{4})', '/en/wrapped/:usuario/:anio(\\d{4})'].map(source => ({
+      ...['/wrapped/:usuario/:anio(\\d{4})', '/en/wrapped/:usuario/:anio(\\d{4})', '/pt/wrapped/:usuario/:anio(\\d{4})'].map(source => ({
         source,
         headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=600' }],
       })),
       // La etiqueta de la ficha de cada película y serie, para poder borrar su
       // copia de la CDN (`tagFicha` en lib/creator-recommendations.ts): el
       // panel de recomendaciones la purga al cargar o borrar una.
-      // La versión en inglés lleva la misma etiqueta: se purgan juntas.
-      ...(['movie', 'tv'] as const).flatMap(tipo => [`/${tipo}/:id(\\d+)`, `/en/${tipo}/:id(\\d+)`].map(source => ({
+      // Las versiones en inglés y portugués llevan la misma etiqueta: se purgan juntas.
+      ...(['movie', 'tv'] as const).flatMap(tipo => [`/${tipo}/:id(\\d+)`, `/en/${tipo}/:id(\\d+)`, `/pt/${tipo}/:id(\\d+)`].map(source => ({
         source,
         headers: [{ key: 'Vercel-Cache-Tag', value: `ficha-${tipo}-:id` }],
       }))),

@@ -11,7 +11,7 @@ import { anioDeRuta, wrappedAbierto } from '@/lib/wrapped'
  */
 export function proxy(req: NextRequest) {
   const partes = req.nextUrl.pathname.split('/')
-  // /wrapped/u/2026, /en/wrapped/u/2026, /api/share/wrapped/u/2026
+  // /wrapped/u/2026, /en/wrapped/u/2026, /pt/wrapped/u/2026, /api/share/wrapped/u/2026
   const i = partes.indexOf('wrapped')
   const anio = anioDeRuta(partes[i + 2] ?? '')
   if (anio != null && wrappedAbierto(anio)) return NextResponse.next()
@@ -19,5 +19,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/wrapped/:path*', '/en/wrapped/:path*', '/api/share/wrapped/:path*'],
+  matcher: ['/wrapped/:path*', '/en/wrapped/:path*', '/pt/wrapped/:path*', '/api/share/wrapped/:path*'],
 }

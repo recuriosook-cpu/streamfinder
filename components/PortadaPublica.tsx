@@ -1,7 +1,8 @@
-import Link from 'next/link'
+import Link from '@/components/Enlace'
 import { BadgesTiendas } from '@/components/BadgesTiendas'
 import { MosaicoPosters } from '@/app/descargar/MosaicoPosters'
 import PortadaContenido from '@/components/PortadaContenido'
+import { tr, type Idioma } from '@/lib/idioma'
 import type { GuideFrontmatter } from '@/lib/guides'
 import type { RecomendacionPortada, ResenaPortada } from '@/lib/portada-contenido'
 
@@ -36,12 +37,15 @@ export default function PortadaPublica({
   resenas,
   recomendaciones,
   guias,
+  idioma,
 }: {
   posters: string[]
   resenas: ResenaPortada[]
   recomendaciones: RecomendacionPortada[]
   guias: GuideFrontmatter[]
+  idioma: Idioma
 }) {
+  const t = (es: string, pt: string) => tr(idioma, es, pt)
   const claseLegal =
     'text-[#A0A0B0] underline decoration-[#2A2A3A] underline-offset-4 transition-colors hover:text-white'
 
@@ -70,13 +74,14 @@ export default function PortadaPublica({
           Glynbox
         </h1>
         <p className="mt-3 text-lg font-semibold text-[#FFFD02] sm:text-xl">
-          Descubrí qué ver en tus plataformas
+          {t('Descubrí qué ver en tus plataformas', 'Descubra o que ver nas suas plataformas')}
         </p>
 
         <p className="mt-5 max-w-md text-[0.975rem] leading-relaxed text-[#C8C8D2] sm:text-base">
-          Glynbox es una app gratuita para encontrar películas y series según las plataformas
-          que tenés (Netflix, Disney+, Prime Video y más). Calificá lo que viste y recibí
-          recomendaciones a tu medida.
+          {t(
+            'Glynbox es una app gratuita para encontrar películas y series según las plataformas que tenés (Netflix, Disney+, Prime Video y más). Calificá lo que viste y recibí recomendaciones a tu medida.',
+            'O Glynbox é um app gratuito para encontrar filmes e séries de acordo com as plataformas que você tem (Netflix, Disney+, Prime Video e mais). Dê nota ao que você viu e receba recomendações sob medida.',
+          )}
         </p>
 
         <div className="mt-8">
@@ -85,29 +90,29 @@ export default function PortadaPublica({
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
           <Link href="/auth" className="font-semibold text-white hover:text-[#FFFD02]">
-            Entrar desde el navegador
+            {t('Entrar desde el navegador', 'Entrar pelo navegador')}
           </Link>
           <Link href="/?explorar=1" className="text-[#A0A0B0] hover:text-white">
-            Explorar sin cuenta
+            {t('Explorar sin cuenta', 'Explorar sem conta')}
           </Link>
         </div>
       </div>
 
-      <PortadaContenido resenas={resenas} recomendaciones={recomendaciones} guias={guias} />
+      <PortadaContenido resenas={resenas} recomendaciones={recomendaciones} guias={guias} idioma={idioma} />
 
       <div className="relative mt-10 flex h-48 min-h-0 sm:h-56">
         <MosaicoPosters posters={posters} />
       </div>
 
       <nav
-        aria-label="Legales"
+        aria-label={t('Legales', 'Informações legais')}
         className="relative z-10 mx-auto mt-auto flex flex-wrap justify-center gap-x-6 gap-y-2 px-6 py-8 text-sm"
       >
-        <Link href="/privacidad" className={claseLegal}>Política de privacidad</Link>
-        <Link href="/terminos" className={claseLegal}>Términos y condiciones</Link>
-        <Link href="/sobre" className={claseLegal}>Sobre Glynbox</Link>
-        <Link href="/contacto" className={claseLegal}>Contacto</Link>
-        <Link href="/soporte" className={claseLegal}>Soporte</Link>
+        <Link href="/privacidad" className={claseLegal}>{t('Política de privacidad', 'Política de privacidade')}</Link>
+        <Link href="/terminos" className={claseLegal}>{t('Términos y condiciones', 'Termos e condições')}</Link>
+        <Link href="/sobre" className={claseLegal}>{t('Sobre Glynbox', 'Sobre o Glynbox')}</Link>
+        <Link href="/contacto" className={claseLegal}>{t('Contacto', 'Contato')}</Link>
+        <Link href="/soporte" className={claseLegal}>{t('Soporte', 'Suporte')}</Link>
       </nav>
     </main>
   )
