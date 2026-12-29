@@ -106,12 +106,12 @@ export async function idiomasDe(admin: SupabaseClient, ids: string[]): Promise<M
 // (`components/useIdioma.ts`). Los links internos se escriben sin idioma y se
 // los pone `components/Enlace.tsx` (y `components/useRouter.ts`).
 //
-// Quien entra desde Brasil o Portugal a una página en castellano pasa a la de
-// portugués, y quien elige un idioma a mano (`components/CambiarIdioma.tsx`)
-// se queda con ése: son redirecciones de `next.config.ts`, que Vercel resuelve
-// antes de la CDN y sin ejecutar nada. Los rastreadores nunca se redirigen.
+// Cuál ve cada persona: el que eligió a mano (`components/CambiarIdioma.tsx`) o
+// tiene guardado en la cuenta y, si no, el del navegador. Nunca según el país.
+// Son redirecciones de `next.config.ts`, que Vercel resuelve antes de la CDN y
+// sin ejecutar nada. Los rastreadores nunca se redirigen.
 
-/** La cookie con el idioma elegido a mano. La lee `next.config.ts`. */
+/** La cookie con el idioma elegido a mano (`pt`) o el de la cuenta (`pt.cuenta`). La lee `next.config.ts`. */
 export const COOKIE_IDIOMA = 'glynbox_idioma'
 /** El idioma de la página desde la que se salió a entrar con Google, Apple o Facebook. Dura 10 minutos y no es una elección. */
 export const COOKIE_VUELTA = 'glynbox_vuelta'

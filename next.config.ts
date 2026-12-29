@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import withPWA from "@ducanh2912/next-pwa";
 import createMDX from "@next/mdx";
 import { PAGINAS_ESTRENOS } from "./lib/estrenos-paginas";
-import { COOKIE_IDIOMA, SECCIONES_PT } from "./lib/idioma";
+import { COOKIE_IDIOMA, SECCIONES_PT, type Idioma } from "./lib/idioma";
 
 /**
  * Las páginas con versión en portugués, como `source`: la portada y todas las
@@ -16,8 +16,65 @@ const RUTAS_CON_PT = [
   { source: `/:seccion(${SECCIONES_PT.filter(s => s !== 'auth' && s !== 'guias').join('|')})/:resto+`, destination: '/pt/:seccion/:resto+' },
 ]
 
-/** Rastreadores y vistas previas: nunca se redirigen, tienen que poder ver las dos versiones. */
-const ROBOT = '.*(?:[Bb][Oo][Tt]|[Cc]rawl|[Ss]pider|[Ss]lurp|Google-|GoogleOther|Mediapartners|facebookexternalhit|meta-external|Lighthouse|[Hh]eadless).*'
+/** Las páginas con versión en inglés (las de `ES_A_EN` en lib/idioma.ts), en castellano y en inglés. */
+const RUTAS_CON_EN = [
+  { es: '/tv/:id(\\d+)/temporada/:n(\\d+)', en: '/en/tv/:id(\\d+)/season/:n(\\d+)' },
+  { es: '/:tipo(movie|tv)/:id(\\d+)', en: '/en/:tipo(movie|tv)/:id(\\d+)' },
+  { es: '/wrapped/:usuario/:anio(\\d{4})', en: '/en/wrapped/:usuario/:anio(\\d{4})' },
+  { es: '/privacidad', en: '/en/privacy' },
+  { es: '/terminos', en: '/en/terms' },
+  { es: '/soporte', en: '/en/support' },
+  { es: '/eliminar-cuenta', en: '/en/delete-account' },
+]
+/** Un `source` como `destination`: sin las expresiones de los parámetros. */
+const comoDestino = (source: string) => source.replace(/(:\w+)\([^)]*\)/g, '$1')
+
+/** Buscadores, rastreadores y vistas previas: nunca se redirigen, tienen que poder ver cada versión en su dirección. */
+const ROBOT = '.*(?:[Bb][Oo][Tt]|[Cc]rawl|[Ss]pider|[Ss]lurp|Google-|-Google|GoogleOther|Google Favicon|Mediapartners|BingPreview|Yeti|ia_archiver|facebookexternalhit|meta-external|WhatsApp/|Lighthouse|[Hh]eadless).*'
+
+/**
+ * El idioma de la web, en este orden (nunca según el país ni la IP):
+ *
+ *   1. El elegido a mano o el guardado en la cuenta: la cookie de
+ *      `lib/idioma-elegido.ts` (`pt` a mano, `pt.cuenta` el de la cuenta). Vale
+ *      también para los links a una página en otro idioma.
+ *   2. Sin cookie, el primer idioma del navegador (`Accept-Language`): portugués
+ *      a `/pt`, inglés a `/en`, y cualquier otro en castellano. Sólo desde las
+ *      direcciones sin idioma: quien abre un link a `/pt/...` o `/en/...` ve eso.
+ *
+ * Vercel lo resuelve antes de la CDN, sin ejecutar una función, y la copia de
+ * la CDN no cambia. Las páginas que no están en inglés quedan como estaban.
+ */
+function redireccionesDeIdioma() {
+  const robot = { type: 'header' as const, key: 'user-agent', value: ROBOT }
+  const conCookie = (idioma: Idioma, source: string, destination: string) => ({
+    source,
+    destination: comoDestino(destination),
+    has: [{ type: 'cookie' as const, key: COOKIE_IDIOMA, value: `${idioma}(?:\\.cuenta)?` }],
+    missing: [robot],
+    permanent: false,
+  })
+  const conNavegador = (source: string, destination: string, idioma: string) => ({
+    source,
+    destination: comoDestino(destination),
+    has: [{ type: 'header' as const, key: 'accept-language', value: `${idioma}(?:[-,;].*)?` }],
+    missing: [{ type: 'cookie' as const, key: COOKIE_IDIOMA }, robot],
+    permanent: false,
+  })
+  return [
+    // De castellano a portugués y a inglés.
+    ...RUTAS_CON_PT.flatMap(r => [conCookie('pt', r.source, r.destination), conNavegador(r.source, r.destination, '[Pp][Tt]')]),
+    ...RUTAS_CON_EN.flatMap(r => [conCookie('en', r.es, r.en), conNavegador(r.es, r.en, '[Ee][Nn]')]),
+    // Desde un link en otro idioma, sólo con uno elegido (o el de la cuenta).
+    conCookie('es', '/pt', '/'),
+    conCookie('es', '/pt/:resto+', '/:resto+'),
+    ...RUTAS_CON_EN.flatMap(r => [
+      conCookie('en', `/pt${r.es}`, r.en),
+      conCookie('es', r.en, r.es),
+      conCookie('pt', r.en, `/pt${r.es}`),
+    ]),
+  ]
+}
 
 const nextConfig: NextConfig = {
   pageExtensions: ['ts', 'tsx', 'js', 'jsx', 'md', 'mdx'],
@@ -78,29 +135,7 @@ const nextConfig: NextConfig = {
       { source: '/pt/:tipo(movie|tv|actor|director)/:ceros(0+):id(\\d+)', destination: '/pt/:tipo/:id', permanent: true },
       { source: '/pt/tv/:ceros(0+):id(\\d+)/temporada/:n', destination: '/pt/tv/:id/temporada/:n', permanent: true },
       { source: '/pt/tv/:id(\\d+)/temporada/:ceros(0+):n(\\d+)', destination: '/pt/tv/:id/temporada/:n', permanent: true },
-      // El sitio en portugués, solo: a quien lo eligió a mano (la cookie de
-      // `lib/idioma-elegido.ts`) y a quien entra desde Brasil o Portugal sin
-      // haber elegido otro. Vercel lo resuelve antes de la CDN, sin ejecutar
-      // una función, y la copia en castellano de la CDN no cambia. A los
-      // robots nunca: Google tiene que ver cada versión en su dirección.
-      // Las páginas en inglés (`/en/...`) no se redirigen: son una elección.
-      ...RUTAS_CON_PT.flatMap(ruta => [
-        {
-          ...ruta,
-          has: [{ type: 'cookie' as const, key: COOKIE_IDIOMA, value: 'pt' }],
-          missing: [{ type: 'header' as const, key: 'user-agent', value: ROBOT }],
-          permanent: false,
-        },
-        {
-          ...ruta,
-          has: [{ type: 'header' as const, key: 'x-vercel-ip-country', value: '(?:BR|PT)' }],
-          missing: [
-            { type: 'cookie' as const, key: COOKIE_IDIOMA },
-            { type: 'header' as const, key: 'user-agent', value: ROBOT },
-          ],
-          permanent: false,
-        },
-      ]),
+      ...redireccionesDeIdioma(),
     ]
   },
   async rewrites() {

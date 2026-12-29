@@ -472,7 +472,7 @@ function ReviewCard({
           {(() => {
             // Con www: es el dominio que abre la app en iPhone (ver public/.well-known).
             const BASE = 'https://www.glynbox.com'
-            // Sin `/pt`: esos links no abren la app. A quien entra de Brasil o Portugal la web lo pasa sola al portugués.
+            // Sin `/pt`: esos links no abren la app. A quien usa la web en portugués, la web lo pasa sola.
             const reviewUrl = `${BASE}/review/${id}`
             const ratingStr = rating ? `⭐${rating}/5` : ''
             const shareText = t(

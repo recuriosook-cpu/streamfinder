@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/service-role'
 import { APPLE_WEB_CLIENT_ID, saveAppleToken } from '@/lib/apple-signin'
 import { conIdioma, COOKIE_IDIOMA, COOKIE_VUELTA, normalizarIdioma } from '@/lib/idioma'
+import { SEGUNDOS_COOKIE_IDIOMA, valorDeCuenta } from '@/lib/idioma-elegido'
 
 /**
  * Con qué se registró: 'email' | 'google' | 'facebook' | 'apple'.
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
   // Quien entró desde `/pt` (o eligió portugués) vuelve a `/pt`: la cookie la
   // deja `recordarVuelta` antes de salir hacia Google, Apple o Facebook.
   const cookieStore = await cookies()
-  const idioma = normalizarIdioma((cookieStore.get(COOKIE_VUELTA) ?? cookieStore.get(COOKIE_IDIOMA))?.value)
+  let idioma = normalizarIdioma((cookieStore.get(COOKIE_VUELTA) ?? cookieStore.get(COOKIE_IDIOMA))?.value)
   const destino = (ruta: string) => `${origin}${conIdioma(idioma, ruta)}`
 
   // Sin `code` llega el botón oficial de Google (components/GoogleBotonOficial.tsx):
@@ -112,6 +113,19 @@ export async function GET(request: Request) {
         )
         res.cookies.set('new_user', 'true', { maxAge: 300, path: '/', sameSite: 'lax', httpOnly: false })
         return res
+      }
+
+      // Sin un idioma elegido a mano en este navegador, el guardado en la cuenta.
+      // En una consulta aparte: si fallara la de arriba, parecería una cuenta nueva.
+      const cookieIdioma = cookieStore.get(COOKIE_IDIOMA)?.value
+      if (!cookieIdioma || cookieIdioma.endsWith('.cuenta')) {
+        const { data } = await supabase.from('profiles').select('idioma').eq('id', user.id).maybeSingle()
+        if (data?.idioma) {
+          idioma = normalizarIdioma(data.idioma)
+          cookieStore.set(COOKIE_IDIOMA, valorDeCuenta(idioma), {
+            maxAge: SEGUNDOS_COOKIE_IDIOMA, path: '/', sameSite: 'lax', secure: requestUrl.protocol === 'https:',
+          })
+        }
       }
 
       if (profile.onboarding_completed !== true && profile.onboarding_skipped !== true) {

@@ -100,7 +100,7 @@ export default function ReviewPageClient({ review, initialLikeCount, lecturas, d
 
   // ── Share URLs ─────────────────────────────────────────────────
   // Con www: es el dominio que abre la app en iPhone (ver public/.well-known).
-  // Sin `/pt`: esos links no abren la app. A quien entra de Brasil o Portugal la web lo pasa sola al portugués.
+  // Sin `/pt`: esos links no abren la app. A quien usa la web en portugués, la web lo pasa sola.
   const reviewUrl  = `https://www.glynbox.com/review/${review.id}`
   const ratingStr  = review.rating ? `${review.rating}⭐` : ''
   const bodySlice100 = (review.body ?? '').slice(0, 100)

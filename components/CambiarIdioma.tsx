@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { usePathname } from 'next/navigation'
 import { Languages } from 'lucide-react'
 import { idiomaDeRuta, normalizarIdioma, rutaEn, type Idioma } from '@/lib/idioma'
-import { idiomaElegido, recordarIdioma } from '@/lib/idioma-elegido'
+import { idiomaDeCuenta, idiomaElegido, recordarIdioma } from '@/lib/idioma-elegido'
 
 const sinSuscripcion = () => () => {}
 
@@ -12,25 +12,27 @@ const NOMBRES: Record<Idioma, string> = { es: 'Español', en: 'English', pt: 'Po
 const LANG: Record<Idioma, string> = { es: 'es', en: 'en', pt: 'pt-BR' }
 const TODOS: Idioma[] = ['es', 'en', 'pt']
 
-/** El idioma que prefiere el navegador (el primero de la lista), si no es castellano y no se eligió otro a mano. */
-function idiomaSugerido(): Idioma {
+/** El idioma que prefiere el navegador (el primero de la lista), si no se eligió uno ni lo dice la cuenta. */
+function idiomaSugerido(): Idioma | null {
   try {
-    if (idiomaElegido()) return 'es'
+    if (idiomaElegido() || idiomaDeCuenta()) return null
     return normalizarIdioma(navigator.languages?.[0] ?? navigator.language)
   } catch {
-    return 'es'
+    return null
   }
 }
 
-const AVISO = {
+const AVISO: Record<Idioma, { texto: string; boton: string }> = {
+  es: { texto: 'Esta página también está en castellano.', boton: 'Leer en castellano →' },
   en: { texto: 'This page is also available in English.', boton: 'Read in English →' },
   pt: { texto: 'Esta página também está em português.', boton: 'Ler em português →' },
 }
 
 /**
  * Un link a esta misma página en otro idioma. Guarda la elección (cookie), así
- * quien entra desde Brasil y elige castellano no vuelve al portugués. Es un
- * `<a>` y no un `Link`: carga la página de nuevo, con la elección ya guardada.
+ * quien tiene el navegador en portugués y elige castellano no vuelve al
+ * portugués. Es un `<a>` y no un `Link`: carga la página de nuevo, con la
+ * elección ya guardada. `onAuxClick` es el clic del medio (otra pestaña).
  */
 function AOtroIdioma({ a, href, className, children }: {
   a: Idioma
@@ -39,7 +41,7 @@ function AOtroIdioma({ a, href, className, children }: {
   children: React.ReactNode
 }) {
   return (
-    <a href={href} hrefLang={LANG[a]} lang={LANG[a]} onClick={() => recordarIdioma(a)} className={className}>
+    <a href={href} hrefLang={LANG[a]} lang={LANG[a]} onClick={() => recordarIdioma(a)} onAuxClick={() => recordarIdioma(a)} className={className}>
       {children}
     </a>
   )
@@ -58,25 +60,25 @@ function useOtros(): { a: Idioma; href: string }[] {
 /**
  * Los enlaces chicos de la ficha a sus versiones en los otros idiomas.
  *
- * En la ficha en castellano, si el navegador está en inglés o en portugués,
- * sale además un aviso más visible. Se decide en el navegador, después de
+ * Si se llegó por un link a un idioma que no es el del navegador, sale en su
+ * lugar un aviso más visible (en las direcciones sin idioma ya redirige el
+ * servidor, ver `next.config.ts`). Se decide en el navegador, después de
  * cargar: el HTML (el mismo para todos, cacheado en la CDN) no lo trae.
  */
 export default function CambiarIdioma() {
-  const actual = idiomaDeRuta(usePathname())
   const otros = useOtros()
-  const sugerido = useSyncExternalStore(sinSuscripcion, idiomaSugerido, () => 'es' as Idioma)
-  const sugerencia = actual === 'es' && sugerido !== 'es' ? otros.find(o => o.a === sugerido) : undefined
+  const sugerido = useSyncExternalStore(sinSuscripcion, idiomaSugerido, () => null)
+  const sugerencia = otros.find(o => o.a === sugerido)
 
-  if (sugerencia && sugerido !== 'es') {
+  if (sugerencia) {
     return (
       <AOtroIdioma
         {...sugerencia}
         className="mb-4 flex items-center gap-2 rounded-xl border border-[#FFFD02]/30 bg-[#FFFD02]/10 px-4 py-2.5 text-sm text-white hover:border-[#FFFD02]/60 transition-colors"
       >
         <Languages size={16} className="shrink-0 text-[#FFFD02]" aria-hidden="true" />
-        <span className="flex-1">{AVISO[sugerido].texto}</span>
-        <span className="shrink-0 font-semibold text-[#FFFD02]">{AVISO[sugerido].boton}</span>
+        <span className="flex-1">{AVISO[sugerencia.a].texto}</span>
+        <span className="shrink-0 font-semibold text-[#FFFD02]">{AVISO[sugerencia.a].boton}</span>
       </AOtroIdioma>
     )
   }

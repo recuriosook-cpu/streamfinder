@@ -55,6 +55,7 @@ function FilaIdioma() {
             lang={lang}
             aria-current={id === actual ? 'true' : undefined}
             onClick={() => recordarIdioma(id)}
+            onAuxClick={() => recordarIdioma(id)}
             className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
               id === actual ? 'bg-[#FFFD02] text-black' : 'text-[#A0A0B0] hover:text-white'
             }`}

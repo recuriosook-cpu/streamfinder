@@ -21,7 +21,7 @@ interface Props {
 export default function MediaShareButton({ mediaId, mediaType, title, year, score }: Props) {
   const idioma = useIdioma()
   const t     = useTr()
-  // Sin `/pt`: esos links no abren la app. A quien entra de Brasil o Portugal la web lo pasa sola al portugués.
+  // Sin `/pt`: esos links no abren la app. A quien usa la web en portugués, la web lo pasa sola.
   const url   = `${BASE}${rutaFicha(idioma === 'pt' ? 'es' : idioma, mediaType, mediaId)}`
   const label = year ? `"${title}" (${year})` : `"${title}"`
   const stars = score ? `⭐ ${decimal(score, idioma, 1)}/10` : ''

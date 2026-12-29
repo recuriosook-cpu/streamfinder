@@ -157,7 +157,7 @@ export default async function ContenidoGuia({ slug, idioma }: { slug: string; id
                 imagen={`/api/share/guia/${guide.slug}?jpg=1&v=${encodeURIComponent(guide.updatedAt)}${idioma === 'pt' ? '&lang=pt' : ''}`}
                 mensaje={tr(idioma, `Mirá la guía "${guide.title}" en Glynbox`, `Veja o guia "${guide.title}" no Glynbox`)}
                 etiqueta={tr(idioma, 'Compartir guía', 'Compartilhar guia')}
-                // Sin `/pt`: esos links no abren la app. A quien entra de Brasil o Portugal la web lo pasa sola al portugués.
+                // Sin `/pt`: esos links no abren la app. A quien usa la web en portugués, la web lo pasa sola.
                 copiar={`https://www.glynbox.com/guias/${guide.slug}`}
               />
               <CantidadComentarios slug={guide.slug} />
