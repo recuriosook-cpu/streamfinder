@@ -5,7 +5,7 @@ import { useRouter } from '@/components/useRouter'
 import Link from '@/components/Enlace'
 import { ArrowLeft, Bell, BellOff, Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
-import { useTr } from '@/components/useIdioma'
+import { useIdioma, useTr } from '@/components/useIdioma'
 import {
   isPushSupported, requestPushPermission,
   unsubscribePush, getCurrentPushEndpoint,
@@ -23,12 +23,13 @@ interface NotifPrefs {
   famosos_proyectos: boolean
   disponibilidad:    boolean
   lecturas:          boolean
+  noticias:          boolean
 }
 
 const DEFAULT_PREFS: NotifPrefs = {
   likes: true, follows: true, comments: true, replies: true,
   mentions: true, level_up: true, actor_birthday: true, new_release: true,
-  famosos_proyectos: true, disponibilidad: true, lecturas: true,
+  famosos_proyectos: true, disponibilidad: true, lecturas: true, noticias: true,
 }
 
 /** Cada texto, en castellano, en portugués y en inglés. */
@@ -44,6 +45,8 @@ const TOGGLES: { key: keyof NotifPrefs; label: [string, string, string]; descrip
   { key: 'famosos_proyectos', label: ['Proyectos nuevos de famosos que sigo', 'Projetos novos de famosos que sigo', "New projects from people I follow"], description: ['Cuando se anuncia una película o serie de alguien que seguís', 'Quando é anunciado um filme ou série de alguém que você segue', "When a movie or show by someone you follow is announced"] },
   { key: 'disponibilidad',    label: ['Llega a tus plataformas', 'Chega às suas plataformas', "Now on your services"],          description: ['Cuando algo de tu "Ver después" o de alguien que seguís llega a una de tus plataformas', 'Quando algo do seu "Ver depois" ou de alguém que você segue chega a uma das suas plataformas', "When something from your Watchlist, or from someone you follow, lands on one of your services"] },
   { key: 'lecturas',          label: ['Lecturas y reseña destacada', 'Leituras e resenha em destaque', "Reads and featured review"],      description: ['Cuánta gente leyó tu reseña en la semana y cuando elegimos una tuya como destacada', 'Quanta gente leu sua resenha na semana e quando escolhemos uma sua como destaque', "How many people read your review this week, and when we pick one of yours as featured"] },
+  // Sólo hay noticias en castellano: en los otros idiomas no se muestra.
+  { key: 'noticias',          label: ['Noticias de cine y series', 'Notícias de cinema e séries', 'Movie and TV news'], description: ['En la app: una por día como máximo, y sólo las importantes', 'No app: no máximo uma por dia, e só as importantes', 'In the app: at most one a day, and only the important ones'] },
 ]
 
 function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
@@ -66,6 +69,7 @@ export default function NotificacionesPage() {
   const router = useRouter()
   const supabase = createClient()
   const t = useTr()
+  const idioma = useIdioma()
 
   const [loading,      setLoading]      = useState(true)
   const [userId,       setUserId]       = useState<string | null>(null)
@@ -204,7 +208,7 @@ export default function NotificacionesPage() {
 
         {/* ── Preference toggles ───────────────────────────── */}
         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl overflow-hidden divide-y divide-[#2A2A3A]/50">
-          {TOGGLES.map(({ key, label, description }) => (
+          {TOGGLES.filter(x => x.key !== 'noticias' || idioma === 'es').map(({ key, label, description }) => (
             <div key={key} className="flex items-center gap-4 px-4 py-4">
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-white">{t(...label)}</p>

@@ -7,7 +7,7 @@ import { FIRMA, esUrlWeb, fechaCorta, fotoUrl, parrafos, rutaEtiqueta, type Noti
  * con cambios sin guardar.
  */
 export default function ArticuloNoticia({ n, fecha, enlaces = true, acciones }: {
-  n: NoticiaDatos; fecha: string | null; enlaces?: boolean; acciones?: React.ReactNode
+  n: Omit<NoticiaDatos, 'avisar'>; fecha: string | null; enlaces?: boolean; acciones?: React.ReactNode
 }) {
   const chip = 'inline-block rounded-full border border-[#2A2A3A] bg-[#13131A] px-3 py-1.5 text-xs text-zinc-300'
   const fuente = n.fuenteNombre.trim() || (esUrlWeb(n.fuenteUrl) ? new URL(n.fuenteUrl).hostname.replace(/^www\./, '') : '')

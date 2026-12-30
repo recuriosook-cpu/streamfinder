@@ -12,7 +12,7 @@ import { deleteDeadTokens, getExpoReceipts, type ExpoTicketRef } from './expo-pu
  * revisa los recibos y cuenta las aperturas igual para todos.
  */
 
-export type TipoEnvio = 'recomendacion' | 'semanal' | 'dia1' | 'wrapped'
+export type TipoEnvio = 'recomendacion' | 'semanal' | 'dia1' | 'wrapped' | 'noticia'
 
 /**
  * Las claves de `profiles.notification_preferences` que apagan cada envío.
@@ -26,6 +26,8 @@ export const PREFERENCIA_DE: Record<TipoEnvio, string> = {
   dia1: 'resumen_semanal',
   // "Ya está tu resumen 2026" (lib/wrapped-aviso.ts): también es un resumen.
   wrapped: 'resumen_semanal',
+  // El aviso de una noticia (lib/noticias-aviso.ts).
+  noticia: 'noticias',
 }
 
 /** Antes de esto Expo puede no tener los recibos. Después de 24 h los borra. */

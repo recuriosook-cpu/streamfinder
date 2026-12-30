@@ -5,6 +5,13 @@
  */
 
 export const FIRMA = 'Por Fer Lage'
+
+/**
+ * El aviso al celular. Apagado hasta que la app sepa abrir `/noticias` (etapa
+ * 5): hoy tocarlo no llevaría a ningún lado. Se prende con esta variable en
+ * Vercel y un deploy. Mientras tanto el panel no deja marcarlo y no sale nada.
+ */
+export const AVISOS_ENCENDIDOS = process.env.NEXT_PUBLIC_AVISOS_NOTICIAS === 'true'
 export const BUCKET_NOTICIAS = 'noticias'
 
 export const PALABRAS_MIN = 150
@@ -36,7 +43,13 @@ export interface NoticiaDatos {
   fuenteNombre: string
   fuenteUrl: string
   etiquetas: Etiqueta[]
+  /** Mandar una push cuando salga. */
+  avisar: boolean
 }
+
+/** Qué pasó con el aviso. `dia_ocupado`: ese día ya había salido otro. `vieja`: habían pasado más de 3 horas. */
+export type ResultadoAviso = 'enviado' | 'apagado' | 'dia_ocupado' | 'vieja'
+export interface AvisoNoticia { resultado: ResultadoAviso; destinatarios: number; enviados: number | null; abiertas: number }
 
 export type EstadoNoticia = 'borrador' | 'programada' | 'publicada'
 
@@ -46,13 +59,17 @@ export interface NoticiaAdmin extends NoticiaDatos {
   estado: EstadoNoticia
   publicadaEn: string | null
   actualizadaEn: string
+  /** `null`: todavía no se procesó, o no estaba marcada. */
+  aviso: AvisoNoticia | null
+  /** Ya salió y se procesó: marcar o desmarcar el aviso no cambia nada. */
+  avisoCerrado: boolean
 }
 
 /** En la lista, sin el texto. */
 export type NoticiaResumen = Pick<NoticiaAdmin, 'id' | 'slug' | 'titulo' | 'foto' | 'etiquetas' | 'estado' | 'publicadaEn' | 'actualizadaEn'>
 
 export const NOTICIA_VACIA: NoticiaDatos = {
-  titulo: '', cuerpo: '', pregunta: '', foto: null, fotoCredito: '', fuenteNombre: '', fuenteUrl: '', etiquetas: [],
+  titulo: '', cuerpo: '', pregunta: '', foto: null, fotoCredito: '', fuenteNombre: '', fuenteUrl: '', etiquetas: [], avisar: false,
 }
 
 export function contarPalabras(texto: string): number {
@@ -113,6 +130,9 @@ export function deHoraArgentina(local: string): string | null {
   const t = Date.parse(`${local}:00-03:00`)
   return Number.isNaN(t) ? null : new Date(t).toISOString()
 }
+
+/** El día en Argentina: "2026-12-30". */
+export const diaArgentina = (iso: string | number) => aHoraArgentina(iso).slice(0, 10)
 
 export function fechaCorta(iso: string): string {
   return new Date(iso).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'long', year: 'numeric' })

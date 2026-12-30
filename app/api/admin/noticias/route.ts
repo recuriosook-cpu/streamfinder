@@ -4,9 +4,10 @@ import { requireAdmin } from '@/lib/admin-sesion'
 import { requireAdminClient } from '@/lib/service-role'
 import { purgarNoticias } from '@/lib/noticias-purga'
 import { todasLasFilas } from '@/lib/todas-las-filas'
+import { avisoDe, recomendacionDeHoy } from '@/lib/noticias-aviso'
 import {
-  LARGO, esUrlWeb, faltaParaPublicar, slugDe,
-  type Etiqueta, type Foto, type NoticiaAdmin, type NoticiaDatos, type NoticiaResumen, type TipoEtiqueta,
+  AVISOS_ENCENDIDOS, LARGO, diaArgentina, esUrlWeb, faltaParaPublicar, slugDe,
+  type Etiqueta, type Foto, type NoticiaAdmin, type NoticiaDatos, type NoticiaResumen, type ResultadoAviso, type TipoEtiqueta,
 } from '@/lib/noticias'
 
 /**
@@ -14,6 +15,7 @@ import {
  *
  *   GET               todas, sin el texto, de la última tocada a la más vieja
  *   GET ?id=…         una entera
+ *   GET ?avisos       lo que hace falta para el aviso: la recomendación que ya salió hoy
  *   POST { id?, datos, accion, publicarEn? }   crea (sin id) o guarda
  *   DELETE ?id=…      la borra, con sus comentarios y me gusta
  *
@@ -38,7 +40,7 @@ const MAX_ETIQUETAS = 20
 
 const COLUMNAS_LISTA =
   'id, slug, titulo, foto_origen, foto_ruta, foto_ancho, foto_alto, estado, publicada_en, actualizada_en, noticia_etiquetas(tipo, tmdb_id, nombre, imagen, anio, orden)'
-const COLUMNAS = `${COLUMNAS_LISTA}, cuerpo, pregunta, foto_credito, fuente_nombre, fuente_url`
+const COLUMNAS = `${COLUMNAS_LISTA}, cuerpo, pregunta, foto_credito, fuente_nombre, fuente_url, avisar, aviso, salida_en`
 
 interface Fila {
   id: string; slug: string; titulo: string
@@ -48,6 +50,7 @@ interface Fila {
 }
 type FilaEntera = Fila & {
   cuerpo: string; pregunta: string; foto_credito: string | null; fuente_nombre: string | null; fuente_url: string | null
+  avisar: boolean; aviso: ResultadoAviso | null; salida_en: string | null
 }
 
 const yaSalio = (f: { publicada_en: string | null }) => f.publicada_en !== null && Date.parse(f.publicada_en) <= Date.now()
@@ -63,10 +66,14 @@ function aResumen(f: Fila): NoticiaResumen {
   }
 }
 
-function aNoticia(f: FilaEntera): NoticiaAdmin {
+/** Ya se mandó o ya salió: el aviso no se puede cambiar. */
+const avisoCerrado = (f: FilaEntera) => f.aviso === 'enviado' || (yaSalio(f) && f.salida_en !== null)
+
+async function aNoticia(admin: SupabaseClient, f: FilaEntera): Promise<NoticiaAdmin> {
   return {
     ...aResumen(f), cuerpo: f.cuerpo, pregunta: f.pregunta, fotoCredito: f.foto_credito ?? '',
     fuenteNombre: f.fuente_nombre ?? '', fuenteUrl: f.fuente_url ?? '',
+    avisar: f.avisar, aviso: f.aviso ? await avisoDe(admin, f.id, f.aviso) : null, avisoCerrado: avisoCerrado(f),
   }
 }
 
@@ -91,6 +98,7 @@ function revisar(x: unknown): NoticiaDatos | string {
   const n: NoticiaDatos = {
     titulo: texto('titulo').replace(/\s+/g, ' '), cuerpo: texto('cuerpo'), pregunta: texto('pregunta'), foto: null,
     fotoCredito: texto('fotoCredito'), fuenteNombre: texto('fuenteNombre'), fuenteUrl: texto('fuenteUrl'), etiquetas: [],
+    avisar: d.avisar === true && AVISOS_ENCENDIDOS,
   }
   if (!n.titulo) return 'Ponele un título para poder guardarla.'
   const topes: [string, string, number][] = [
@@ -146,10 +154,11 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('id')
 
   try {
+    if (req.nextUrl.searchParams.has('avisos')) return NextResponse.json({ recomendacionHoy: await recomendacionDeHoy(admin) })
     if (id !== null) {
       if (!UUID.test(id)) return error(400, 'id inválido')
       const fila = await leer(admin, id)
-      return fila ? NextResponse.json({ noticia: aNoticia(fila) }) : error(404, 'Esa noticia ya no existe.')
+      return fila ? NextResponse.json({ noticia: await aNoticia(admin, fila) }) : error(404, 'Esa noticia ya no existe.')
     }
     const filas = await todasLasFilas<Fila>((d, h) =>
       admin.from('noticias').select(COLUMNAS_LISTA).order('actualizada_en', { ascending: false }).order('id').range(d, h))
@@ -200,6 +209,7 @@ export async function POST(req: NextRequest) {
       if (falta.length) return error(400, `Para que salga falta ${new Intl.ListFormat('es').format(falta)}.`)
     }
 
+    const avisar = antes && avisoCerrado(antes) ? antes.avisar : datos.avisar
     const { data, error: e } = await admin.rpc('noticia_guardar', {
       p_id: id,
       p_datos: {
@@ -208,17 +218,20 @@ export async function POST(req: NextRequest) {
         foto_origen: datos.foto?.origen ?? null, foto_ruta: datos.foto?.ruta ?? null,
         foto_ancho: datos.foto?.ancho ?? null, foto_alto: datos.foto?.alto ?? null,
         foto_credito: datos.fotoCredito || null, fuente_nombre: datos.fuenteNombre || null, fuente_url: datos.fuenteUrl || null,
-        estado, publicada_en: publicadaEn,
+        estado, publicada_en: publicadaEn, avisar,
       },
       p_etiquetas: datos.etiquetas.map(t => ({ tipo: t.tipo, tmdb_id: t.tmdbId, nombre: t.nombre, imagen: t.imagen, anio: t.anio })),
     })
+    if (e?.code === '23505' && e.message.includes('noticias_un_aviso_por_dia')) {
+      return error(409, `El ${diaArgentina(publicadaEn!).split('-').reverse().join('/')} ya tiene otra noticia con aviso, y es uno por día. Sacale el aviso a una de las dos.`)
+    }
     if (e?.code === 'P0002') return error(404, 'Esa noticia ya no existe.')
     if (e) throw new Error(e.message)
     const fila = await leer(admin, data as string)
     if (!fila) return error(404, 'Esa noticia ya no existe.')
     // Se ve (o se veía) en la web: que el cambio aparezca en la próxima visita.
     if (yaSalio(fila) && (fila.estado === 'publicada' || antes?.estado === 'publicada')) purgarNoticias([aResumen(fila), ...(antes ? [aResumen(antes)] : [])])
-    return NextResponse.json({ noticia: aNoticia(fila) })
+    return NextResponse.json({ noticia: await aNoticia(admin, fila) })
   } catch (e) {
     return falla(e)
   }

@@ -108,7 +108,7 @@ export async function otrasNoticias(id: string, cuantas: number): Promise<Notici
  * recorren miles de fichas por día y casi ninguna tiene noticias. La vence
  * `TAG_NOTICIAS` cuando sale o cambia una; el día es por las dudas.
  */
-async function conNoticias(): Promise<Set<string> | null> {
+export async function conNoticias(): Promise<Set<string> | null> {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/noticias_etiquetadas`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
@@ -117,18 +117,20 @@ async function conNoticias(): Promise<Set<string> | null> {
   return res.ok ? new Set((await res.json()) as string[]) : null
 }
 
-/**
- * Las noticias de una ficha, de la más nueva a la más vieja. Nunca tira: si
- * algo falla, la ficha sale sin el carrusel.
- */
+/** Las noticias de una ficha, de la más nueva a la más vieja. */
+export async function leerNoticiasDeFicha(tipo: TipoEtiqueta, tmdbId: number): Promise<NoticiaFicha[]> {
+  const claves = await conNoticias()
+  if (claves && !claves.has(`${tipo}:${tmdbId}`)) return []
+  const data = await leer(() => createServerClient().from('noticias').select(`${COLUMNAS_FICHA}, noticia_etiquetas!inner(tipo)`)
+    .eq('noticia_etiquetas.tipo', tipo).eq('noticia_etiquetas.tmdb_id', tmdbId)
+    .order('publicada_en', { ascending: false }).order('id').limit(MAX_EN_FICHA))
+  return ((data ?? []) as unknown as Omit<Fila, 'cuerpo'>[]).map(aFicha)
+}
+
+/** Lo mismo para la web. Nunca tira: si algo falla, la ficha sale sin el carrusel. */
 export async function noticiasDeFicha(tipo: TipoEtiqueta, tmdbId: number): Promise<NoticiaFicha[]> {
   try {
-    const claves = await conNoticias()
-    if (claves && !claves.has(`${tipo}:${tmdbId}`)) return []
-    const data = await leer(() => createServerClient().from('noticias').select(`${COLUMNAS_FICHA}, noticia_etiquetas!inner(tipo)`)
-      .eq('noticia_etiquetas.tipo', tipo).eq('noticia_etiquetas.tmdb_id', tmdbId)
-      .order('publicada_en', { ascending: false }).order('id').limit(MAX_EN_FICHA))
-    return ((data ?? []) as unknown as Omit<Fila, 'cuerpo'>[]).map(aFicha)
+    return await leerNoticiasDeFicha(tipo, tmdbId)
   } catch (e) {
     console.error('[noticias] ficha:', (e as Error).message)
     return []

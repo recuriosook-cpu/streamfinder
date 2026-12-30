@@ -10,6 +10,7 @@ import {
 import { Bloque, Campo, Estado, botonAmarillo, botonGris, input, mensaje, pedir } from './_partes'
 import { Etiquetas } from './Etiquetas'
 import { FotoNoticia } from './FotoNoticia'
+import { AvisoAlCelular } from './AvisoAlCelular'
 import ArticuloNoticia from '@/components/noticias/ArticuloNoticia'
 
 type Accion = 'guardar' | 'publicar' | 'programar' | 'borrador'
@@ -20,8 +21,8 @@ const HECHO: Record<Accion, string> = {
 }
 
 function soloDatos(n: NoticiaDatos): NoticiaDatos {
-  const { titulo, cuerpo, pregunta, foto, fotoCredito, fuenteNombre, fuenteUrl, etiquetas } = n
-  return { titulo, cuerpo, pregunta, foto, fotoCredito, fuenteNombre, fuenteUrl, etiquetas }
+  const { titulo, cuerpo, pregunta, foto, fotoCredito, fuenteNombre, fuenteUrl, etiquetas, avisar } = n
+  return { titulo, cuerpo, pregunta, foto, fotoCredito, fuenteNombre, fuenteUrl, etiquetas, avisar }
 }
 
 /** Crear o editar una noticia. `inicial` sin id es una nueva. */
@@ -98,7 +99,7 @@ export function Editor({ inicial, onVolver, onCambio }: {
   }
 
   const PREGUNTAS: Record<Pregunta, { texto: string; boton: string; si: () => void }> = {
-    publicar: { texto: '¿Publicarla ahora?', boton: 'Sí, publicar', si: () => void mandar('publicar') },
+    publicar: { texto: datos.avisar && !guardada?.avisoCerrado ? '¿Publicarla ahora? El aviso sale en los próximos 5 minutos.' : '¿Publicarla ahora?', boton: 'Sí, publicar', si: () => void mandar('publicar') },
     borrador: { texto: 'Deja de estar publicada. Sus comentarios y me gusta se guardan.', boton: 'Volver a borrador', si: () => void mandar('borrador') },
     borrar: { texto: 'Se borra para siempre, con sus comentarios y me gusta.', boton: 'Sí, borrar', si: () => void borrar() },
     salir: { texto: 'Hay cambios sin guardar.', boton: 'Salir sin guardar', si: onVolver },
@@ -169,6 +170,9 @@ export function Editor({ inicial, onVolver, onCambio }: {
           </div>
         </Bloque>
       </div>
+
+      <AvisoAlCelular avisar={datos.avisar} onCambio={avisar => poner({ avisar })} guardada={guardada}
+        sale={estado === 'publicada' ? guardada!.publicadaEn : deHoraArgentina(cuando)} />
 
       <Bloque titulo="Guardar y publicar">
         {error && <p role="alert" className="flex gap-2 text-sm text-red-300"><AlertCircle size={16} className="mt-0.5 shrink-0" />{error}</p>}

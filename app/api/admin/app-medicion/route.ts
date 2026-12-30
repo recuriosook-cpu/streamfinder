@@ -320,6 +320,7 @@ function caminos(filas: Sql['notificaciones']['caminos']): CaminoPermiso[] {
 const INTERRUPTORES = [
   { clave: 'recomendaciones_ferlage', nombre: 'Recomendaciones de Ferlage' },
   { clave: 'resumen_semanal', nombre: 'Tu resumen semanal' },
+  { clave: 'noticias', nombre: 'Noticias' },
 ]
 
 async function tokens(admin: SupabaseClient): Promise<Map<string, number>> {

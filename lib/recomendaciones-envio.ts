@@ -17,6 +17,9 @@ import { envioApagado, faltaLaTabla } from './push-envios'
  *
  * `push_recomendacion_destinos` dice a quién le salió cada envío: es lo que
  * cuenta para el tope semanal (`recomendacionesPorPersona`).
+ *
+ * El aviso de una noticia (`lib/noticias-aviso.ts`) sale por acá mismo, con
+ * tipo 'noticia': no cuenta para ese tope.
  */
 
 /** Lo máximo que acepta Expo por pedido. */
@@ -62,17 +65,20 @@ export async function seguirRecomendacion(
 
   try {
     const { data: envio, error: envioError } = await admin
-      .from('push_envios').select('titulo, cuerpo, url').eq('id', envioId).single()
+      .from('push_envios').select('tipo, titulo, cuerpo, url').eq('id', envioId).single()
     if (envioError) throw new Error(`push_envios: ${envioError.message}`)
     // `entityId` es el envío: la app lo devuelve en `push_abierta`.
-    const data = { url: envio.url as string, type: 'recomendacion', entityId: String(envioId) }
+    const data = { url: envio.url as string, type: envio.tipo as string, entityId: String(envioId) }
     const vencida = Date.now() - Date.parse(corrida.creada_en) > VIDA_MS
+    const esNoticia = envio.tipo === 'noticia'
 
     for (let lotes = 0; ; lotes++) {
       if (!vencida && Date.now() - inicio > PRESUPUESTO_MS) return { envioId, terminada: false, lotes }
 
       let lote: { push_token: string; idioma: string | null }[] = []
-      if (!vencida) {
+      // Una noticia que se borró o volvió a borrador no se sigue avisando.
+      const cortada = esNoticia && !vencida && !(await noticiaVisible(admin, envioId))
+      if (!vencida && !cortada) {
         const { data: filas, error: e } = await admin.rpc('recomendacion_reservar', { p_envio: envioId, p_cuantos: LOTE })
         if (e) throw new Error(`recomendacion_reservar: ${e.message}`)
         lote = filas ?? []
@@ -80,7 +86,7 @@ export async function seguirRecomendacion(
       if (lote.length === 0) {
         const { error: e } = await admin.rpc('recomendacion_cerrar', { p_envio: envioId })
         if (e) throw new Error(`recomendacion_cerrar: ${e.message}`)
-        return { envioId, terminada: true, lotes, ...(vencida ? { saltada: 'Se cerró con lo que llegó a mandar.' } : {}) }
+        return { envioId, terminada: true, lotes, ...(vencida || cortada ? { saltada: 'Se cerró con lo que llegó a mandar.' } : {}) }
       }
 
       const textos: Record<Idioma, { title: string; body: string }> = {
@@ -109,6 +115,13 @@ export async function seguirRecomendacion(
     // Se suelta el turno: la próxima llamada sigue sin esperar a que venza.
     await admin.from('push_recomendacion_corridas').update({ ocupada_hasta: null }).eq('envio_id', envioId)
   }
+}
+
+async function noticiaVisible(admin: SupabaseClient, envioId: number): Promise<boolean> {
+  const { data, error } = await admin
+    .from('push_envios').select('noticias(estado)').eq('id', envioId).single()
+  if (error) throw new Error(`push_envios: ${error.message}`)
+  return (data as unknown as { noticias: { estado: string } | null }).noticias?.estado === 'publicada'
 }
 
 /** Lo que llama el cron: sigue los envíos que quedaron abiertos, del más viejo al más nuevo. */
