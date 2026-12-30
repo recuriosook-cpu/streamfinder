@@ -48,3 +48,6 @@ next-env.d.ts
 
 # El CLI de Supabase (supabase db query --linked) deja acá su estado local.
 supabase/.temp/
+
+# Exports de otras apps que se usan para probar el importador: son datos de personas.
+sofa_time_export_*

@@ -238,7 +238,7 @@ export default function AjustesPage() {
             <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl overflow-hidden divide-y divide-[#2A2A3A]/50">
               <SettingsRow
                 icon={<Download size={16} />}
-                label={t('Importar desde Letterboxd', 'Importar do Letterboxd', 'Import from Letterboxd')}
+                label={t('Importar desde Letterboxd, Sofa Time o IMDb', 'Importar do Letterboxd, Sofa Time ou IMDb', 'Import from Letterboxd, Sofa Time or IMDb')}
                 href="/importar"
               />
               <SettingsRow

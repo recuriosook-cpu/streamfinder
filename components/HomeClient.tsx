@@ -1394,7 +1394,7 @@ export default function HomeClient() {
           <p className="text-sm text-[#A0A0B0] mb-6">{t('Configurá tu experiencia en unos pasos', 'Configure sua experiência em poucos passos', 'Set up your experience in a few steps')}</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {([
-              { icon: '📥', label: t('Importá desde Letterboxd', 'Importe do Letterboxd', 'Import from Letterboxd'), sub: t('Traé tu historial completo', 'Traga todo o seu histórico', 'Bring your full history'), href: '/importar' },
+              { icon: '📥', label: t('Importá tu historial', 'Importe seu histórico', 'Import your history'), sub: t('De Letterboxd, Sofa Time o IMDb', 'Do Letterboxd, Sofa Time ou IMDb', 'From Letterboxd, Sofa Time or IMDb'), href: '/importar' },
               { icon: '⭐', label: t('Marcá tus primeras 10 películas', 'Marque seus 10 primeiros filmes', 'Mark your first 10 movies'), sub: t('Empezá tu historial', 'Comece seu histórico', 'Start your history'), href: '/que-ver' },
               { icon: '🔍', label: t('Probá el recomendador', 'Experimente o recomendador', 'Try the recommender'), sub: t('Descubrí qué ver hoy', 'Descubra o que ver hoje', 'Find what to watch today'), href: '/que-ver' },
               { icon: '👥', label: t('Seguí a cinéfilos', 'Siga outros cinéfilos', 'Follow movie lovers'), sub: t('Encontrá tu comunidad', 'Encontre sua comunidade', 'Find your community'), href: '/comunidad' },

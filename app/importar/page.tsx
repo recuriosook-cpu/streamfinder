@@ -3,74 +3,23 @@
 import { useState, useRef } from 'react'
 import { useRouter } from '@/components/useRouter'
 import Link from '@/components/Enlace'
-import Papa from 'papaparse'
 import JSZip from 'jszip'
 import { createClient } from '@/lib/supabase'
-import { Upload, CheckCircle, AlertCircle, Loader2, Film, Star, Bookmark, FileText, ChevronRight } from 'lucide-react'
+import { Upload, CheckCircle, AlertCircle, Loader2, Film, Star, Bookmark, FileText, Heart, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
-import { tieneLink } from '@/lib/sin-links'
 import { useIdioma, useTr } from '@/components/useIdioma'
-import { idiomaTmdb, type Idioma } from '@/lib/idioma'
+import { idiomaTmdb } from '@/lib/idioma'
+import {
+  ARCHIVOS_LETTERBOXD, abrirZipSofa, decodificar, destinoSofa, importar, leerImdb, leerLetterboxd, leerSofaTime,
+  tipoCsvImdb, type ArchivoLetterboxd, type Fuente, type Lectura, type ResultadoImportacion,
+} from '@/lib/importar'
 
-const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
+const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY ?? ''
 
-/**
- * Marca de lo que entra por el importador. Los triggers de puntos la ven y no
- * suman: importar no es mirar. Ver supabase-puntos-etapa2-2026-09.sql.
- */
-const ORIGEN = 'letterboxd'
+const NOMBRES: Record<Fuente, string> = { letterboxd: 'Letterboxd', sofatime: 'Sofa Time', imdb: 'IMDb' }
 
-// ── Types ────────────────────────────────────────────────────────────────────
-
-interface LbWatched   { Date: string; Name: string; Year: string; 'Letterboxd URI': string; Rating?: string }
-interface LbRating    { Date: string; Name: string; Year: string; 'Letterboxd URI': string; Rating: string }
-interface LbWatchlist { Date: string; Name: string; Year: string; 'Letterboxd URI': string }
-interface LbReview    { Date: string; Name: string; Year: string; 'Letterboxd URI': string; Rating: string; Review: string }
-
-interface ParsedFiles {
-  watched:   LbWatched[]
-  ratings:   LbRating[]
-  watchlist: LbWatchlist[]
-  reviews:   LbReview[]
-}
-
-interface ImportResult {
-  watchedImported: number
-  ratingsImported: number
-  watchlistImported: number
-  reviewsImported: number
-  notFound: string[]
-}
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)) }
-
-function parseCSV<T>(text: string): T[] {
-  const result = Papa.parse<T>(text, { header: true, skipEmptyLines: true })
-  return result.data
-}
-
-async function searchTMDB(name: string, year: string, idioma: Idioma): Promise<{ id: number; title: string; poster_path: string | null } | null> {
-  if (!TMDB_KEY) return null
-  try {
-    const q = encodeURIComponent(name)
-    const url = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}&query=${q}&year=${year}&page=1`
-    const res = await fetch(url)
-    if (!res.ok) return null
-    const data = await res.json()
-    const first = data.results?.[0]
-    if (!first) {
-      // Retry without year constraint
-      const url2 = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}&query=${q}&page=1`
-      const res2 = await fetch(url2)
-      if (!res2.ok) return null
-      const data2 = await res2.json()
-      return data2.results?.[0] ?? null
-    }
-    return first
-  } catch { return null }
-}
+/** Un archivo ya leído. `clave`: el de Letterboxd o IMDb que es; en Sofa Time, su nombre. */
+interface Archivo { clave: string; nombre: string; texto: string }
 
 // ── Main component ────────────────────────────────────────────────────────────
 
@@ -80,16 +29,15 @@ export default function ImportarPage() {
   const t = useTr()
   const supabase = useRef(createClient()).current
 
-  const [files, setFiles] = useState<{ [k: string]: File | null }>({
-    watched: null, ratings: null, watchlist: null, reviews: null,
-  })
+  const [fuente, setFuente] = useState<Fuente>('letterboxd')
+  const [archivos, setArchivos] = useState<Archivo[]>([])
   const [dragOver, setDragOver] = useState<string | null>(null)
-  const [zipError, setZipError] = useState<string | null>(null)
+  const [errorArchivo, setErrorArchivo] = useState<string | null>(null)
   const [phase, setPhase] = useState<'idle' | 'processing' | 'done'>('idle')
   const [progress, setProgress] = useState(0)
   const [total, setTotal] = useState(0)
   const [log, setLog] = useState<string[]>([])
-  const [result, setResult] = useState<ImportResult | null>(null)
+  const [result, setResult] = useState<ResultadoImportacion | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
 
   const FILE_TYPES = [
@@ -104,9 +52,21 @@ export default function ImportarPage() {
     setTimeout(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' }) }, 50)
   }
 
-  function handleFile(key: string, file: File) {
-    if (!file.name.endsWith('.csv')) return
-    setFiles(prev => ({ ...prev, [key]: file }))
+  function elegirFuente(f: Fuente) {
+    setFuente(f)
+    setArchivos([])
+    setErrorArchivo(null)
+  }
+
+  /** Suma los archivos a los que ya había; uno del mismo tipo reemplaza al anterior. */
+  function agregar(nuevos: Archivo[]) {
+    setArchivos(prev => [...prev.filter(a => !nuevos.some(n => n.clave === a.clave)), ...nuevos])
+  }
+
+  async function cargarCsvLetterboxd(clave: string, file: File) {
+    setErrorArchivo(null)
+    if (!file.name.toLowerCase().endsWith('.csv')) return
+    agregar([{ clave, nombre: file.name, texto: await file.text() }])
   }
 
   /**
@@ -115,145 +75,119 @@ export default function ImportarPage() {
    * de a uno era donde la gente abandonaba. Se toman los cuatro CSV de la
    * raíz del ZIP; `likes/`, `lists/` y los demás no se usan.
    */
-  async function handleZip(file: File) {
-    setZipError(null)
+  async function cargarZipLetterboxd(file: File) {
+    setErrorArchivo(null)
     try {
       const zip = await JSZip.loadAsync(file)
-      const found: { [k: string]: File | null } = { watched: null, ratings: null, watchlist: null, reviews: null }
-      for (const key of Object.keys(found)) {
-        const entry = zip.file(`${key}.csv`)
-        if (entry) found[key] = new File([await entry.async('string')], `${key}.csv`, { type: 'text/csv' })
+      const encontrados: Archivo[] = []
+      for (const clave of ARCHIVOS_LETTERBOXD) {
+        const entrada = zip.file(`${clave}.csv`)
+        if (entrada) encontrados.push({ clave, nombre: `${clave}.csv`, texto: await entrada.async('string') })
       }
-      if (!Object.values(found).some(Boolean)) {
-        setZipError(t('Ese ZIP no tiene los archivos de Letterboxd (watched.csv, ratings.csv…).', 'Esse ZIP não tem os arquivos do Letterboxd (watched.csv, ratings.csv…).', "That ZIP doesn't contain the Letterboxd files (watched.csv, ratings.csv…)."))
+      if (!encontrados.length) {
+        setErrorArchivo(t('Ese ZIP no tiene los archivos de Letterboxd (watched.csv, ratings.csv…).', 'Esse ZIP não tem os arquivos do Letterboxd (watched.csv, ratings.csv…).', "That ZIP doesn't contain the Letterboxd files (watched.csv, ratings.csv…)."))
         return
       }
-      setFiles(found)
+      setArchivos(encontrados)
     } catch {
-      setZipError(t('No pudimos abrir el ZIP. Probá de nuevo o subí los CSV sueltos.', 'Não conseguimos abrir o ZIP. Tente de novo ou envie os CSV avulsos.', "We couldn't open the ZIP. Try again or upload the CSV files separately."))
+      setErrorArchivo(t('No pudimos abrir el ZIP. Probá de nuevo o subí los CSV sueltos.', 'Não conseguimos abrir o ZIP. Tente de novo ou envie os CSV avulsos.', "We couldn't open the ZIP. Try again or upload the CSV files separately."))
     }
   }
 
-  function handleDrop(key: string, e: React.DragEvent) {
-    e.preventDefault(); setDragOver(null)
-    const file = e.dataTransfer.files[0]
-    if (file) handleFile(key, file)
+  /** El ZIP, o los archivos sueltos: Safari en Mac descomprime solo lo que baja. */
+  async function cargarSofaTime(files: File[]) {
+    setErrorArchivo(null)
+    try {
+      const encontrados: Archivo[] = []
+      for (const file of files) {
+        const leidos = file.name.toLowerCase().endsWith('.zip')
+          ? await abrirZipSofa(await JSZip.loadAsync(file))
+          : destinoSofa(file.name) ? [{ nombre: file.name, texto: await file.text() }] : []
+        encontrados.push(...leidos.map(a => ({ clave: a.nombre, ...a })))
+      }
+      if (!encontrados.length) {
+        setErrorArchivo(t('Ahí no están los archivos de Sofa Time (watchedMovie, watchedShow…).', 'Aí não estão os arquivos do Sofa Time (watchedMovie, watchedShow…).', "Those aren't the Sofa Time files (watchedMovie, watchedShow…)."))
+        return
+      }
+      leerSofaTime(encontrados) // tira si alguno está roto, antes de empezar
+      agregar(encontrados)
+    } catch {
+      setErrorArchivo(t('No pudimos leer el archivo. Volvé a exportarlo desde Sofa Time y probá de nuevo.', 'Não conseguimos ler o arquivo. Exporte de novo pelo Sofa Time e tente outra vez.', "We couldn't read the file. Export it again from Sofa Time and retry."))
+    }
   }
 
-  const hasAnyFile = Object.values(files).some(Boolean)
+  async function cargarImdb(files: File[]) {
+    setErrorArchivo(null)
+    for (const file of files) {
+      const texto = decodificar(await file.arrayBuffer())
+      const clave = tipoCsvImdb(texto)
+      if (clave) agregar([{ clave, nombre: file.name, texto }])
+      else setErrorArchivo(`${file.name}: ${t('no es un CSV de calificaciones ni de Watchlist de IMDb.', 'não é um CSV de notas nem da Watchlist do IMDb.', "isn't an IMDb ratings or Watchlist CSV.")}`)
+    }
+  }
+
+  function leer(): Lectura {
+    if (fuente === 'sofatime') return leerSofaTime(archivos)
+    if (fuente === 'imdb') return leerImdb(archivos.map(a => a.texto))
+    return leerLetterboxd(Object.fromEntries(archivos.map(a => [a.clave, a.texto])) as Partial<Record<ArchivoLetterboxd, string>>)
+  }
 
   async function runImport() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/auth'); return }
 
+    const lectura = leer()
+    if (lectura.items.length === 0) {
+      setErrorArchivo(t('No hay nada para importar en esos archivos.', 'Não há nada para importar nesses arquivos.', 'There is nothing to import in those files.'))
+      return
+    }
+
     setPhase('processing')
     setLog([])
     setResult(null)
-
-    // Parse all uploaded files
-    const parsed: ParsedFiles = { watched: [], ratings: [], watchlist: [], reviews: [] }
-    for (const key of ['watched', 'ratings', 'watchlist', 'reviews'] as const) {
-      const file = files[key]
-      if (!file) continue
-      const text = await file.text()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      parsed[key] = parseCSV<any>(text)
-      addLog(`📄 ${key}.csv: ${parsed[key].length} ${t('registros encontrados', 'registros encontrados', 'records found')}`)
-    }
-
-    const totalItems = parsed.watched.length + parsed.ratings.length + parsed.watchlist.length + parsed.reviews.length
-    setTotal(totalItems)
-    if (totalItems === 0) { addLog(t('❌ No se encontraron registros en los archivos.', '❌ Nenhum registro encontrado nos arquivos.', '❌ No records found in the files.')); setPhase('idle'); return }
-
-    // Deduplicate by title+year — build a TMDB cache to avoid re-searching
-    const tmdbCache = new Map<string, { id: number; title: string; poster_path: string | null } | null>()
-    const notFound: string[] = []
-    let done = 0
-
-    const res: ImportResult = { watchedImported: 0, ratingsImported: 0, watchlistImported: 0, reviewsImported: 0, notFound: [] }
-
-    async function getTmdb(name: string, year: string) {
-      const key = `${name}::${year}`
-      if (tmdbCache.has(key)) return tmdbCache.get(key)!
-      await sleep(250)
-      const found = await searchTMDB(name, year, idioma)
-      tmdbCache.set(key, found)
-      return found
-    }
-
-    // ── watched ──────────────────────────────────────────────────────────────
-    for (const row of parsed.watched) {
-      done++; setProgress(done)
-      const movie = await getTmdb(row.Name, row.Year)
-      if (!movie) { notFound.push(`${row.Name} (${row.Year})`); addLog(`⚠ ${t('No encontrada', 'Não encontrado', 'Not found')}: ${row.Name} (${row.Year})`); continue }
-      const { error } = await supabase.from('watched').upsert({
-        user_id: user.id, media_id: movie.id, media_type: 'movie',
-        title: movie.title ?? row.Name, poster_path: movie.poster_path ?? null,
-        watched_at: new Date().toISOString(),
-        origen: ORIGEN,
-      }, { onConflict: 'user_id,media_id,media_type' })
-      if (!error) { res.watchedImported++; addLog(`✓ Visto: ${movie.title ?? row.Name}`) }
-    }
-
-    // ── ratings ───────────────────────────────────────────────────────────────
-    for (const row of parsed.ratings) {
-      if (!row.Rating) continue
-      done++; setProgress(done)
-      const movie = await getTmdb(row.Name, row.Year)
-      if (!movie) { notFound.push(`${row.Name} (${row.Year})`); continue }
-      const rating = Math.max(0.5, Math.min(5, parseFloat(row.Rating)))
-      if (isNaN(rating)) continue
-      const { error } = await supabase.from('ratings').upsert({
-        user_id: user.id, media_id: movie.id, media_type: 'movie',
-        title: movie.title ?? row.Name, poster_path: movie.poster_path ?? null,
-        rating, rated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id,media_id,media_type' })
-      if (!error) { res.ratingsImported++; addLog(`★ ${t('Calificada', 'Com nota', 'Rated')}: ${movie.title ?? row.Name} — ${rating}/5`) }
-    }
-
-    // ── watchlist ─────────────────────────────────────────────────────────────
-    for (const row of parsed.watchlist) {
-      done++; setProgress(done)
-      const movie = await getTmdb(row.Name, row.Year)
-      if (!movie) { notFound.push(`${row.Name} (${row.Year})`); continue }
-      const { error } = await supabase.from('watchlist').upsert({
-        user_id: user.id, media_id: movie.id, media_type: 'movie',
-        title: movie.title ?? row.Name, poster_path: movie.poster_path ?? null,
-        added_at: new Date().toISOString(),
-        origen: ORIGEN,
-      }, { onConflict: 'user_id,media_id,media_type' })
-      if (!error) { res.watchlistImported++; addLog(`🔖 ${t('Watchlist', 'Ver depois', 'Watchlist')}: ${movie.title ?? row.Name}`) }
-    }
-
-    // ── reviews ───────────────────────────────────────────────────────────────
-    for (const row of parsed.reviews) {
-      if (!row.Review?.trim()) continue
-      done++; setProgress(done)
-      if (tieneLink(row.Review)) { addLog(`⛔ ${t('Reseña con un link, no se importa', 'Resenha com link, não será importada', 'Review contains a link, not imported')}: ${row.Name}`); continue }
-      const movie = await getTmdb(row.Name, row.Year)
-      if (!movie) { notFound.push(`${row.Name} (${row.Year})`); continue }
-      const rating = row.Rating ? Math.max(0.5, Math.min(5, parseFloat(row.Rating))) : null
-      const { error } = await supabase.from('reviews').upsert({
-        user_id: user.id, media_id: movie.id, media_type: 'movie',
-        title: movie.title ?? row.Name, poster_path: movie.poster_path ?? null,
-        body: row.Review.trim(), rating: isNaN(rating ?? NaN) ? null : rating,
-        recommended: true, has_spoiler: false,
-        created_at: new Date().toISOString(),
-        origen: ORIGEN,
-      }, { onConflict: 'user_id,media_id,media_type' })
-      if (!error) { res.reviewsImported++; addLog(`✍ ${t('Reseña importada', 'Resenha importada', 'Review imported')}: ${movie.title ?? row.Name}`) }
-    }
-
-    res.notFound = [...new Set(notFound)]
+    setProgress(0)
+    setTotal(0)
 
     // Lo importado no suma puntos (decidido el 2026-09-24): importar no es
     // mirar, y 500 películas de Letterboxd llevaban directo al nivel máximo.
+    const res = await importar(supabase, user.id, fuente, lectura, { clave: TMDB_KEY, idioma: idiomaTmdb(idioma) }, {
+      alAvanzar: (hechos, deTotal) => { setProgress(hechos); setTotal(deTotal) },
+      alAnotar: (it, estado) => addLog(estado === 'ok' ? `✓ ${it.titulo}` : `⚠ ${t('No encontrada', 'Não encontrado', 'Not found')}: ${it.titulo}`),
+    })
 
     setResult(res)
     setPhase('done')
-    addLog(t('🎉 Importación completada.', '🎉 Importação concluída.', '🎉 Import complete.'))
-    const importedTotal = res.watchedImported + res.ratingsImported + res.watchlistImported + res.reviewsImported
-    toast.success(`${t('Importación completada', 'Importação concluída', 'Import complete')}: ${importedTotal} ${importedTotal !== 1 ? t('títulos importados', 'títulos importados', 'titles imported') : t('título importado', 'título importado', 'title imported')}`)
+    toast.success(t('Importación completada', 'Importação concluída', 'Import complete'))
+  }
+
+  const pasos: { texto: string; nota?: string }[] = fuente === 'letterboxd' ? [
+    { texto: t('Entrá a letterboxd.com → Settings → Data', 'Acesse letterboxd.com → Settings → Data', 'Go to letterboxd.com → Settings → Data'), nota: t('O directo: letterboxd.com/[tuusuario]/settings/data', 'Ou direto: letterboxd.com/[seuusuario]/settings/data', 'Or go straight to: letterboxd.com/[yourusername]/settings/data') },
+    { texto: t('Hacé clic en "Export Your Data"', 'Clique em "Export Your Data"', 'Click "Export Your Data"'), nota: t('Letterboxd te manda un email con un link de descarga', 'O Letterboxd envia um e-mail com um link para baixar', 'Letterboxd will email you a download link') },
+    { texto: t('Descargá el ZIP', 'Baixe o ZIP', 'Download the ZIP'), nota: t('No hace falta descomprimirlo', 'Não precisa descompactar', 'No need to unzip it') },
+    { texto: t('Subilo acá abajo', 'Envie aqui embaixo', 'Upload it below'), nota: t('O, si ya lo descomprimiste, subí los .csv sueltos', 'Ou, se já descompactou, envie os .csv avulsos', 'Or, if you already unzipped it, upload the individual .csv files') },
+  ] : fuente === 'sofatime' ? [
+    { texto: t('Exportá tus datos desde la app Sofa Time', 'Exporte seus dados pelo app Sofa Time', 'Export your data from the Sofa Time app'), nota: t('Te da un ZIP que se llama sofa_time_export_…', 'Ele gera um ZIP chamado sofa_time_export_…', 'You get a ZIP named sofa_time_export_…') },
+    { texto: t('Guardá el ZIP en tu celular o tu compu', 'Salve o ZIP no celular ou no computador', 'Save the ZIP to your phone or computer'), nota: t('No hace falta descomprimirlo', 'Não precisa descompactar', 'No need to unzip it') },
+    { texto: t('Subilo acá abajo', 'Envie aqui embaixo', 'Upload it below'), nota: t('Entran tus vistas, notas y favoritos. Tus listas van a Ver después', 'Entram seus vistos, notas e favoritos. Suas listas vão para Ver depois', 'We bring in your watched titles, ratings and favorites. Your lists go to your Watchlist') },
+  ] : [
+    { texto: t('Entrá a imdb.com desde un navegador, con tu cuenta', 'Acesse imdb.com pelo navegador, com sua conta', 'Open imdb.com in a browser and sign in') },
+    { texto: t('Abrí "Your Ratings" y tocá "Export"', 'Abra "Your Ratings" e toque em "Export"', 'Open "Your Ratings" and select "Export"'), nota: t('Hacé lo mismo en tu Watchlist, si la usás', 'Faça o mesmo na sua Watchlist, se você usa', 'Do the same on your Watchlist, if you use it') },
+    { texto: t('Descargá los CSV', 'Baixe os CSV', 'Download the CSV files'), nota: t('Si no bajan solos, están en imdb.com/exports', 'Se não baixarem sozinhos, estão em imdb.com/exports', "If they don't download on their own, find them at imdb.com/exports") },
+    { texto: t('Subilos acá abajo', 'Envie aqui embaixo', 'Upload them below'), nota: t('Uno solo o los dos juntos', 'Só um ou os dois juntos', 'Just one, or both together') },
+  ]
+
+  const zona = fuente === 'letterboxd' ? {
+    titulo: t('Subí el ZIP de Letterboxd', 'Envie o ZIP do Letterboxd', 'Upload your Letterboxd ZIP'),
+    nota: t('Tal cual te llega, sin descomprimir', 'Do jeito que chega, sem descompactar', 'Just as you received it, no need to unzip'),
+    accept: '.zip,application/zip', cargar: (f: File[]) => cargarZipLetterboxd(f[0]),
+  } : fuente === 'sofatime' ? {
+    titulo: t('Subí el ZIP de Sofa Time', 'Envie o ZIP do Sofa Time', 'Upload your Sofa Time ZIP'),
+    nota: t('Tal cual sale de la app, sin descomprimir', 'Do jeito que sai do app, sem descompactar', 'Just as the app exports it, no need to unzip'),
+    accept: '.zip,application/zip,.json,application/json,.stlist', cargar: cargarSofaTime,
+  } : {
+    titulo: t('Subí los CSV de IMDb', 'Envie os CSV do IMDb', 'Upload your IMDb CSV files'),
+    nota: t('Calificaciones, Watchlist o los dos', 'Notas, Watchlist ou os dois', 'Ratings, Watchlist, or both'),
+    accept: '.csv,text/csv', cargar: cargarImdb,
   }
 
   return (
@@ -266,26 +200,41 @@ export default function ImportarPage() {
             {t('← Volver al perfil', '← Voltar ao perfil', '← Back to profile')}
           </Link>
           <h1 className="text-3xl font-bold text-white mt-2 mb-2 flex items-center gap-3">
-            <span className="text-4xl">📥</span> {t('Importar desde Letterboxd', 'Importar do Letterboxd', 'Import from Letterboxd')}
+            <span className="text-4xl">📥</span> {t('Importar tu historial', 'Importar seu histórico', 'Import your history')}
           </h1>
-          <p className="text-[#A0A0B0]">{t('Traé tu historial completo de Letterboxd a Glynbox en pocos minutos.', 'Traga todo o seu histórico do Letterboxd para o Glynbox em poucos minutos.', 'Bring your full Letterboxd history to Glynbox in just a few minutes.')}</p>
+          <p className="text-[#A0A0B0]">{t('Traé lo que ya tenés en otra app a Glynbox en pocos minutos.', 'Traga o que você já tem em outro app para o Glynbox em poucos minutos.', 'Bring what you already have in another app to Glynbox in just a few minutes.')}</p>
+        </div>
+
+        {/* De dónde */}
+        <div role="group" aria-label={t('¿Desde dónde importás?', 'De onde você importa?', 'Where are you importing from?')} className="grid grid-cols-3 gap-2 mb-6">
+          {(Object.keys(NOMBRES) as Fuente[]).map(f => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={fuente === f}
+              disabled={phase !== 'idle'}
+              onClick={() => elegirFuente(f)}
+              className={`py-3 rounded-xl border text-sm font-semibold transition-colors disabled:cursor-not-allowed ${
+                fuente === f
+                  ? 'border-[#FFFD02] bg-[#FFFD02]/10 text-[#FFFD02]'
+                  : 'border-[#2A2A3A] bg-[#13131A] text-[#A0A0B0] hover:text-white hover:border-zinc-600 disabled:opacity-40'
+              }`}
+            >
+              {NOMBRES[f]}
+            </button>
+          ))}
         </div>
 
         {/* Instructions */}
         <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-6 mb-6">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-[#FFFD02] mb-4">{t('Cómo exportar tus datos de Letterboxd', 'Como exportar seus dados do Letterboxd', 'How to export your Letterboxd data')}</h2>
+          <h2 className="text-sm font-bold uppercase tracking-wider text-[#FFFD02] mb-4">{`${t('Cómo exportar tus datos de', 'Como exportar seus dados do', 'How to export your data from')} ${NOMBRES[fuente]}`}</h2>
           <ol className="space-y-3">
-            {[
-              { n: 1, text: t('Entrá a', 'Acesse', 'Go to'), link: 'letterboxd.com → Settings → Data', note: t('O directo: letterboxd.com/[tuusuario]/settings/data', 'Ou direto: letterboxd.com/[seuusuario]/settings/data', 'Or go straight to: letterboxd.com/[yourusername]/settings/data') },
-              { n: 2, text: t('Hacé clic en "Export Your Data"', 'Clique em "Export Your Data"', 'Click "Export Your Data"'), note: t('Letterboxd te manda un email con un link de descarga', 'O Letterboxd envia um e-mail com um link para baixar', 'Letterboxd will email you a download link') },
-              { n: 3, text: t('Descargá el ZIP', 'Baixe o ZIP', 'Download the ZIP'), note: t('No hace falta descomprimirlo', 'Não precisa descompactar', 'No need to unzip it') },
-              { n: 4, text: t('Subilo acá abajo', 'Envie aqui embaixo', 'Upload it below'), note: t('O, si ya lo descomprimiste, subí los .csv sueltos', 'Ou, se já descompactou, envie os .csv avulsos', 'Or, if you already unzipped it, upload the individual .csv files') },
-            ].map(step => (
-              <li key={step.n} className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-black shrink-0 mt-0.5" style={{ backgroundColor: '#FFFD02' }}>{step.n}</span>
+            {pasos.map((paso, i) => (
+              <li key={paso.texto} className="flex items-start gap-3">
+                <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-black shrink-0 mt-0.5" style={{ backgroundColor: '#FFFD02' }}>{i + 1}</span>
                 <div>
-                  <p className="text-sm text-white">{step.text}</p>
-                  <p className="text-xs text-[#A0A0B0] mt-0.5">{step.note}</p>
+                  <p className="text-sm text-white">{paso.texto}</p>
+                  {paso.nota && <p className="text-xs text-[#A0A0B0] mt-0.5">{paso.nota}</p>}
                 </div>
               </li>
             ))}
@@ -295,32 +244,55 @@ export default function ImportarPage() {
         {/* Upload zones */}
         {phase === 'idle' && (
           <>
-            <label className="relative flex flex-col items-center justify-center gap-2 p-6 mb-3 rounded-xl border-2 border-dashed border-[#FFFD02]/50 bg-[#FFFD02]/5 cursor-pointer hover:border-[#FFFD02] transition-colors">
+            <label
+              onDragOver={e => { e.preventDefault(); setDragOver('zona') }}
+              onDragLeave={() => setDragOver(null)}
+              onDrop={e => { e.preventDefault(); setDragOver(null); if (e.dataTransfer.files.length) void zona.cargar([...e.dataTransfer.files]) }}
+              className={`relative flex flex-col items-center justify-center gap-2 p-6 mb-3 rounded-xl border-2 border-dashed bg-[#FFFD02]/5 cursor-pointer hover:border-[#FFFD02] transition-colors ${dragOver === 'zona' ? 'border-[#FFFD02]' : 'border-[#FFFD02]/50'}`}
+            >
               <input
+                key={fuente}
                 type="file"
-                accept=".zip,application/zip"
+                accept={zona.accept}
+                multiple={fuente !== 'letterboxd'}
                 className="absolute inset-0 opacity-0 cursor-pointer"
-                onChange={e => { if (e.target.files?.[0]) void handleZip(e.target.files[0]) }}
+                onChange={e => {
+                  const elegidos = [...(e.target.files ?? [])]
+                  e.target.value = '' // para poder elegir de nuevo el mismo archivo
+                  if (elegidos.length) void zona.cargar(elegidos)
+                }}
               />
               <Upload size={22} className="text-[#FFFD02]" />
-              <p className="text-sm font-semibold text-white">{t('Subí el ZIP de Letterboxd', 'Envie o ZIP do Letterboxd', 'Upload your Letterboxd ZIP')}</p>
-              <p className="text-xs text-[#A0A0B0]">{t('Tal cual te llega, sin descomprimir', 'Do jeito que chega, sem descompactar', 'Just as you received it, no need to unzip')}</p>
+              <p className="text-sm font-semibold text-white">{zona.titulo}</p>
+              <p className="text-xs text-[#A0A0B0]">{zona.nota}</p>
             </label>
-            {zipError && <p className="text-xs text-red-400 mb-3">{zipError}</p>}
+            {errorArchivo && <p role="alert" className="text-xs text-red-400 mb-3">{errorArchivo}</p>}
+            {fuente !== 'letterboxd' && archivos.length > 0 && (
+              <ul className="mb-6 space-y-1.5">
+                {archivos.map(a => (
+                  <li key={a.clave} className="flex items-center gap-2 text-xs text-[#A0A0B0] min-w-0">
+                    <CheckCircle size={14} className="text-[#22c55e] shrink-0" />
+                    <span className="truncate">{a.nombre}</span>
+                    {fuente === 'imdb' && <span className="text-white shrink-0">{a.clave === 'ratings' ? t('Calificaciones', 'Notas', 'Ratings') : 'Watchlist'}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {fuente === 'letterboxd' && (<>
             <p className="text-xs text-[#A0A0B0] text-center mb-3">{t('o los archivos sueltos', 'ou os arquivos avulsos', 'or the individual files')}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
               {FILE_TYPES.map(({ key, label, icon, desc }) => {
-                const file = files[key]
+                const archivo = archivos.find(a => a.clave === key)
                 return (
                   <label
                     key={key}
                     onDragOver={e => { e.preventDefault(); setDragOver(key) }}
                     onDragLeave={() => setDragOver(null)}
-                    onDrop={e => handleDrop(key, e)}
+                    onDrop={e => { e.preventDefault(); setDragOver(null); if (e.dataTransfer.files[0]) void cargarCsvLetterboxd(key, e.dataTransfer.files[0]) }}
                     className={`relative flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed cursor-pointer transition-all ${
                       dragOver === key
                         ? 'border-[#FFFD02] bg-[#FFFD02]/5'
-                        : file
+                        : archivo
                         ? 'border-[#22c55e]/60 bg-[#22c55e]/5'
                         : 'border-[#2A2A3A] hover:border-zinc-600 bg-[#13131A]'
                     }`}
@@ -329,21 +301,22 @@ export default function ImportarPage() {
                       type="file"
                       accept=".csv"
                       className="absolute inset-0 opacity-0 cursor-pointer"
-                      onChange={e => { if (e.target.files?.[0]) handleFile(key, e.target.files[0]) }}
+                      onChange={e => { if (e.target.files?.[0]) void cargarCsvLetterboxd(key, e.target.files[0]) }}
                     />
-                    <div className={file ? 'text-[#22c55e]' : 'text-[#A0A0B0]'}>
-                      {file ? <CheckCircle size={22} /> : icon}
+                    <div className={archivo ? 'text-[#22c55e]' : 'text-[#A0A0B0]'}>
+                      {archivo ? <CheckCircle size={22} /> : icon}
                     </div>
                     <p className="text-sm font-semibold text-white">{label}</p>
-                    <p className="text-xs text-[#A0A0B0]">{file ? `✓ ${file.name}` : desc}</p>
+                    <p className="text-xs text-[#A0A0B0]">{archivo ? `✓ ${archivo.nombre}` : desc}</p>
                   </label>
                 )
               })}
             </div>
+            </>)}
 
             <button
               onClick={runImport}
-              disabled={!hasAnyFile}
+              disabled={archivos.length === 0}
               className="w-full py-4 rounded-full text-black font-bold text-base transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               style={{ backgroundColor: '#FFFD02' }}
             >
@@ -393,10 +366,12 @@ export default function ImportarPage() {
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
-                  { icon: <Film size={16} />, label: t('Películas vistas', 'Filmes vistos', 'Watched movies'), value: result.watchedImported, color: '#FFFD02' },
-                  { icon: <Star size={16} />, label: t('Calificaciones', 'Notas', 'Ratings'), value: result.ratingsImported, color: '#F5A623' },
-                  { icon: <Bookmark size={16} />, label: t('Watchlist', 'Ver depois', 'Watchlist'), value: result.watchlistImported, color: '#60a5fa' },
-                  { icon: <FileText size={16} />, label: t('Reseñas', 'Resenhas', 'Reviews'), value: result.reviewsImported, color: '#a78bfa' },
+                  { icon: <Film size={16} />, label: t('Vistas', 'Vistos', 'Watched'), value: result.nuevos.watched, color: '#FFFD02' },
+                  { icon: <Star size={16} />, label: t('Notas', 'Notas', 'Ratings'), value: result.nuevos.ratings, color: '#F5A623' },
+                  { icon: <Bookmark size={16} />, label: t('Ver después', 'Ver depois', 'Watchlist'), value: result.nuevos.watchlist, color: '#60a5fa' },
+                  fuente === 'letterboxd'
+                    ? { icon: <FileText size={16} />, label: t('Reseñas', 'Resenhas', 'Reviews'), value: result.nuevos.reviews, color: '#a78bfa' }
+                    : { icon: <Heart size={16} />, label: t('Favoritos', 'Favoritos', 'Favorites'), value: result.nuevos.favorites, color: '#f472b6' },
                 ].map(s => (
                   <div key={s.label} className="bg-[#0A0A0F] rounded-xl p-4 text-center">
                     <div className="flex justify-center mb-2" style={{ color: s.color }}>{s.icon}</div>
@@ -405,22 +380,37 @@ export default function ImportarPage() {
                   </div>
                 ))}
               </div>
+              {result.yaEstaban > 0 && (
+                <p className="text-xs text-[#A0A0B0] mt-4">{t('Ya estaban en Glynbox y quedaron como las tenías', 'Já estavam no Glynbox e ficaram como você tinha', 'Already on Glynbox and left as they were')}: {result.yaEstaban}</p>
+              )}
+              {result.ignorados > 0 && (
+                <p className="text-xs text-[#A0A0B0] mt-2">
+                  {fuente === 'letterboxd'
+                    ? t('Reseñas con un link, que no se importan', 'Resenhas com link, que não são importadas', 'Reviews containing a link, not imported')
+                    : fuente === 'sofatime'
+                    ? t('Las que dejaste de ver, que no se importan como vistas', 'As que você parou de ver, que não entram como vistas', 'Titles you stopped watching, not imported as watched')
+                    : t('Episodios, videojuegos y otros que no son películas ni series', 'Episódios, videogames e outros que não são filmes nem séries', "Episodes, video games and others that aren't movies or shows")}: {result.ignorados}
+                </p>
+              )}
             </div>
 
             {/* Not found */}
-            {result.notFound.length > 0 && (
-              <div className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-5">
+            {[
+              { titulo: t('No pudimos reconocer', 'Não conseguimos reconhecer', "We couldn't recognize"), lista: result.noReconocidos },
+              { titulo: t('Hubo un error al traer estos. Volvé a importar para completarlos', 'Houve um erro ao trazer estes. Importe de novo para completar', 'Something went wrong with these. Import again to complete them'), lista: result.fallidos },
+            ].filter(b => b.lista.length > 0).map(b => (
+              <div key={b.titulo} className="bg-[#13131A] border border-[#2A2A3A] rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-3">
                   <AlertCircle size={16} className="text-amber-400 shrink-0" />
-                  <p className="text-sm font-semibold text-white">{result.notFound.length} {result.notFound.length === 1 ? t('título', 'título', 'title') : t('títulos', 'títulos', 'titles')} {t('no encontrado', 'não encontrado', 'not found')}{result.notFound.length !== 1 ? 's' : ''} {t('en', 'no', 'on')} TMDB</p>
+                  <p className="text-sm font-semibold text-white">{b.titulo}: {b.lista.length}</p>
                 </div>
                 <div className="max-h-40 overflow-y-auto space-y-1">
-                  {result.notFound.map((titulo, i) => (
-                    <p key={i} className="text-xs text-[#A0A0B0]">• {titulo}</p>
+                  {b.lista.map(titulo => (
+                    <p key={titulo} className="text-xs text-[#A0A0B0]">• {titulo}</p>
                   ))}
                 </div>
               </div>
-            )}
+            ))}
 
             {/* Log */}
             <div
@@ -436,7 +426,7 @@ export default function ImportarPage() {
                 {t('Ver mi perfil', 'Ver meu perfil', 'View my profile')} <ChevronRight size={16} />
               </Link>
               <button
-                onClick={() => { setPhase('idle'); setFiles({ watched: null, ratings: null, watchlist: null, reviews: null }); setLog([]); setResult(null) }}
+                onClick={() => { setPhase('idle'); setArchivos([]); setLog([]); setResult(null) }}
                 className="px-5 py-3 rounded-full text-[#A0A0B0] hover:text-white border border-[#2A2A3A] hover:border-zinc-500 text-sm transition-colors"
               >
                 {t('Importar más', 'Importar mais', 'Import more')}

@@ -1124,7 +1124,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
                     href="/importar"
                     className="inline-flex items-center gap-1.5 text-xs text-[#A0A0B0] hover:text-white transition-colors"
                   >
-                    {t('📥 Importar desde Letterboxd →', '📥 Importar do Letterboxd →', '📥 Import from Letterboxd →')}
+                    {t('📥 Importar desde Letterboxd, Sofa Time o IMDb →', '📥 Importar do Letterboxd, Sofa Time ou IMDb →', '📥 Import from Letterboxd, Sofa Time or IMDb →')}
                   </Link>
                 </div>
               ) : currentUserId ? (
