@@ -12,6 +12,9 @@ import { textoDeResena } from '@/lib/ferlage'
 import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
 import { conIdioma, rutaFicha, rutaTemporada, tr, type Idioma } from '@/lib/idioma'
 
+import { fotoUrl, rutaEtiqueta } from '@/lib/noticias'
+import type { NoticiaPublica } from '@/lib/noticias-publicas'
+
 const BASE = 'https://www.glynbox.com'
 
 /** `inLanguage`: en castellano no va, como siempre. */
@@ -188,6 +191,27 @@ export function temporadaLD(o: {
     numberOfEpisodes: o.episodios.length || undefined,
     partOfSeries: { '@type': 'TVSeries', name: o.serie, url: `${BASE}${rutaFicha(o.idioma ?? 'es', 'tv', o.serieId)}` },
     episode: o.episodios.map(e => limpio({ '@type': 'TVEpisode', episodeNumber: e.numero, name: e.nombre ?? undefined })),
+  })
+}
+
+const TIPO_LD = { movie: 'Movie', tv: 'TVSeries', person: 'Person' } as const
+
+export function noticiaLD(n: NoticiaPublica): JsonLd {
+  const url = `${BASE}/noticias/${n.slug}`
+  return limpio({
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: n.titulo,
+    description: n.bajada,
+    image: [fotoUrl(n.foto, 'original')],
+    datePublished: n.publicadaEn,
+    dateModified: n.actualizadaEn,
+    inLanguage: 'es-AR',
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    author: { '@type': 'Person', name: 'Fer Lage', url: `${BASE}/usuario/Ferlageok` },
+    publisher: { '@type': 'Organization', name: 'Glynbox', url: BASE, logo: { '@type': 'ImageObject', url: `${BASE}/logo.png` } },
+    about: n.etiquetas.map(e => ({ '@type': TIPO_LD[e.tipo], name: e.nombre, url: `${BASE}${rutaEtiqueta(e)}` })),
+    citation: n.fuenteUrl,
   })
 }
 

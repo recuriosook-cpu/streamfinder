@@ -56,10 +56,11 @@ export function notificationUrl(
     case 'follow':
       return profileUrl
     case 'comment_reply':
-      // Las respuestas en listas y guías llevan la lista o la guía en
-      // `entity_*`; las de reseñas, la reseña en `review_id`.
+      // Las respuestas en listas, guías y noticias llevan dónde fue en
+      // `entity_*` (la noticia, su slug); las de reseñas, la reseña en `review_id`.
       if (row.entity_type === 'list') return listUrl
       if (row.entity_type === 'guide') return row.entity_id ? `/guias/${row.entity_id}` : '/guias'
+      if (row.entity_type === 'noticia') return row.entity_id ? `/noticias/${row.entity_id}` : '/noticias'
       return reviewUrl
     case 'review_like':
     case 'review_comment':

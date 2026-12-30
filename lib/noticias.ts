@@ -20,6 +20,8 @@ export const NOMBRE_ETIQUETA: Record<TipoEtiqueta, string> = { movie: 'Película
 
 export interface Etiqueta { tipo: TipoEtiqueta; tmdbId: number; nombre: string; imagen: string | null; anio: number | null }
 
+export const rutaEtiqueta = (e: Pick<Etiqueta, 'tipo' | 'tmdbId'>) => `/${e.tipo === 'person' ? 'actor' : e.tipo}/${e.tmdbId}`
+
 export type OrigenFoto = 'tmdb' | 'prensa' | 'propia'
 /** `ruta`: en TMDB, la de image.tmdb.org (`/abc.jpg`); si no, la del bucket. */
 export interface Foto { origen: OrigenFoto; ruta: string; ancho: number; alto: number }
@@ -110,6 +112,10 @@ export function deHoraArgentina(local: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null
   const t = Date.parse(`${local}:00-03:00`)
   return Number.isNaN(t) ? null : new Date(t).toISOString()
+}
+
+export function fechaCorta(iso: string): string {
+  return new Date(iso).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 export function fechaLarga(iso: string): string {

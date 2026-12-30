@@ -7,8 +7,8 @@ import { requireAdminClient } from '@/lib/service-role'
  * POST /api/admin/borrar-comentario  { tipo, id }
  *
  * Borra un comentario reportado desde `/admin/reportes`. Va por acá y no desde
- * el navegador porque la RLS de `review_comments`, `list_comments` y
- * `guide_comments` sólo deja borrar al autor: desde el panel el DELETE no
+ * el navegador porque la RLS de `review_comments`, `list_comments`,
+ * `guide_comments` y `noticia_comments` sólo deja borrar al autor: desde el panel el DELETE no
  * borraba nada y no daba error. Sus respuestas se van en cascada y sus me
  * gusta, con el trigger de `comment_likes`.
  *
@@ -21,6 +21,7 @@ const TABLAS = {
   comment: 'review_comments',
   list_comment: 'list_comments',
   guide_comment: 'guide_comments',
+  noticia_comment: 'noticia_comments',
 } as const
 
 /** Mismo criterio que el resto de `/api/admin`. */

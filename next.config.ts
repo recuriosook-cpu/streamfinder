@@ -198,6 +198,12 @@ const nextConfig: NextConfig = {
       // La ruleta: la lista del Top 250 cambia muy de vez en cuando. Una hora
       // en la CDN (sin ISR), lo mismo que guarda los ítems en el Data Cache.
       ...['/ruleta', '/pt/ruleta', '/en/ruleta'].map(source => ({ source, headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=3600' }] })),
+      // Noticias: 10 minutos en la CDN (sin ISR), con una etiqueta para borrarlas al
+      // publicar, editar o borrar (`TAG_NOTICIAS` en lib/noticias-publicas.ts).
+      ...['/noticias', '/noticias/:slug', '/sitemap-noticias.xml'].map(source => ({
+        source,
+        headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=600' }, { key: 'Vercel-Cache-Tag', value: 'noticias' }],
+      })),
       // El Wrapped: 10 minutos en la CDN (sin ISR). En diciembre los datos cambian
       // mientras la gente marca lo que ve. Ver app/wrapped/[usuario]/[anio]/wrapped.tsx.
       ...['/wrapped/:usuario/:anio(\\d{4})', '/en/wrapped/:usuario/:anio(\\d{4})', '/pt/wrapped/:usuario/:anio(\\d{4})'].map(source => ({

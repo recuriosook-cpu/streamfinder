@@ -50,17 +50,19 @@ function ConMenciones({ text }: { text: string }) {
 }
 
 interface Props {
-  /** A qué se comenta: una lista (por id) o una guía (por slug). */
-  tipo: 'list' | 'guide'
+  /** A qué se comenta: una lista o una noticia (por id) o una guía (por slug). */
+  tipo: 'list' | 'guide' | 'noticia'
   destino: string
-  /** El nombre de la lista o la guía, para la notificación al que le responden. */
+  /** Lo que va en `entity_id` del aviso, si no es `destino`: en las noticias, el slug, que es su dirección. */
+  avisoId?: string
+  /** El nombre de la lista, la guía o la noticia, para la notificación al que le responden. */
   tituloDestino: string
   /** El dueño de la lista: recibe el aviso de cada comentario nuevo y puede borrarlos. Las guías no tienen. */
   duenioId?: string | null
 }
 
 /**
- * Los comentarios de una lista o de una guía: comentar, responder (un nivel),
+ * Los comentarios de una lista, una guía o una noticia: comentar, responder (un nivel),
  * me gusta, reportar y borrar los propios. Los de reseñas siguen en
  * `ReviewCard` y en la página de la reseña, que ya tenían respuestas.
  *
@@ -72,7 +74,7 @@ interface Props {
  * lista o la guía en `entity_*`). Sin `comment_id`: esa columna apunta a
  * `review_comments` y un id de otra tabla haría fallar el insert.
  */
-export default function ComentariosHilo({ tipo, destino, tituloDestino, duenioId }: Props) {
+export default function ComentariosHilo({ tipo, destino, avisoId = destino, tituloDestino, duenioId }: Props) {
   const [supabase] = useState(createClient)
   const idioma = useIdioma()
   const t = useTr()
@@ -153,7 +155,7 @@ export default function ComentariosHilo({ tipo, destino, tituloDestino, duenioId
         user_id: respondiendo.authorId,
         actor_id: userId,
         type: 'comment_reply',
-        entity_id: destino,
+        entity_id: avisoId,
         entity_type: tipo,
         entity_title: tituloDestino,
       })

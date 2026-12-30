@@ -13,13 +13,14 @@ import {
 type ReportStatus = 'pending' | 'resolved' | 'dismissed'
 
 /** `comment` es un comentario de reseña (así quedó de antes de que hubiera otros). */
-type TipoReportado = 'review' | 'comment' | 'list_comment' | 'guide_comment'
+type TipoReportado = 'review' | 'comment' | 'list_comment' | 'guide_comment' | 'noticia_comment'
 
 const ETIQUETA: Record<TipoReportado, string> = {
   review: 'Reseña',
   comment: 'Comentario de reseña',
   list_comment: 'Comentario de lista',
   guide_comment: 'Comentario de guía',
+  noticia_comment: 'Comentario de noticia',
 }
 
 interface Report {
@@ -86,18 +87,20 @@ export default function AdminReportesPage() {
 
     const listCommentIds  = rawReports.filter((r: Report) => r.content_type === 'list_comment').map((r: Report) => r.content_id)
     const guideCommentIds = rawReports.filter((r: Report) => r.content_type === 'guide_comment').map((r: Report) => r.content_id)
+    const noticiaCommentIds = rawReports.filter((r: Report) => r.content_type === 'noticia_comment').map((r: Report) => r.content_id)
 
     type ReviewRow  = { id: string; body: string | null }
-    /** Un comentario de cualquiera de las tres tablas, con su texto y dónde está. */
+    /** Un comentario de cualquiera de las cuatro tablas, con su texto y dónde está. */
     type Comentario = { content: string; enlace: string }
 
     const comentarios: Record<string, Comentario> = {}
 
-    const [reviewsRes, commentsRes, listCommentsRes, guideCommentsRes] = await Promise.all([
+    const [reviewsRes, commentsRes, listCommentsRes, guideCommentsRes, noticiaCommentsRes] = await Promise.all([
       reviewIds.length ? supabase.from('reviews').select('id, body').in('id', reviewIds) : null,
       commentIds.length ? supabase.from('review_comments').select('id, content, review_id').in('id', commentIds) : null,
       listCommentIds.length ? supabase.from('list_comments').select('id, content, list_id').in('id', listCommentIds) : null,
       guideCommentIds.length ? supabase.from('guide_comments').select('id, content, guide_slug').in('id', guideCommentIds) : null,
+      noticiaCommentIds.length ? supabase.from('noticia_comments').select('id, content, noticias(slug)').in('id', noticiaCommentIds) : null,
     ])
     const reviewMap: Record<string, ReviewRow> = Object.fromEntries(((reviewsRes?.data ?? []) as ReviewRow[]).map(r => [r.id, r]))
     for (const c of (commentsRes?.data ?? []) as { id: string; content: string; review_id: string }[]) {
@@ -108,6 +111,9 @@ export default function AdminReportesPage() {
     }
     for (const c of (guideCommentsRes?.data ?? []) as { id: string; content: string; guide_slug: string }[]) {
       comentarios[c.id] = { content: c.content, enlace: `/guias/${c.guide_slug}#comentarios` }
+    }
+    for (const c of (noticiaCommentsRes?.data ?? []) as unknown as { id: string; content: string; noticias: { slug: string } | null }[]) {
+      comentarios[c.id] = { content: c.content, enlace: c.noticias ? `/noticias/${c.noticias.slug}#comentarios` : '/noticias' }
     }
 
     const enriched: Report[] = rawReports.map((r: Report) => ({

@@ -100,6 +100,8 @@ export default function Footer() {
             <p className={COL_TITLE} style={{ color: '#FFFD02' }}>Glynbox</p>
             <ul className="space-y-2.5">
               {[
+                // Sólo en castellano: no tienen versión en los otros idiomas.
+                ...(idioma === 'es' ? [{ label: 'Noticias', href: '/noticias' }] : []),
                 { label: t('Guías', 'Guias', 'Guides'),           href: '/guias'       },
                 { label: t('Listas', 'Listas', 'Lists'),          href: '/listas'      },
                 { label: t('Comunidad', 'Comunidade', 'Community'),       href: '/comunidad'   },

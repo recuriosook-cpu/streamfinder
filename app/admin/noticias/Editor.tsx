@@ -10,7 +10,7 @@ import {
 import { Bloque, Campo, Estado, botonAmarillo, botonGris, input, mensaje, pedir } from './_partes'
 import { Etiquetas } from './Etiquetas'
 import { FotoNoticia } from './FotoNoticia'
-import { VistaPrevia } from './VistaPrevia'
+import ArticuloNoticia from '@/components/noticias/ArticuloNoticia'
 
 type Accion = 'guardar' | 'publicar' | 'programar' | 'borrador'
 type Pregunta = 'publicar' | 'borrador' | 'borrar' | 'salir'
@@ -116,12 +116,19 @@ export function Editor({ inicial, onVolver, onCambio }: {
           {guardada?.publicadaEn && estado !== 'borrador' && `${estado === 'programada' ? 'Sale el' : 'Salió el'} ${fechaLarga(guardada.publicadaEn)} · `}
           {sucio ? 'Con cambios sin guardar' : guardada ? 'Todo guardado' : 'Nueva'}
         </span>
+        {estado === 'publicada' && guardada && (
+          <a href={`/noticias/${guardada.slug}`} target="_blank" className="text-sm font-semibold text-[#FFFD02] hover:underline">Ver en el sitio</a>
+        )}
         <button type="button" onClick={() => setPrevia(p => !p)} className="text-sm font-semibold text-[#FFFD02] hover:underline">
           {previa ? 'Seguir editando' : 'Vista previa'}
         </button>
       </div>
 
-      {previa && <VistaPrevia n={datos} fecha={guardada?.publicadaEn ?? deHoraArgentina(cuando)} />}
+      {previa && (
+        <div className="rounded-2xl border border-[#2A2A3A] bg-[#0A0A0F] p-5 sm:p-8">
+          <ArticuloNoticia n={datos} fecha={guardada?.publicadaEn ?? deHoraArgentina(cuando)} enlaces={false} />
+        </div>
+      )}
 
       {/* Oculto y no desmontado: la vista previa no corta una foto que se está subiendo. */}
       <div className={previa ? 'hidden' : 'space-y-5'}>

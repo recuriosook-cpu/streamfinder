@@ -2,37 +2,40 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 
 /**
- * Lo común a los comentarios de reseñas, listas y guías (desde 2026-10).
+ * Lo común a los comentarios de reseñas, listas, guías (desde 2026-10) y noticias.
  *
- * Las tres tablas tienen la misma forma (`review_comments`, `list_comments`,
- * `guide_comments`: id, user_id, parent_id, content, created_at) y cambia sólo
+ * Las cuatro tablas tienen la misma forma (`review_comments`, `list_comments`,
+ * `guide_comments`, `noticia_comments`: id, user_id, parent_id, content, created_at) y cambia sólo
  * la columna de a qué se comenta. Las respuestas son de un solo nivel: si se le
  * responde a una respuesta, la base la cuelga del comentario de arriba (ver
  * `supabase-comentarios-guias-2026-10.sql`).
  *
- * Los me gusta de los tres van a `comment_likes`, con el tipo al lado del id.
+ * Los me gusta de todos van a `comment_likes`, con el tipo al lado del id.
  * Los reportes, a `content_reports` con el `content_type` de `TIPO_REPORTE`.
  */
 
-export type TipoComentario = 'review' | 'list' | 'guide'
+export type TipoComentario = 'review' | 'list' | 'guide' | 'noticia'
 
-export const TABLA_COMENTARIOS: Record<TipoComentario, 'review_comments' | 'list_comments' | 'guide_comments'> = {
+export const TABLA_COMENTARIOS: Record<TipoComentario, 'review_comments' | 'list_comments' | 'guide_comments' | 'noticia_comments'> = {
   review: 'review_comments',
   list: 'list_comments',
   guide: 'guide_comments',
+  noticia: 'noticia_comments',
 }
 
-export const COLUMNA_DESTINO: Record<TipoComentario, 'review_id' | 'list_id' | 'guide_slug'> = {
+export const COLUMNA_DESTINO: Record<TipoComentario, 'review_id' | 'list_id' | 'guide_slug' | 'noticia_id'> = {
   review: 'review_id',
   list: 'list_id',
   guide: 'guide_slug',
+  noticia: 'noticia_id',
 }
 
 /** El `content_type` de `content_reports`. El de reseña quedó como `comment`. */
-export const TIPO_REPORTE: Record<TipoComentario, 'comment' | 'list_comment' | 'guide_comment'> = {
+export const TIPO_REPORTE: Record<TipoComentario, 'comment' | 'list_comment' | 'guide_comment' | 'noticia_comment'> = {
   review: 'comment',
   list: 'list_comment',
   guide: 'guide_comment',
+  noticia: 'noticia_comment',
 }
 
 /**

@@ -252,6 +252,17 @@ async function resolveGuideCommentText(
   return excerpt((data as { content: string | null }[] | null)?.[0]?.content)
 }
 
+/** La noticia (`entity_id` es su slug): su título y el último comentario del actor, de la base. */
+async function resolveNoticia(admin: SupabaseClient, row: NotificationRow): Promise<{ titulo: string; comentario: string }> {
+  if (!row.entity_id) return { titulo: '', comentario: '' }
+  const { data } = await admin.from('noticias').select('id, titulo').eq('slug', row.entity_id).maybeSingle()
+  const noticia = data as { id: string; titulo: string } | null
+  if (!noticia || !row.actor_id) return { titulo: noticia?.titulo ?? '', comentario: '' }
+  const { data: filas } = await admin.from('noticia_comments').select('content')
+    .eq('noticia_id', noticia.id).eq('user_id', row.actor_id).order('created_at', { ascending: false }).limit(1)
+  return { titulo: noticia.titulo, comentario: excerpt((filas as { content: string | null }[] | null)?.[0]?.content) }
+}
+
 /**
  * Los nombres de los niveles, como los escribe `add_points` en la fila
  * ("🎬 Cinéfilo"). Se cambia sólo el nombre y queda el emoji.
@@ -373,6 +384,17 @@ export async function buildNotificationContent(
     }
 
     case 'comment_reply': {
+      if (row.entity_type === 'noticia') {
+        const { titulo, comentario } = await resolveNoticia(admin, row)
+        return {
+          title: titulo
+            ? t(`${actor} respondió tu comentario en ${titulo}`, `${actor} respondeu ao seu comentário em ${titulo}`, `${actor} replied to your comment on ${titulo}`)
+            : t(`${actor} respondió tu comentario`, `${actor} respondeu ao seu comentário`, `${actor} replied to your comment`),
+          accion: t('respondió tu comentario', 'respondeu ao seu comentário', 'replied to your comment'),
+          body: comentario,
+          url,
+        }
+      }
       // En una lista o una guía (desde 2026-10) el lugar va en `entity_*`; en
       // una reseña, en `review_id`.
       if (row.entity_type === 'list' || row.entity_type === 'guide') {

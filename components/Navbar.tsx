@@ -3,7 +3,7 @@
 import Link from '@/components/Enlace'
 import { useRouter } from '@/components/useRouter'
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Search, LogOut, LogIn, Menu, X, UserCircle, Compass, Users, Bell, Clock, Settings } from 'lucide-react'
+import { Search, LogOut, LogIn, Menu, X, UserCircle, Compass, Users, Bell, Clock, Settings, Newspaper } from 'lucide-react'
 import { notificationUrl } from '@/lib/notification-url'
 import { formatNotifTime } from '@/lib/format-fecha-notificacion'
 import { track } from '@/lib/analytics'
@@ -659,6 +659,12 @@ export default function Navbar() {
             <Compass size={16} />
             {t('Qué ver', 'O que ver', 'What to watch')}
           </Link>
+          {idioma === 'es' && (
+            <Link href="/noticias" prefetch={false} className="flex items-center gap-1.5 text-sm text-zinc-300 hover:text-white transition-colors">
+              <Newspaper size={16} />
+              Noticias
+            </Link>
+          )}
           {user ? (
             <>
               <Link href="/comunidad" className="flex items-center gap-1.5 text-sm text-zinc-300 hover:text-white transition-colors">
@@ -844,6 +850,11 @@ export default function Navbar() {
           <Link href="/que-ver" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 text-sm text-zinc-300">
             <Compass size={16} /> {t('Qué ver', 'O que ver', 'What to watch')}
           </Link>
+          {idioma === 'es' && (
+            <Link href="/noticias" prefetch={false} onClick={() => setMenuOpen(false)} className="flex items-center gap-2 text-sm text-zinc-300">
+              <Newspaper size={16} /> Noticias
+            </Link>
+          )}
           {user ? (
             <>
               <div className="border-t border-[#2A2A3A]" />

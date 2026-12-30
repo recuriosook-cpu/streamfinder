@@ -66,7 +66,7 @@ export default function AdminNoticiasPage() {
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl font-bold text-white">Noticias</h1>
-              <p className="mt-1 text-sm text-[#A0A0B0]">Todavía no hay páginas públicas: lo que publiques se va a ver cuando salga /noticias.</p>
+              <p className="mt-1 text-sm text-[#A0A0B0]">Las publicadas se ven en <a href="/noticias" target="_blank" className="text-[#FFFD02] hover:underline">glynbox.com/noticias</a>.</p>
             </div>
             <button type="button" onClick={() => setAbierta(NOTICIA_VACIA)} className={botonAmarillo}><Plus size={16} /> Nueva noticia</button>
           </header>

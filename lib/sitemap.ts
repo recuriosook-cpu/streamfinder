@@ -6,7 +6,7 @@ import { indiceEstrenos } from '@/lib/estrenos'
 import { conIdioma } from '@/lib/idioma'
 
 /**
- * Los sitemaps de glynbox.com. `/sitemap.xml` es un índice con cuatro:
+ * Los sitemaps de glynbox.com. `/sitemap.xml` es un índice con cinco:
  *
  *   · páginas    — las fijas, guías, géneros, plataformas, los estrenos de la
  *                  semana (sólo las páginas indexables), listas públicas,
@@ -14,6 +14,7 @@ import { conIdioma } from '@/lib/idioma'
  *   · actividad  — las fichas en castellano con algo propio de Glynbox
  *                  (`fichasIndexables`): reseñas escritas acá o
  *                  recomendaciones de creadores.
+ *   · noticias   — las publicadas (`noticiasXml`), sólo en castellano.
  *   · en, pt     — las mismas, en inglés y en portugués (con la regla de cada uno).
  *
  * Sólo van páginas indexables: una ficha `noindex` en el sitemap es una
@@ -168,6 +169,29 @@ export async function paginas(): Promise<Entrada[]> {
     }
   }
   return entradas
+}
+
+// ── Noticias ─────────────────────────────────────────────────────────────────
+
+const DOS_DIAS = 48 * 60 * 60 * 1000
+
+/**
+ * Todas las publicadas, con la clave pública (la RLS esconde las demás). El
+ * bloque `news:news` va sólo en las de las últimas 48 horas: es lo que pide
+ * Google Noticias. El listado entra cuando tiene algo.
+ */
+export async function noticiasXml(): Promise<string> {
+  const filas = await supabaseTodo<{ id: string; slug: string; titulo: string; publicada_en: string; actualizada_en: string }>(
+    'noticias', 'select=id,slug,titulo,publicada_en,actualizada_en')
+  filas.sort((a, b) => b.publicada_en.localeCompare(a.publicada_en))
+  const urls = filas.map(n => {
+    const nueva = Date.now() - Date.parse(n.publicada_en) < DOS_DIAS
+    return `<url><loc>${BASE}/noticias/${esc(n.slug)}</loc><lastmod>${fecha(masReciente(n.publicada_en, n.actualizada_en)!)}</lastmod>`
+      + (nueva ? `<news:news><news:publication><news:name>Glynbox</news:name><news:language>es</news:language></news:publication><news:publication_date>${fecha(n.publicada_en)}</news:publication_date><news:title>${esc(n.titulo)}</news:title></news:news>` : '')
+      + '</url>'
+  })
+  if (filas.length > 0) urls.unshift(`<url><loc>${BASE}/noticias</loc><lastmod>${fecha(filas[0].publicada_en)}</lastmod></url>`)
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n${urls.join('\n')}\n</urlset>\n`
 }
 
 // ── Fichas indexables ────────────────────────────────────────────────────────

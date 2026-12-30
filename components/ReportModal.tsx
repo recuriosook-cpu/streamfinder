@@ -58,7 +58,7 @@ function markReported(contentId: string) {
  * los de listas y guías tienen el suyo, para que `/admin/reportes` sepa de qué
  * tabla borrarlos.
  */
-export type ContenidoReportable = 'review' | 'comment' | 'list_comment' | 'guide_comment'
+export type ContenidoReportable = 'review' | 'comment' | 'list_comment' | 'guide_comment' | 'noticia_comment'
 
 interface ReportModalProps {
   contentType: ContenidoReportable
