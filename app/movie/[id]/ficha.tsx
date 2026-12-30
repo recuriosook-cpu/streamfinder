@@ -58,6 +58,8 @@ import { datosGlynbox, notaGlynbox, resenasIniciales, seoFicha, sinopsis } from 
 import { descripcionDondeVer, descripcionDondeVerEn, descripcionDondeVerPt, disponibilidad, tituloDondeVer, tituloDondeVerEn, tituloDondeVerPt, tituloPropio } from '@/lib/donde-ver'
 import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
 import LoDeGlynbox from '@/components/LoDeGlynbox'
+import NoticiasCarrusel from '@/components/noticias/NoticiasCarrusel'
+import { noticiasDeFicha } from '@/lib/noticias-publicas'
 import { conIdioma, idiomaTmdb, rutaFicha, tr, type Idioma } from '@/lib/idioma'
 import { alternativas, cantidadCorta, dinero, estadoEnPortugues, nombreGeneroFicha, nombreIdioma, nombrePaisProduccion, sinopsisEn, textosFicha } from '@/lib/ficha-idioma'
 import CambiarIdioma from '@/components/CambiarIdioma'
@@ -220,7 +222,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
   if (!movie || movie.success === false || !movie.title) notFound()
 
   const supabase = createServerClient()
-  const [omdbResult, collectionData, propio, creatorRecs, nota, resenas, texto, fechasEstreno, tituloGuardado] = await Promise.all([
+  const [omdbResult, collectionData, propio, creatorRecs, nota, resenas, texto, fechasEstreno, tituloGuardado, noticias] = await Promise.all([
     getOMDBRatings(movie.imdb_id),
     movie.belongs_to_collection?.id ? getCollection(movie.belongs_to_collection.id, idioma) : Promise.resolve(null),
     datosGlynbox('movie', numId).catch(() => null),
@@ -237,6 +239,8 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
     // Lo que se guarda (favoritos, vistas, historial) va siempre con el título en
     // castellano, como en el resto del sitio. En los otros, un pedido más (cacheado).
     idioma !== 'es' ? getMovieDetails(numId).then(m => (m?.title as string) || movie.title).catch(() => movie.title as string) : Promise.resolve(movie.title as string),
+    // Las noticias son sólo en castellano.
+    idioma === 'es' ? noticiasDeFicha('movie', numId) : [],
   ])
   const omdb = omdbResult
   const watchedCount = propio?.vistas ?? null
@@ -532,6 +536,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
         />
         {/* Lo propio de Glynbox, arriba: reseñas de la comunidad y guías (antes iban al final). */}
         <LoDeGlynbox datos={propio} idioma={idioma} />
+        <NoticiasCarrusel noticias={noticias} />
         <ReviewsSection
           mediaId={movie.id}
           mediaType="movie"

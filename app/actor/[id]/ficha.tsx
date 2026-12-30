@@ -26,6 +26,8 @@ import Image from 'next/image'
 import Link from '@/components/Enlace'
 import { Calendar, MapPin, Star } from 'lucide-react'
 import Breadcrumb from '@/components/Breadcrumb'
+import NoticiasCarrusel from '@/components/noticias/NoticiasCarrusel'
+import { noticiasDeFicha } from '@/lib/noticias-publicas'
 import FilmographyGrid from '@/components/FilmographyGrid'
 import ActorAwards from '@/components/ActorAwards'
 import FollowActorButton from '@/components/FollowActorButton'
@@ -115,6 +117,8 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const person: any = await datosDePersona(Number(id), idioma)
   if (!person?.name) notFound()
+  // Las noticias son sólo en castellano.
+  const noticiasPedidas = idioma === 'es' ? noticiasDeFicha('person', Number(id)) : []
 
   try {
     creditsData = await getPersonCredits(Number(id), idiomaTmdb(idioma))
@@ -236,6 +240,8 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
     ? t('Guion', 'Roteiro', 'Writing')
     : (idioma === 'pt' && OFICIOS_PT[person.known_for_department]) || (person.known_for_department ?? '')
 
+  const noticias = await noticiasPedidas
+
   return (
     <div className="min-h-screen">
       <div className="max-w-5xl mx-auto px-4 py-6">
@@ -310,6 +316,8 @@ export default async function FichaActor({ rawId, idioma }: { rawId: string; idi
             )}
           </div>
         </div>
+
+        <NoticiasCarrusel noticias={noticias} />
 
         {/* Más valorado */}
         {topRated.length > 0 && (

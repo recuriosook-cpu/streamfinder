@@ -35,6 +35,10 @@ export function mediaImagePath(kind: 'movie' | 'tv', id: number | string, format
   return `/api/share/media/${kind}/${id}?formato=${formato}${lang(idioma)}`
 }
 
+export function noticiaImagePath(slug: string, formato: 'historia' | 'publicacion' | 'link', actualizadaEn: string) {
+  return `/api/share/noticia/${slug}?formato=${formato}&v=${Date.parse(actualizadaEn)}`
+}
+
 /** Las mismas, absolutas: para metadatos (vistas previas) y para la app. */
 export const reviewImageUrl = (...a: Parameters<typeof reviewImagePath>) => SHARE_ORIGIN + reviewImagePath(...a)
 export const mediaImageUrl = (...a: Parameters<typeof mediaImagePath>) => SHARE_ORIGIN + mediaImagePath(...a)

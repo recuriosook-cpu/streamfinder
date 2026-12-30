@@ -44,7 +44,7 @@ async function fetchImage(path: string, nombre: string, idioma: Idioma = 'es'): 
   const res = await fetch(path, { credentials: 'same-origin' })
   if (!res.ok) throw new Error(tr(idioma, `No se pudo generar la imagen (${res.status})`, `Não conseguimos gerar a imagem (${res.status})`, `Couldn't generate the image (${res.status})`))
   const blob = await res.blob()
-  return new File([blob], `${nombre}.png`, { type: blob.type || 'image/png' })
+  return new File([blob], `${nombre}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: blob.type || 'image/png' })
 }
 
 function download(file: File) {

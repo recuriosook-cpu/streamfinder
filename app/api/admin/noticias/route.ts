@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAdmin } from '@/lib/admin-sesion'
 import { requireAdminClient } from '@/lib/service-role'
-import { TAG_NOTICIAS } from '@/lib/noticias-publicas'
+import { purgarNoticias } from '@/lib/noticias-purga'
 import { todasLasFilas } from '@/lib/todas-las-filas'
 import {
   LARGO, esUrlWeb, faltaParaPublicar, slugDe,
@@ -218,7 +217,7 @@ export async function POST(req: NextRequest) {
     const fila = await leer(admin, data as string)
     if (!fila) return error(404, 'Esa noticia ya no existe.')
     // Se ve (o se veía) en la web: que el cambio aparezca en la próxima visita.
-    if (yaSalio(fila) && (fila.estado === 'publicada' || antes?.estado === 'publicada')) revalidateTag(TAG_NOTICIAS, { expire: 0 })
+    if (yaSalio(fila) && (fila.estado === 'publicada' || antes?.estado === 'publicada')) purgarNoticias([aResumen(fila), ...(antes ? [aResumen(antes)] : [])])
     return NextResponse.json({ noticia: aNoticia(fila) })
   } catch (e) {
     return falla(e)
@@ -232,8 +231,13 @@ export async function DELETE(req: NextRequest) {
   if (failure) return failure
   const id = req.nextUrl.searchParams.get('id') ?? ''
   if (!UUID.test(id)) return error(400, 'id inválido')
-  const { error: e } = await admin.from('noticias').delete().eq('id', id)
-  if (e) return falla(e)
-  revalidateTag(TAG_NOTICIAS, { expire: 0 })
-  return NextResponse.json({ ok: true })
+  try {
+    const antes = await leer(admin, id)
+    const { error: e } = await admin.from('noticias').delete().eq('id', id)
+    if (e) throw new Error(e.message)
+    if (antes) purgarNoticias([aResumen(antes)])
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    return falla(e)
+  }
 }

@@ -4,11 +4,12 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import Link from '@/components/Enlace'
 import ArticuloNoticia from '@/components/noticias/ArticuloNoticia'
+import CompartirNoticia from '@/components/noticias/CompartirNoticia'
 import MeGustaNoticia from '@/components/noticias/MeGustaNoticia'
 import TarjetaNoticia from '@/components/noticias/TarjetaNoticia'
 import ComentariosHilo from '@/components/comentarios/ComentariosHilo'
 import { ldJson, migasLD, noticiaLD } from '@/lib/datos-estructurados'
-import { fotoUrl } from '@/lib/noticias'
+import { SHARE_ORIGIN, noticiaImagePath } from '@/lib/share-urls'
 import { leerNoticia, otrasNoticias } from '@/lib/noticias-publicas'
 
 /**
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const n = await leer((await params).slug)
   if (!n) return { title: 'Noticia no encontrada — Glynbox', robots: { index: false } }
   const url = `https://www.glynbox.com/noticias/${n.slug}`
-  const images = [{ url: fotoUrl(n.foto), alt: n.titulo }]
+  const images = [{ url: SHARE_ORIGIN + noticiaImagePath(n.slug, 'link', n.actualizadaEn), width: 1200, height: 630, alt: n.titulo }]
   return {
     title: `${n.titulo} — Glynbox`,
     description: n.bajada,
@@ -54,7 +55,12 @@ export default async function NoticiaPage({ params }: Props) {
         <Link href="/noticias" prefetch={false} className="mb-6 inline-flex items-center gap-1.5 text-sm text-[#A0A0B0] hover:text-white">
           <ArrowLeft size={14} /> Todas las noticias
         </Link>
-        <ArticuloNoticia n={n} fecha={n.publicadaEn} acciones={<MeGustaNoticia noticiaId={n.id} />} />
+        <ArticuloNoticia n={n} fecha={n.publicadaEn} acciones={(
+          <div className="flex items-center gap-2">
+            <MeGustaNoticia noticiaId={n.id} />
+            <CompartirNoticia slug={n.slug} titulo={n.titulo} pregunta={n.pregunta} version={n.actualizadaEn} />
+          </div>
+        )} />
         <div className="mt-10">
           <ComentariosHilo tipo="noticia" destino={n.id} avisoId={n.slug} tituloDestino={n.titulo} />
         </div>

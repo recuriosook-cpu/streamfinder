@@ -31,6 +31,8 @@ import Image from 'next/image'
 import Link from '@/components/Enlace'
 import { Calendar, MapPin, Star, Film, Tv2, BarChart2 } from 'lucide-react'
 import Breadcrumb from '@/components/Breadcrumb'
+import NoticiasCarrusel from '@/components/noticias/NoticiasCarrusel'
+import { noticiasDeFicha } from '@/lib/noticias-publicas'
 import ActorAwards from '@/components/ActorAwards'
 import FollowActorButton from '@/components/FollowActorButton'
 import { decimal } from '@/lib/decimal'
@@ -98,6 +100,8 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const person: any = await datosDePersona(numId, idioma)
   if (!person?.name) notFound()
+  // Las noticias son sólo en castellano.
+  const noticiasPedidas = idioma === 'es' ? noticiasDeFicha('person', numId) : []
   const director = t('Director', person.gender === 1 ? 'Diretora' : 'Diretor', 'Director')
   try { creditsData = await getPersonCredits(numId, idiomaTmdb(idioma)) } catch { /* no credits */ }
 
@@ -201,6 +205,8 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
   const profileUrl   = person.profile_path ? `https://image.tmdb.org/t/p/h632${person.profile_path}` : null
   const popularityPct = Math.min(Math.round((person.popularity ?? 0) / 150 * 100), 100)
 
+  const noticias = await noticiasPedidas
+
   return (
     <div className="min-h-screen">
       <div className="max-w-5xl mx-auto px-4 py-6">
@@ -260,6 +266,8 @@ export default async function FichaDirector({ rawId, idioma }: { rawId: string; 
             )}
           </div>
         </div>
+
+        <NoticiasCarrusel noticias={noticias} />
 
         {/* ── Top rated ────────────────────────────────────────────── */}
         {topRated.length > 0 && (

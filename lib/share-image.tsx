@@ -1494,3 +1494,150 @@ export function Top5Story({ t, logo, idioma }: { t: ShareTop5; logo: string; idi
     </div>
   )
 }
+
+// ---------------------------------------------------------------------------
+// Noticias (diciembre de 2026): historia, publicación y vista previa del link
+// ---------------------------------------------------------------------------
+//
+// La foto manda y el título va encima de su borde de abajo, con el
+// sello pegado: arriba de la foto tapaba caras. El sello y el pie
+// amarillo son los de las guías: es lo escrito por Glynbox.
+
+export type ShareNoticia = {
+  titulo: string
+  /** Ya recortada con `fotoRecortada` a `MEDIDAS_FOTO_NOTICIA`. */
+  foto: string
+  fecha: string
+  credito: string
+}
+type PropsNoticia = { n: ShareNoticia; logo: string; logoOscuro: string }
+
+export const MEDIDAS_FOTO_NOTICIA = {
+  historia: { ancho: SIZES.historia.width, alto: 980 },
+  publicacion: { ancho: SIZES.publicacion.width, alto: 830 },
+  link: { ancho: SIZES.link.width, alto: SIZES.link.height },
+} as const
+
+/**
+ * La foto recortada a medida, desde el centro: el recorte automático de sharp
+ * (`attention`) dejaba al protagonista contra un borde. En JPEG: satori no lee WebP, que es como se
+ * guardan las fotos subidas en el panel. `null` si no se pudo bajar.
+ */
+export async function fotoRecortada(url: string, ancho: number, alto: number): Promise<string | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000), cache: 'no-store' })
+    if (!res.ok) return null
+    const jpg = await sharp(Buffer.from(await res.arrayBuffer()))
+      .resize(ancho, alto, { fit: 'cover' })
+      .jpeg({ quality: 88 })
+      .toBuffer()
+    return `data:image/jpeg;base64,${jpg.toString('base64')}`
+  } catch {
+    return null
+  }
+}
+
+function FotoNoticia({ src, ancho, alto, velo }: { src: string; ancho: number; alto: number; velo: string }) {
+  return (
+    <div style={{ display: 'flex', position: 'absolute', top: 0, left: 0, width: ancho, height: alto }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" width={ancho} height={alto} style={{ position: 'absolute', top: 0, left: 0, width: ancho, height: alto }} />
+      <div style={{ display: 'flex', position: 'absolute', top: 0, left: 0, width: ancho, height: alto, background: velo }} />
+    </div>
+  )
+}
+
+function SelloNoticia({ letra }: { letra: number }) {
+  return (
+    <div
+      style={{
+        display: 'flex', padding: `${letra * 0.4}px ${letra * 0.76}px`, borderRadius: 12, background: C.yellow, color: C.bg,
+        fontSize: letra, letterSpacing: letra * 0.12, fontFamily: 'Inter Tight', fontWeight: 800,
+      }}
+    >
+      NOTICIA GLYNBOX
+    </div>
+  )
+}
+
+function TituloNoticia({ titulo, letra }: { titulo: string; letra: number }) {
+  return (
+    <div style={{ display: 'block', lineClamp: 6, fontSize: letra, lineHeight: 1.08, letterSpacing: -1, color: C.white, fontFamily: 'Inter Tight', fontWeight: 800 }}>
+      {titulo}
+    </div>
+  )
+}
+
+function FirmaNoticia({ n, letra }: { n: ShareNoticia; letra: number }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: letra * 0.8, fontSize: letra, color: C.muted, fontFamily: 'Manrope', fontWeight: 600 }}>
+      <div style={{ display: 'flex' }}>Por Fer Lage · {n.fecha}</div>
+      {n.credito && <div style={{ display: 'flex', fontSize: letra * 0.72 }}>Foto: {excerpt(n.credito, 70)}</div>}
+    </div>
+  )
+}
+
+const letraDe = (titulo: string, tamanios: [number, number, number, number]) =>
+  tamanios[titulo.length <= 40 ? 0 : titulo.length <= 75 ? 1 : titulo.length <= 115 ? 2 : 3]
+
+/** Historia, 1080 × 1920. */
+export function NoticiaStory({ n, logoOscuro }: PropsNoticia) {
+  const { width, height } = SIZES.historia
+  const { margen, seguroAbajo } = LISTA
+  const pie = LISTA.pieGuia + seguroAbajo
+  const { ancho, alto } = MEDIDAS_FOTO_NOTICIA.historia
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', width, height, position: 'relative', background: C.bg }}>
+      <FotoNoticia src={n.foto} ancho={ancho} alto={alto}
+        velo={`linear-gradient(180deg, rgba(10,10,15,0.45) 0%, rgba(10,10,15,0) 32%, rgba(10,10,15,0) 55%, rgba(10,10,15,0.8) 85%, ${C.bg} 100%)`} />
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: height - pie, padding: `0 ${margen}px 64px` }}>
+        <div style={{ display: 'flex', marginBottom: 32 }}><SelloNoticia letra={32} /></div>
+        <TituloNoticia titulo={n.titulo} letra={letraDe(n.titulo, [104, 88, 74, 64])} />
+        <FirmaNoticia n={n} letra={34} />
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width, height: pie, paddingBottom: seguroAbajo, background: C.yellow }}>
+        <Logo src={logoOscuro} height={60} />
+      </div>
+    </div>
+  )
+}
+
+/** Publicación, 1080 × 1350 (4:5). */
+export function NoticiaPost({ n, logoOscuro }: PropsNoticia) {
+  const { width, height } = SIZES.publicacion
+  const { ancho, alto } = MEDIDAS_FOTO_NOTICIA.publicacion
+  const pie = 116
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', width, height, position: 'relative', background: C.bg }}>
+      <FotoNoticia src={n.foto} ancho={ancho} alto={alto}
+        velo={`linear-gradient(180deg, rgba(10,10,15,0.25) 0%, rgba(10,10,15,0) 30%, rgba(10,10,15,0) 55%, rgba(10,10,15,0.8) 86%, ${C.bg} 100%)`} />
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: height - pie, padding: '0 64px 48px' }}>
+        <div style={{ display: 'flex', marginBottom: 26 }}><SelloNoticia letra={26} /></div>
+        <TituloNoticia titulo={n.titulo} letra={letraDe(n.titulo, [92, 76, 64, 56])} />
+        <FirmaNoticia n={n} letra={30} />
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width, height: pie, background: C.yellow }}>
+        <Logo src={logoOscuro} height={52} />
+      </div>
+    </div>
+  )
+}
+
+/** Vista previa del link, 1200 × 630. Se ve chica: sólo la foto, el título y el logo. */
+export function NoticiaLink({ n, logo }: PropsNoticia) {
+  const { width, height } = SIZES.link
+  return (
+    <div style={{ display: 'flex', width, height, position: 'relative', background: C.bg }}>
+      <FotoNoticia src={n.foto} ancho={width} alto={height}
+        velo="linear-gradient(180deg, rgba(10,10,15,0.5) 0%, rgba(10,10,15,0.1) 30%, rgba(10,10,15,0.55) 55%, rgba(10,10,15,0.95) 100%)" />
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width, height, padding: '48px 56px 52px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Logo src={logo} height={46} />
+          <SelloNoticia letra={22} />
+        </div>
+        <TituloNoticia titulo={n.titulo} letra={letraDe(n.titulo, [76, 64, 54, 48])} />
+      </div>
+      <div style={{ display: 'flex', position: 'absolute', left: 0, bottom: 0, width, height: 12, background: C.yellow }} />
+    </div>
+  )
+}

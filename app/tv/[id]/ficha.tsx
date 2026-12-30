@@ -9,6 +9,8 @@ import { datosGlynbox, notaGlynbox, resenasIniciales, seoFicha, sinopsis } from 
 import { descripcionDondeVer, descripcionDondeVerEn, descripcionDondeVerPt, disponibilidad, tituloDondeVer, tituloDondeVerEn, tituloDondeVerPt, tituloPropio } from '@/lib/donde-ver'
 import { MIN_NOTAS_INDEXABLE } from '@/lib/ficha-indexable'
 import LoDeGlynbox from '@/components/LoDeGlynbox'
+import NoticiasCarrusel from '@/components/noticias/NoticiasCarrusel'
+import { noticiasDeFicha } from '@/lib/noticias-publicas'
 import { conIdioma, idiomaTmdb, rutaFicha, tr, type Idioma } from '@/lib/idioma'
 import { alternativas, cantidadCorta, estadoEnPortugues, nombreGeneroFicha, nombreIdioma, nombrePaisProduccion, sinopsisEn, textosFicha } from '@/lib/ficha-idioma'
 import CambiarIdioma from '@/components/CambiarIdioma'
@@ -204,7 +206,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
   if (!show || show.success === false || (!show.name && !show.title)) notFound()
 
   const supabase = createServerClient()
-  const [omdb, propio, creatorRecs, nota, resenas, texto, tituloGuardado] = await Promise.all([
+  const [omdb, propio, creatorRecs, nota, resenas, texto, tituloGuardado, noticias] = await Promise.all([
     getOMDBRatings(externalIds?.imdb_id),
     datosGlynbox('tv', numId).catch(() => null),
     getCreatorRecommendations(supabase, 'tv', numId),
@@ -215,6 +217,8 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
     // Lo que se guarda (favoritos, vistas, historial) va siempre con el título en
     // castellano, como en el resto del sitio. En los otros, un pedido más (cacheado).
     idioma !== 'es' ? getTVDetails(numId).then(s => (s?.name as string) || show.name).catch(() => show.name as string) : Promise.resolve(show.name as string),
+    // Las noticias son sólo en castellano.
+    idioma === 'es' ? noticiasDeFicha('tv', numId) : [],
   ])
 
   const watchedCount = propio?.vistas ?? null
@@ -500,6 +504,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
         />
         {/* Lo propio de Glynbox, arriba: reseñas de la comunidad y guías (antes iban al final). */}
         <LoDeGlynbox datos={propio} idioma={idioma} />
+        <NoticiasCarrusel noticias={noticias} />
         <SeriesReviewsBlock seriesId={show.id} hasSeasons={(show.seasons?.length ?? 0) > 0}>
           <ReviewsSection
             mediaId={show.id}
