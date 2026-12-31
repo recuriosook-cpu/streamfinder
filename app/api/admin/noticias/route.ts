@@ -7,7 +7,7 @@ import { todasLasFilas } from '@/lib/todas-las-filas'
 import { avisoDe, recomendacionDeHoy } from '@/lib/noticias-aviso'
 import {
   AVISOS_ENCENDIDOS, LARGO, diaArgentina, esUrlWeb, faltaParaPublicar, slugDe,
-  type Etiqueta, type Foto, type NoticiaAdmin, type NoticiaDatos, type NoticiaResumen, type ResultadoAviso, type TipoEtiqueta,
+  type Etiqueta, type Foto, type NoticiaAdmin, type LecturasNoticia, type NoticiaDatos, type NoticiaResumen, type ResultadoAviso, type TipoEtiqueta,
 } from '@/lib/noticias'
 
 /**
@@ -55,7 +55,7 @@ type FilaEntera = Fila & {
 
 const yaSalio = (f: { publicada_en: string | null }) => f.publicada_en !== null && Date.parse(f.publicada_en) <= Date.now()
 
-function aResumen(f: Fila): NoticiaResumen {
+function aResumen(f: Fila): Omit<NoticiaResumen, 'lecturas'> {
   return {
     id: f.id, slug: f.slug, titulo: f.titulo,
     foto: f.foto_ruta && f.foto_origen ? { origen: f.foto_origen, ruta: f.foto_ruta, ancho: f.foto_ancho!, alto: f.foto_alto! } : null,
@@ -160,9 +160,9 @@ export async function GET(req: NextRequest) {
       const fila = await leer(admin, id)
       return fila ? NextResponse.json({ noticia: await aNoticia(admin, fila) }) : error(404, 'Esa noticia ya no existe.')
     }
-    const filas = await todasLasFilas<Fila>((d, h) =>
-      admin.from('noticias').select(COLUMNAS_LISTA).order('actualizada_en', { ascending: false }).order('id').range(d, h))
-    return NextResponse.json({ noticias: filas.map(aResumen) })
+    const filas = await todasLasFilas<Fila & { noticia_lecturas_total: LecturasNoticia | null }>((d, h) =>
+      admin.from('noticias').select(`${COLUMNAS_LISTA}, noticia_lecturas_total(web, app)`).order('actualizada_en', { ascending: false }).order('id').range(d, h))
+    return NextResponse.json({ noticias: filas.map((f): NoticiaResumen => ({ ...aResumen(f), lecturas: f.noticia_lecturas_total ?? { web: 0, app: 0 } })) })
   } catch (e) {
     return falla(e)
   }

@@ -7,7 +7,7 @@ import {
   NOTICIA_VACIA, fechaLarga, fotoUrl,
   type EstadoNoticia, type NoticiaAdmin, type NoticiaDatos, type NoticiaResumen,
 } from '@/lib/noticias'
-import { Estado, botonAmarillo, input, mensaje, pedir } from './_partes'
+import { Estado, Lecturas, botonAmarillo, input, mensaje, pedir } from './_partes'
 import { Editor } from './Editor'
 
 /**
@@ -107,7 +107,12 @@ export default function AdminNoticiasPage() {
                     <span className="mt-0.5 block text-xs text-[#A0A0B0]">{cuandoDe(n)}</span>
                     {n.etiquetas.length > 0 && <span className="block truncate text-xs text-zinc-500">{n.etiquetas.map(e => e.nombre).join(' · ')}</span>}
                   </span>
-                  {abriendo === n.id ? <Loader2 size={16} className="animate-spin text-[#A0A0B0]" /> : <Estado estado={n.estado} />}
+                  {abriendo === n.id ? <Loader2 size={16} className="animate-spin text-[#A0A0B0]" /> : (
+                    <span className="flex shrink-0 flex-col items-end gap-1.5">
+                      <Estado estado={n.estado} />
+                      {n.estado === 'publicada' && <Lecturas {...n.lecturas} />}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}

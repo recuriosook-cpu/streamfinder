@@ -1,6 +1,6 @@
 'use client'
 
-import type { EstadoNoticia } from '@/lib/noticias'
+import type { EstadoNoticia, LecturasNoticia } from '@/lib/noticias'
 
 export const input =
   'w-full bg-[#0A0A0F] border border-[#2A2A3A] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#FFFD02]/60'
@@ -28,6 +28,21 @@ const ESTADOS: Record<EstadoNoticia, [string, string]> = {
 export function Estado({ estado }: { estado: EstadoNoticia }) {
   const [nombre, clase] = ESTADOS[estado]
   return <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${clase}`}>{nombre}</span>
+}
+
+const numero = (n: number) => n.toLocaleString('es-AR')
+
+/** "123 lecturas"; al pasar el mouse, cuántas de la web y cuántas de la app. */
+export function Lecturas({ web, app }: LecturasNoticia) {
+  const total = web + app
+  return (
+    <span className="group/lecturas relative text-[11px] text-[#A0A0B0] tabular-nums">
+      {numero(total)} {total === 1 ? 'lectura' : 'lecturas'}
+      <span className="pointer-events-none absolute right-0 top-full z-10 mt-1 whitespace-nowrap rounded-lg border border-[#2A2A3A] bg-[#1C1C27] px-2.5 py-1 text-white opacity-0 transition-opacity group-hover/lecturas:opacity-100">
+        Web {numero(web)} · App {numero(app)}
+      </span>
+    </span>
+  )
 }
 
 export function Campo({ label, ayuda, children }: { label: string; ayuda?: React.ReactNode; children: React.ReactNode }) {

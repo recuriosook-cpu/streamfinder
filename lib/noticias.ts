@@ -65,8 +65,12 @@ export interface NoticiaAdmin extends NoticiaDatos {
   avisoCerrado: boolean
 }
 
+/** Personas que entraron a leerla, una vez cada 24 horas. Ver `supabase-noticias-lecturas-2026-12-30.sql`. */
+export interface LecturasNoticia { web: number; app: number }
+
 /** En la lista, sin el texto. */
 export type NoticiaResumen = Pick<NoticiaAdmin, 'id' | 'slug' | 'titulo' | 'foto' | 'etiquetas' | 'estado' | 'publicadaEn' | 'actualizadaEn'>
+  & { lecturas: LecturasNoticia }
 
 export const NOTICIA_VACIA: NoticiaDatos = {
   titulo: '', cuerpo: '', pregunta: '', foto: null, fotoCredito: '', fuenteNombre: '', fuenteUrl: '', etiquetas: [], avisar: false,

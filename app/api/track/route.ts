@@ -45,6 +45,11 @@ export const runtime = 'nodejs'
 /** Una lectura de una reseña, como la pide `registrar_lecturas`. */
 interface Lectura { r: string; u: string | null; a: string }
 
+/** La visita a una noticia, como la pide `noticias_registrar_lecturas`. `n`: el slug. */
+interface LecturaNoticia { n: string; u: string | null; a: string; p: 'web' | 'app' }
+
+const RUTA_NOTICIA = /^\/noticias\/([a-z0-9-]{1,90})\/?$/
+
 /** Lo que pide `compartidos_registrar` (supabase-compartidos-2026-12-28.sql). */
 interface Compartidos {
   toques: { id: string; tipo: string; contenido: string | null; u: string | null; a: string; s: string; red: string | null; propio: boolean; plataforma: string }[]
@@ -147,6 +152,7 @@ export async function POST(req: NextRequest) {
 
     const rows: EventRow[] = []
     const lecturas: Lectura[] = []
+    const noticias: LecturaNoticia[] = []
     const compartidos: Compartidos = { toques: [], visitas: [], altas: [] }
     let discarded = 0
 
@@ -224,6 +230,15 @@ export async function POST(req: NextRequest) {
         compartidos.altas.push({ u: alta, a: anonId, propio: props.propio === true })
       }
 
+      // Quién entró a cada noticia, para /admin/noticias. El evento se guarda
+      // igual; acá sólo se descartan los robots y los aparatos del dueño. Que
+      // cuente una vez cada 24 horas lo decide la base.
+      const ruta = sanitizePath(ev.path)
+      const noticia = ev.name === 'page_view' ? ruta?.match(RUTA_NOTICIA)?.[1] : null
+      if (noticia && !verdict.isBot && !automatizado && props.propio !== true) {
+        noticias.push({ n: noticia, u: cleanUuid(ev.user_id), a: anonId, p: esApp ? 'app' : 'web' })
+      }
+
       rows.push({
         // Sin verificar contra la sesión a propósito: el user_id acá es una
         // pista para agrupar, no una credencial. Nada se autoriza en base a
@@ -236,7 +251,7 @@ export async function POST(req: NextRequest) {
         name:       ev.name,
         props,
         platform:   esApp ? 'mobile' : 'web',
-        path:       sanitizePath(ev.path),
+        path:       ruta,
         is_bot:     verdict.isBot || automatizado,
         bot_reason: automatizado ? 'navegador-automatizado' : verdict.reason,
         country,
@@ -259,6 +274,10 @@ export async function POST(req: NextRequest) {
     if (lecturas.length > 0) {
       const { error: errLecturas } = await admin.rpc('registrar_lecturas', { p_lote: lecturas })
       if (errLecturas) console.error('[track] lecturas:', errLecturas.message)
+    }
+    if (noticias.length > 0) {
+      const { error: errNoticias } = await admin.rpc('noticias_registrar_lecturas', { p_lote: noticias })
+      if (errNoticias) console.error('[track] noticias:', errNoticias.message)
     }
     if (hayCompartidos) {
       const { error: errCompartidos } = await admin.rpc('compartidos_registrar', { p_lote: compartidos })
