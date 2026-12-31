@@ -6,7 +6,7 @@ import { classifyUserAgent, motivoLinuxDeAfuera } from '@/lib/analytics-bots'
 import { paisDelPedido, motivoPaisBloqueado } from '@/lib/geo'
 import { aparatoDe, detectarDispositivo, esAparato, sistemaDeLaApp } from '@/lib/device'
 import { esRed, esTipo } from '@/lib/compartir-datos'
-import { filaFicha, filaToque, filaVisita, type LoteInicio } from '@/lib/medicion-inicio'
+import { EVENTOS_DE_PANTALLA, filaFicha, filaToque, filaVisita, type LoteInicio } from '@/lib/medicion-inicio'
 import {
   scrubString,
   sanitizeProps,
@@ -205,12 +205,13 @@ export async function POST(req: NextRequest) {
         continue
       }
 
-      // Lo que se vio y se tocó en el inicio de la app, a sus tablas.
-      if (ev.name === 'inicio_visita' || ev.name === 'inicio_toque') {
+      // Lo que se vio y se tocó en el inicio y en "Qué ver" de la app, a sus tablas.
+      const dePantalla = EVENTOS_DE_PANTALLA[ev.name]
+      if (dePantalla) {
         const p = (ev.props ?? {}) as Record<string, unknown>
-        const quien = { a: anonId, u: cleanUuid(ev.user_id) }
-        const visita = ev.name === 'inicio_visita' ? filaVisita(p, quien, sistema) : null
-        const toque = ev.name === 'inicio_toque' ? filaToque(p, quien) : null
+        const quien = { a: anonId, u: cleanUuid(ev.user_id), pantalla: dePantalla.pantalla }
+        const visita = dePantalla.que === 'visita' ? filaVisita(p, quien, sistema) : null
+        const toque = dePantalla.que === 'toque' ? filaToque(p, quien) : null
         if (verdict.isBot || (!visita && !toque)) { discarded++; continue }
         if (visita) inicio.visitas.push(visita)
         if (toque) inicio.toques.push(toque)
@@ -244,7 +245,7 @@ export async function POST(req: NextRequest) {
         compartidos.altas.push({ u: alta, a: anonId, propio: props.propio === true })
       }
 
-      // Una ficha abierta desde el inicio: se guarda también de qué sección vino.
+      // Una ficha abierta desde una de esas dos pantallas: se guarda también de qué sección vino.
       const ficha = ev.name === 'media_opened' && esApp && !verdict.isBot
         ? filaFicha(props, { a: anonId, u: cleanUuid(ev.user_id) })
         : null

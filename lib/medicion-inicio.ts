@@ -1,8 +1,8 @@
 import { cleanId, cleanUuid } from '@/lib/analytics-sanitize'
 
 /**
- * Los eventos del inicio de la app, tal como los pide `inicio_registrar`
- * (supabase-inicio-medicion-2026-12-31.sql). Funciones puras: llega cualquier
+ * Los eventos del inicio y de la pestaña "Qué ver" de la app, tal como los pide
+ * `inicio_registrar` (supabase-que-ver-medicion-2026-12-31.sql). Funciones puras: llega cualquier
  * cosa y sale una fila buena o `null`.
  */
 
@@ -12,15 +12,26 @@ export interface LoteInicio {
   fichas: FilaFicha[]
 }
 
+export type Pantalla = 'inicio' | 'que_ver'
+
+/** Los cuatro eventos que van a esas tablas. */
+export const EVENTOS_DE_PANTALLA: Record<string, { pantalla: Pantalla; que: 'visita' | 'toque' }> = {
+  inicio_visita: { pantalla: 'inicio', que: 'visita' },
+  inicio_toque: { pantalla: 'inicio', que: 'toque' },
+  que_ver_visita: { pantalla: 'que_ver', que: 'visita' },
+  que_ver_toque: { pantalla: 'que_ver', que: 'toque' },
+}
+
 interface Quien { a: string; u: string | null }
-interface FilaVisita extends Quien {
+interface QuienYDonde extends Quien { pantalla: Pantalla }
+interface FilaVisita extends QuienYDonde {
   visita: string; sistema: string | null; version: string | null
   vistas: Record<string, number>; hasta: string | null; hasta_posicion: number | null; titulos: string[]
 }
-interface FilaToque extends Quien {
+interface FilaToque extends QuienYDonde {
   visita: string; seccion: string; posicion: number; destino: string; lugar: number | null
 }
-interface FilaFicha extends Quien {
+interface FilaFicha extends QuienYDonde {
   visita: string; seccion: string; posicion: number; media_type: 'movie' | 'tv'; media_id: number
 }
 
@@ -38,7 +49,7 @@ const entero = (v: unknown, max: number) =>
 const seccionDe = (v: unknown) => (typeof v === 'string' && SECCION.test(v) ? v : null)
 const lista = (v: unknown, max: number) => (typeof v === 'string' ? v.split(',').slice(0, max) : [])
 
-export function filaVisita(p: Props, quien: Quien, sistema: string | null): FilaVisita | null {
+export function filaVisita(p: Props, quien: QuienYDonde, sistema: string | null): FilaVisita | null {
   const visita = cleanUuid(p.visita)
   if (!visita) return null
   const vistas: Record<string, number> = {}
@@ -56,7 +67,7 @@ export function filaVisita(p: Props, quien: Quien, sistema: string | null): Fila
   }
 }
 
-export function filaToque(p: Props, quien: Quien): FilaToque | null {
+export function filaToque(p: Props, quien: QuienYDonde): FilaToque | null {
   const visita = cleanUuid(p.visita)
   const seccion = seccionDe(p.seccion)
   const posicion = entero(p.posicion, 100)
@@ -65,14 +76,14 @@ export function filaToque(p: Props, quien: Quien): FilaToque | null {
   return { ...quien, visita, seccion, posicion, destino: p.destino, lugar: entero(p.lugar, 1000) }
 }
 
-/** Un `media_opened` que vino del inicio. Los demás dan `null`. */
+/** Un `media_opened` que vino de una de las dos pantallas. Los demás dan `null`. */
 export function filaFicha(p: Props, quien: Quien): FilaFicha | null {
-  if (p.desde !== 'inicio') return null
+  if (p.desde !== 'inicio' && p.desde !== 'que_ver') return null
   const visita = cleanUuid(p.visita)
   const seccion = seccionDe(p.seccion)
   const posicion = entero(p.posicion, 100)
   const media_id = entero(p.media_id, 2_147_483_647)
   if (!visita || !seccion || !posicion || !media_id) return null
   if (p.media_type !== 'movie' && p.media_type !== 'tv') return null
-  return { ...quien, visita, seccion, posicion, media_type: p.media_type, media_id }
+  return { ...quien, pantalla: p.desde, visita, seccion, posicion, media_type: p.media_type, media_id }
 }

@@ -509,6 +509,9 @@ export const EVENT_NAMES = [
   'inicio_visita',
   /** Tocó algo de una sección. props: { visita, seccion, posicion, destino, lugar } */
   'inicio_toque',
+  /** Lo mismo en la pestaña "Qué ver". Van a las mismas tablas, con `pantalla` = 'que_ver'. */
+  'que_ver_visita',
+  'que_ver_toque',
 
   /**
    * La app, hasta la 1.0.28: guardó la historia del Wrapped en la galería.
