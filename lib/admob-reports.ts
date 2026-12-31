@@ -1,5 +1,6 @@
 /**
- * Lectura del informe de red de AdMob para Potion Bottle.
+ * Lectura de los informes de AdMob: el de red, por día, para Potion Bottle; y
+ * el de mediación, por mes y por app, para toda la cuenta.
  *
  * AdMob sí tiene una API de informes (a diferencia de Play, que deja CSVs en
  * un bucket): `networkReport:generate` devuelve filas por día, formato de
@@ -89,7 +90,7 @@ export type ResultadoToken =
   /** `invalid_grant`: el refresh token venció o lo revocaron. Ver arriba. */
   | { ok: false; vencido: boolean; detalle: string }
 
-/** Una corrida del cron hace un solo pedido: no hace falta cachear el token. */
+/** Una corrida del cron hace dos pedidos por día: no hace falta cachear el token. */
 async function obtenerToken(config: ConfigAdMob): Promise<ResultadoToken> {
   try {
     const res = await fetch(TOKEN_URL, {
@@ -133,12 +134,13 @@ export interface FilaAdMob {
   clics: number
 }
 
-export type ResultadoInforme =
-  | { estado: 'ok'; filas: FilaAdMob[] }
+type FallaInforme =
   | { estado: 'token_vencido'; detalle: string }
   /** 403: la cuenta que dio el permiso no tiene acceso a la cuenta de AdMob, o la API no está activa. */
   | { estado: 'sin_permiso'; detalle: string }
   | { estado: 'error'; detalle: string }
+
+export type ResultadoInforme = { estado: 'ok'; filas: FilaAdMob[] } | FallaInforme
 
 type FechaApi = { year: number; month: number; day: number }
 
@@ -161,15 +163,12 @@ type RespuestaFila = {
   }
 }
 
-/**
- * Las filas del informe entre `desde` y `hasta` (`YYYY-MM-DD`, inclusive),
- * por día, formato y país, sólo de Potion Bottle.
- */
-export async function informeAdMob(
+/** Pide un informe (el de red o el de mediación) y devuelve las partes de la respuesta sin interpretar. */
+async function pedirInforme(
   config: ConfigAdMob,
-  desde: string,
-  hasta: string,
-): Promise<ResultadoInforme> {
+  informe: 'networkReport' | 'mediationReport',
+  reportSpec: Record<string, unknown>,
+): Promise<{ estado: 'ok'; partes: RespuestaFila[] } | FallaInforme> {
   const token = await obtenerToken(config)
   if (!token.ok) {
     return token.vencido
@@ -177,24 +176,14 @@ export async function informeAdMob(
       : { estado: 'error', detalle: `sin token: ${token.detalle}` }
   }
 
-  const cuerpo = {
-    reportSpec: {
-      dateRange: { startDate: aFechaApi(desde), endDate: aFechaApi(hasta) },
-      dimensions: ['DATE', 'FORMAT', 'COUNTRY'],
-      metrics: ['ESTIMATED_EARNINGS', 'IMPRESSIONS', 'AD_REQUESTS', 'MATCHED_REQUESTS', 'CLICKS'],
-      dimensionFilters: [{ dimension: 'APP', matchesAny: { values: [APP_ADMOB_POTION] } }],
-      localizationSettings: { currencyCode: MONEDA_ADMOB },
-    },
-  }
-
   let res: Response
   try {
     res = await fetch(
-      `https://admob.googleapis.com/v1/accounts/${EDITOR_ADMOB}/networkReport:generate`,
+      `https://admob.googleapis.com/v1/accounts/${EDITOR_ADMOB}/${informe}:generate`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${token.token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(cuerpo),
+        body: JSON.stringify({ reportSpec }),
         cache: 'no-store',
       },
     )
@@ -206,15 +195,34 @@ export async function informeAdMob(
   if (!res.ok) return { estado: 'error', detalle: `HTTP ${res.status}: ${(await res.text()).slice(0, 300)}` }
 
   // La respuesta es un arreglo: un `header`, una `row` por fila y un `footer`.
-  let partes: RespuestaFila[]
   try {
-    partes = await res.json() as RespuestaFila[]
+    const partes = await res.json() as RespuestaFila[]
+    return { estado: 'ok', partes: Array.isArray(partes) ? partes : [] }
   } catch (err) {
     return { estado: 'error', detalle: `respuesta ilegible: ${(err as Error).message}` }
   }
+}
+
+/**
+ * Las filas del informe entre `desde` y `hasta` (`YYYY-MM-DD`, inclusive),
+ * por día, formato y país, sólo de Potion Bottle.
+ */
+export async function informeAdMob(
+  config: ConfigAdMob,
+  desde: string,
+  hasta: string,
+): Promise<ResultadoInforme> {
+  const informe = await pedirInforme(config, 'networkReport', {
+    dateRange: { startDate: aFechaApi(desde), endDate: aFechaApi(hasta) },
+    dimensions: ['DATE', 'FORMAT', 'COUNTRY'],
+    metrics: ['ESTIMATED_EARNINGS', 'IMPRESSIONS', 'AD_REQUESTS', 'MATCHED_REQUESTS', 'CLICKS'],
+    dimensionFilters: [{ dimension: 'APP', matchesAny: { values: [APP_ADMOB_POTION] } }],
+    localizationSettings: { currencyCode: MONEDA_ADMOB },
+  })
+  if (informe.estado !== 'ok') return informe
 
   const filas: FilaAdMob[] = []
-  for (const parte of Array.isArray(partes) ? partes : []) {
+  for (const parte of informe.partes) {
     const d = parte.row?.dimensionValues
     const m = parte.row?.metricValues
     if (!d || !m) continue
@@ -241,4 +249,59 @@ export async function informeAdMob(
   }
 
   return { estado: 'ok', filas }
+}
+
+export interface MesAdMob {
+  /** `YYYY-MM-01`. */
+  mes: string
+  /** El ID de la app en AdMob (`ca-app-pub-…~…`). */
+  app: string
+  /** En millonésimas de `MONEDA_ADMOB`. */
+  gananciaMicros: number
+}
+
+/**
+ * La ganancia en micros del informe de mediación, o `null` si no se entiende.
+ * El de red la manda en `microsValue`; el ejemplo de la documentación del de
+ * mediación usa `decimal_value`, también en micros.
+ */
+function microsDe(v: Record<string, unknown> | undefined): number | null {
+  const crudo = v?.microsValue ?? v?.decimalValue ?? v?.decimal_value
+  if (crudo === undefined || crudo === null || crudo === '') return null
+  const n = Number(crudo)
+  return Number.isFinite(n) ? Math.round(n) : null
+}
+
+/**
+ * Lo ganado por mes y por app en TODA la cuenta: la red de AdMob más las de
+ * mediación (Liftoff, InMobi). AdMob puede no mandar fila para un mes sin
+ * movimiento: completarlo es de quien llama.
+ */
+export async function gananciaMensualAdMob(
+  config: ConfigAdMob,
+  desde: string,
+  hasta: string,
+): Promise<{ estado: 'ok'; meses: MesAdMob[] } | FallaInforme> {
+  const informe = await pedirInforme(config, 'mediationReport', {
+    dateRange: { startDate: aFechaApi(desde), endDate: aFechaApi(hasta) },
+    dimensions: ['MONTH', 'APP'],
+    metrics: ['ESTIMATED_EARNINGS'],
+    localizationSettings: { currencyCode: MONEDA_ADMOB },
+  })
+  if (informe.estado !== 'ok') return informe
+
+  const meses: MesAdMob[] = []
+  for (const parte of informe.partes) {
+    if (!parte.row) continue
+    // `MONTH` viene como `202610`.
+    const crudo = parte.row.dimensionValues?.MONTH?.value ?? ''
+    const app = parte.row.dimensionValues?.APP?.value ?? ''
+    const gananciaMicros = microsDe(parte.row.metricValues?.ESTIMATED_EARNINGS)
+    // Mejor fallar que guardar un cero inventado.
+    if (!/^\d{6}$/.test(crudo) || !app || gananciaMicros === null) {
+      return { estado: 'error', detalle: `fila que no se entiende: ${JSON.stringify(parte.row).slice(0, 300)}` }
+    }
+    meses.push({ mes: `${crudo.slice(0, 4)}-${crudo.slice(4, 6)}-01`, app, gananciaMicros })
+  }
+  return { estado: 'ok', meses }
 }

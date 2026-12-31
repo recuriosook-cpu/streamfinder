@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireAdminClient } from '@/lib/service-role'
-import { APP_ADMOB_POTION, informeAdMob, leerConfigAdMob } from '@/lib/admob-reports'
+import { APP_ADMOB_POTION, gananciaMensualAdMob, informeAdMob, leerConfigAdMob } from '@/lib/admob-reports'
+import { APPS_GANANCIAS, hoyAdMob, ultimosMeses } from '@/lib/admob-meses'
 
 /**
  * GET /api/cron/admob-stats — copia el informe de AdMob de Potion Bottle a
@@ -16,6 +17,10 @@ import { APP_ADMOB_POTION, informeAdMob, leerConfigAdMob } from '@/lib/admob-rep
  * ayer: AdMob ajusta la ganancia estimada de los días anteriores, y así cada
  * corrida pisa los números viejos con los corregidos. Todo es un `upsert` por
  * (app, fecha, formato, país), así que correrlo dos veces no duplica nada.
+ *
+ * Después, lo ganado por mes y por app con mediación incluida (los últimos
+ * 12 meses), a `admob_mensual`, para los gráficos por mes del Resumen y de
+ * Potion Bottle. Va al final: si falla, lo diario de Potion ya quedó guardado.
  *
  * ── Qué pasa si algo falla ────────────────────────────────────────────────
  *
@@ -115,11 +120,41 @@ export async function GET(req: Request) {
     }
   }
 
+  // Lo mensual, por app y con mediación. AdMob puede omitir los meses sin movimiento:
+  // se guardan en cero, para distinguirlos de los que nunca se copiaron.
+  const hoy = hoyAdMob()
+  const meses = ultimosMeses(hoy)
+  const mensual = await gananciaMensualAdMob(cfg.config, meses[0], hoy)
+  if (mensual.estado !== 'ok') {
+    console.error('[cron/admob-stats] falló el informe mensual:', mensual.estado, mensual.detalle)
+    return NextResponse.json({ ok: false, configurado: true, filas: filas.length, mensual: mensual.estado, detalle: mensual.detalle }, { status: 500 })
+  }
+  // Un informe vacío no es creíble: no se pisan con ceros los meses guardados.
+  if (mensual.meses.length === 0) {
+    console.error('[cron/admob-stats] el informe mensual vino vacío')
+    return NextResponse.json({ ok: false, configurado: true, filas: filas.length, mensual: 'vacio' }, { status: 500 })
+  }
+  const filasMensual = new Map<string, { mes: string; app: string; ganancia_micros: number; actualizado_en: string }>(
+    Object.values(APPS_GANANCIAS).flat().flatMap(app =>
+      meses.map(mes => [`${mes} ${app}`, { mes, app, ganancia_micros: 0, actualizado_en: ahora }] as const)),
+  )
+  for (const m of mensual.meses) {
+    filasMensual.set(`${m.mes} ${m.app}`, { mes: m.mes, app: m.app, ganancia_micros: m.gananciaMicros, actualizado_en: ahora })
+  }
+  const { error: errorMensual } = await admin
+    .from('admob_mensual')
+    .upsert([...filasMensual.values()], { onConflict: 'mes,app' })
+  if (errorMensual) {
+    console.error('[cron/admob-stats] no se guardó lo mensual (¿falta supabase-admob-mensual-2026-12-30.sql?):', errorMensual.message)
+    return NextResponse.json({ ok: false, configurado: true, filas: filas.length, error: errorMensual.message }, { status: 500 })
+  }
+
   const fechas = filas.map(f => f.fecha).sort()
   return NextResponse.json({
     ok: true,
     configurado: true,
     filas: filas.length,
+    filasMensual: filasMensual.size,
     desde: fechas[0] ?? null,
     hasta: fechas[fechas.length - 1] ?? null,
   })

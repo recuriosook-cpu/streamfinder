@@ -7,6 +7,8 @@ import type { AdminOverview, Metrica, PorAparato, SiguenConGlynbox } from '@/app
 import type { ContenidoSemana, TopMedia } from '@/app/api/admin/contenido/route'
 import type { MonitorUltimo } from '@/app/api/admin/monitor/route'
 import { fmtDuracion } from '@/lib/format-duracion'
+import type { GananciasPorMes as DatosGanancias } from '@/app/api/admin/ganancias/route'
+import { GananciasPorMes } from './GananciasPorMes'
 import { RefrescoControl, useRefrescoAlVolver } from './Refresco'
 import {
   Users, FileText, List, Star, AlertCircle, Film, Tv,
@@ -303,7 +305,7 @@ export default function ResumenPage() {
    * entrada y cada bloque dice "cargando" hasta que llega lo suyo: antes un
    * spinner tapaba todo hasta que terminaban los tres.
    */
-  const [cargando, setCargando] = useState({ overview: true, contenido: true, monitor: true })
+  const [cargando, setCargando] = useState({ overview: true, contenido: true, monitor: true, ganancias: true })
   const [refrescando, setRefrescando] = useState(false)
   const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null)
   const [error,   setError]   = useState<string | null>(null)
@@ -311,6 +313,7 @@ export default function ResumenPage() {
   const [overview,  setOverview]  = useState<AdminOverview | null>(null)
   const [contenido, setContenido] = useState<ContenidoSemana | null>(null)
   const [monitor,   setMonitor]   = useState<MonitorUltimo | null>(null)
+  const [ganancias, setGanancias] = useState<DatosGanancias | null>(null)
 
   // Carga los datos. Cada respuesta se pinta apenas llega; en los refrescos
   // (`refrescar`) los números de antes quedan a la vista y sólo gira el botón.
@@ -336,6 +339,7 @@ export default function ResumenPage() {
       cargar<AdminOverview>('/api/admin/overview', setOverview, 'overview'),
       cargar<ContenidoSemana>('/api/admin/contenido?parte=semana', setContenido, 'contenido'),
       cargar<MonitorUltimo>('/api/admin/monitor', setMonitor, 'monitor'),
+      cargar<DatosGanancias>('/api/admin/ganancias', setGanancias, 'ganancias'),
     ])
 
     const fallas = [!ov && '/api/admin/overview', !cont && '/api/admin/contenido'].filter(Boolean)
@@ -654,6 +658,8 @@ export default function ResumenPage() {
             </BarChart>
           </ResponsiveContainer>
         </div>
+
+        <GananciasPorMes datos={ganancias} cargando={cargando.ganancias} />
 
         {/* Top 5 */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

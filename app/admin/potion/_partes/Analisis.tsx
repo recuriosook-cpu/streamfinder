@@ -14,6 +14,7 @@ import { fmtDuracion } from '@/lib/format-duracion'
 import { RefrescoControl, useRefrescoAlVolver } from '@/app/admin/_components/Refresco'
 import { Crecimiento } from './Crecimiento'
 import { Ganancia } from './Ganancia'
+import { GananciasPorMesDePotion } from '@/app/admin/_components/GananciasPorMes'
 import {
   Bloque, Plegable, Subtitulo, Dato, SinDatos, TablaDeslizable, numero, pct, dec, diaCorto, tooltipStyle,
 } from './piezas'
@@ -492,6 +493,7 @@ export function Analisis() {
 
         {/* 6. Ganancia: fuera de `datos`, se ve aunque falle la conexión con el juego */}
         <Ganancia recarga={recarga} desde={desde} rango={rango} lanzamiento={lanzamiento} />
+        <GananciasPorMesDePotion recarga={recarga} />
 
         {ok && (
           <div className={`transition-opacity ${cargando ? 'opacity-60' : ''}`}>
