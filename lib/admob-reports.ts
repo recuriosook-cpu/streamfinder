@@ -1,9 +1,9 @@
 /**
- * Lectura de los informes de AdMob: el de red, por día, para Potion Bottle; y
- * el de mediación, por mes y por app, para toda la cuenta.
+ * Lectura del informe de mediación de AdMob (la red de AdMob más Liftoff e
+ * InMobi): por día para Potion Bottle, y por mes y por app para toda la cuenta.
  *
  * AdMob sí tiene una API de informes (a diferencia de Play, que deja CSVs en
- * un bucket): `networkReport:generate` devuelve filas por día, formato de
+ * un bucket): `mediationReport:generate` devuelve filas por día, formato de
  * anuncio y país. Este módulo pide el token, arma el pedido y devuelve filas
  * listas para guardar.
  *
@@ -42,15 +42,16 @@
  * la cuenta.
  */
 
-// ── La app ─────────────────────────────────────────────────────────────────
+import { APPS_GANANCIAS } from '@/lib/admob-meses'
+
+// ── La cuenta ─────────────────────────────────────────────────────────────────
 
 /**
- * El editor y la app de Potion Bottle en AdMob, de `botellas/src/game/anuncios.ts`.
- * Van escritos acá y no por entorno por lo mismo que el paquete de Play: no
+ * El editor de AdMob, el mismo para todas las apps (los ID de cada una están en
+ * `lib/admob-meses.ts`). Va escrito acá y no por entorno por lo mismo que el paquete de Play: no
  * cambian sin publicar otra app.
  */
 export const EDITOR_ADMOB = 'pub-7004694054304140'
-export const APP_ADMOB_POTION = 'ca-app-pub-7004694054304140~4405107800'
 
 export const MONEDA_ADMOB = 'USD'
 
@@ -118,8 +119,10 @@ async function obtenerToken(config: ConfigAdMob): Promise<ResultadoToken> {
 
 // ── Informe ────────────────────────────────────────────────────────────────
 
-/** Un día de un formato en un país. */
+/** Un día de un formato en un país, de una app. */
 export interface FilaAdMob {
+  /** El ID de la app en AdMob: Android y iPhone van aparte. */
+  app: string
   /** `YYYY-MM-DD`, en la zona horaria de la cuenta de AdMob. */
   fecha: string
   /** Como lo nombra AdMob: `REWARDED`, `INTERSTITIAL`, `BANNER`… */
@@ -155,6 +158,18 @@ function entero(v: unknown): number {
   return Number.isFinite(n) ? Math.round(n) : 0
 }
 
+/**
+ * La ganancia en micros del informe de mediación, o `null` si no se entiende.
+ * Suele venir en `microsValue`; el ejemplo de la documentación
+ * usa `decimal_value`, también en micros.
+ */
+function microsDe(v: Record<string, unknown> | undefined): number | null {
+  const crudo = v?.microsValue ?? v?.decimalValue ?? v?.decimal_value
+  if (crudo === undefined || crudo === null || crudo === '') return null
+  const n = Number(crudo)
+  return Number.isFinite(n) ? Math.round(n) : null
+}
+
 type Valor = { value?: string; integerValue?: string; microsValue?: string; doubleValue?: number }
 type RespuestaFila = {
   row?: {
@@ -163,10 +178,9 @@ type RespuestaFila = {
   }
 }
 
-/** Pide un informe (el de red o el de mediación) y devuelve las partes de la respuesta sin interpretar. */
+/** Pide el informe de mediación y devuelve las partes de la respuesta sin interpretar. */
 async function pedirInforme(
   config: ConfigAdMob,
-  informe: 'networkReport' | 'mediationReport',
   reportSpec: Record<string, unknown>,
 ): Promise<{ estado: 'ok'; partes: RespuestaFila[] } | FallaInforme> {
   const token = await obtenerToken(config)
@@ -179,7 +193,7 @@ async function pedirInforme(
   let res: Response
   try {
     res = await fetch(
-      `https://admob.googleapis.com/v1/accounts/${EDITOR_ADMOB}/${informe}:generate`,
+      `https://admob.googleapis.com/v1/accounts/${EDITOR_ADMOB}/mediationReport:generate`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${token.token}`, 'Content-Type': 'application/json' },
@@ -205,42 +219,48 @@ async function pedirInforme(
 
 /**
  * Las filas del informe entre `desde` y `hasta` (`YYYY-MM-DD`, inclusive),
- * por día, formato y país, sólo de Potion Bottle.
+ * por día, app, formato y país, sólo de Potion Bottle (Android y iPhone).
  */
 export async function informeAdMob(
   config: ConfigAdMob,
   desde: string,
   hasta: string,
 ): Promise<ResultadoInforme> {
-  const informe = await pedirInforme(config, 'networkReport', {
+  const informe = await pedirInforme(config, {
     dateRange: { startDate: aFechaApi(desde), endDate: aFechaApi(hasta) },
-    dimensions: ['DATE', 'FORMAT', 'COUNTRY'],
+    dimensions: ['DATE', 'APP', 'FORMAT', 'COUNTRY'],
     metrics: ['ESTIMATED_EARNINGS', 'IMPRESSIONS', 'AD_REQUESTS', 'MATCHED_REQUESTS', 'CLICKS'],
-    dimensionFilters: [{ dimension: 'APP', matchesAny: { values: [APP_ADMOB_POTION] } }],
+    dimensionFilters: [{ dimension: 'APP', matchesAny: { values: APPS_GANANCIAS.potion } }],
     localizationSettings: { currencyCode: MONEDA_ADMOB },
   })
   if (informe.estado !== 'ok') return informe
 
   const filas: FilaAdMob[] = []
   for (const parte of informe.partes) {
-    const d = parte.row?.dimensionValues
-    const m = parte.row?.metricValues
-    if (!d || !m) continue
+    if (!parte.row) continue
+    const d = parte.row.dimensionValues ?? {}
+    const m = parte.row.metricValues ?? {}
 
     // `DATE` viene como `20261019`.
     const crudo = d.DATE?.value ?? ''
-    if (!/^\d{8}$/.test(crudo)) continue
+    const app = d.APP?.value ?? ''
+    const gananciaMicros = microsDe(m.ESTIMATED_EARNINGS)
+    // Mejor fallar que guardar un cero inventado.
+    if (!/^\d{8}$/.test(crudo) || !app || gananciaMicros === null) {
+      return { estado: 'error', detalle: `fila que no se entiende: ${JSON.stringify(parte.row).slice(0, 300)}` }
+    }
     const fecha = `${crudo.slice(0, 4)}-${crudo.slice(4, 6)}-${crudo.slice(6, 8)}`
 
     const pais = (d.COUNTRY?.value ?? '').toUpperCase()
     filas.push({
+      app,
       fecha,
       // La API los manda en minúscula (`rewarded`) aunque la documentación
       // los escriba en mayúscula. Se guardan en mayúscula, como los nombra
       // el panel.
       formato: (d.FORMAT?.value || 'desconocido').toUpperCase(),
       pais: /^[A-Z]{2}$/.test(pais) ? pais : 'ZZ',
-      gananciaMicros: entero(m.ESTIMATED_EARNINGS?.microsValue),
+      gananciaMicros,
       impresiones: entero(m.IMPRESSIONS?.integerValue),
       solicitudes: entero(m.AD_REQUESTS?.integerValue),
       solicitudesConAnuncio: entero(m.MATCHED_REQUESTS?.integerValue),
@@ -261,18 +281,6 @@ export interface MesAdMob {
 }
 
 /**
- * La ganancia en micros del informe de mediación, o `null` si no se entiende.
- * El de red la manda en `microsValue`; el ejemplo de la documentación del de
- * mediación usa `decimal_value`, también en micros.
- */
-function microsDe(v: Record<string, unknown> | undefined): number | null {
-  const crudo = v?.microsValue ?? v?.decimalValue ?? v?.decimal_value
-  if (crudo === undefined || crudo === null || crudo === '') return null
-  const n = Number(crudo)
-  return Number.isFinite(n) ? Math.round(n) : null
-}
-
-/**
  * Lo ganado por mes y por app en TODA la cuenta: la red de AdMob más las de
  * mediación (Liftoff, InMobi). AdMob puede no mandar fila para un mes sin
  * movimiento: completarlo es de quien llama.
@@ -282,7 +290,7 @@ export async function gananciaMensualAdMob(
   desde: string,
   hasta: string,
 ): Promise<{ estado: 'ok'; meses: MesAdMob[] } | FallaInforme> {
-  const informe = await pedirInforme(config, 'mediationReport', {
+  const informe = await pedirInforme(config, {
     dateRange: { startDate: aFechaApi(desde), endDate: aFechaApi(hasta) },
     dimensions: ['MONTH', 'APP'],
     metrics: ['ESTIMATED_EARNINGS'],

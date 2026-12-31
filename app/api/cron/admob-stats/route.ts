@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAdminClient } from '@/lib/service-role'
-import { APP_ADMOB_POTION, gananciaMensualAdMob, informeAdMob, leerConfigAdMob } from '@/lib/admob-reports'
+import { gananciaMensualAdMob, informeAdMob, leerConfigAdMob } from '@/lib/admob-reports'
 import { APPS_GANANCIAS, hoyAdMob, ultimosMeses } from '@/lib/admob-meses'
 
 /**
@@ -13,7 +13,8 @@ import { APPS_GANANCIAS, hoyAdMob, ultimosMeses } from '@/lib/admob-meses'
  *
  * ── Qué baja ──────────────────────────────────────────────────────────────
  *
- * Los últimos `DIAS` días, por día, formato y país, a `admob_stats`. No sólo
+ * Los últimos `DIAS` días, por día, app (Android y iPhone), formato y país, con
+ * la mediación incluida, a `admob_stats`. No sólo
  * ayer: AdMob ajusta la ganancia estimada de los días anteriores, y así cada
  * corrida pisa los números viejos con los corregidos. Todo es un `upsert` por
  * (app, fecha, formato, país), así que correrlo dos veces no duplica nada.
@@ -93,7 +94,7 @@ export async function GET(req: Request) {
 
   const ahora = new Date().toISOString()
   const filas = informe.filas.map(f => ({
-    app_id:                  APP_ADMOB_POTION,
+    app_id:                  f.app,
     fecha:                   f.fecha,
     formato:                 f.formato,
     pais:                    f.pais,

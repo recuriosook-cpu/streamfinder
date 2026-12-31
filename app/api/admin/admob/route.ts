@@ -4,7 +4,8 @@ import { cookies } from 'next/headers'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAdminClient } from '@/lib/service-role'
 import { VENTANA_POR_DEFECTO, esVentana, type Ventana } from '@/lib/metricas-ventanas'
-import { APP_ADMOB_POTION, MONEDA_ADMOB } from '@/lib/admob-reports'
+import { MONEDA_ADMOB } from '@/lib/admob-reports'
+import { APPS_GANANCIAS } from '@/lib/admob-meses'
 import { getPotionClient } from '@/lib/potion-supabase'
 import { contarUsuarios } from '@/lib/potion-usuarios'
 
@@ -12,7 +13,8 @@ import { contarUsuarios } from '@/lib/potion-usuarios'
  * GET /api/admin/admob?dias=7|30&desde=YYYY-MM-DD
  *
  * La sección de AdMob de `/admin/potion`: la ganancia por día, los totales
- * por formato de anuncio y por país, y la ganancia por usuario por día.
+ * por formato de anuncio y por país, y la ganancia por usuario por día. Suma
+ * Android y iPhone, y la mediación además de la red de AdMob.
  *
  * Lee de `admob_stats`, que llena `/api/cron/admob-stats` una vez por día. Acá
  * no se toca AdMob: si el cron no corrió, esto devuelve lo último que haya y
@@ -177,7 +179,7 @@ function vacio(dias: Ventana, motivo: 'sin_migracion' | 'sin_datos', rango: AdMo
 /** El primer y el último día de la tabla, por el índice (app_id, fecha DESC). */
 async function rangoDe(admin: SupabaseClient): Promise<AdMobResumen['rango']> {
   const extremo = (ascending: boolean) =>
-    admin.from('admob_stats').select('fecha').eq('app_id', APP_ADMOB_POTION)
+    admin.from('admob_stats').select('fecha').in('app_id', APPS_GANANCIAS.potion)
       .order('fecha', { ascending }).limit(1).maybeSingle()
   const [primero, ultimo] = await Promise.all([extremo(true), extremo(false)])
   const desde = (primero.data as { fecha?: string } | null)?.fecha
@@ -216,11 +218,12 @@ export async function GET(req: NextRequest) {
       const { data, error } = await admin
         .from('admob_stats')
         .select('fecha, formato, pais, ganancia_micros, impresiones, actualizado_en')
-        .eq('app_id', APP_ADMOB_POTION)
+        .in('app_id', APPS_GANANCIAS.potion)
         .gte('fecha', desde)
         .order('fecha', { ascending: true })
         .order('formato', { ascending: true })
         .order('pais', { ascending: true })
+        .order('app_id', { ascending: true })
         .range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)
       if (error) return { filas, error }
       filas.push(...((data ?? []) as FilaSql[]))

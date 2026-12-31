@@ -136,7 +136,7 @@ export function Ganancia({
           )}
 
           <p className="text-[11px] text-zinc-500 mt-3 leading-relaxed">
-            Anuncios: ganancia estimada por AdMob
+            Anuncios: ganancia estimada de AdMob y su mediación, Android y iPhone
             {admob?.actualizadoEn && <> (al {new Date(admob.actualizadoEn).toLocaleDateString('es-AR')})</>}; la
             definitiva sale a principio del mes siguiente. Compras: estimadas con el precio de lista de cada
             producto, antes de la comisión de la tienda.
