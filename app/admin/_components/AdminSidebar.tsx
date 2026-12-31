@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { marcarAparatoPropio } from '@/lib/analytics'
 import {
   LayoutDashboard, Users, Activity, Flag, BarChart3,
-  Shield, X, Menu, ArrowLeft, ChevronRight, Clapperboard, FlaskConical, Newspaper,
+  Shield, X, Menu, ArrowLeft, ChevronRight, Clapperboard, FlaskConical, Newspaper, Pin,
 } from 'lucide-react'
 
 const NAV = [
@@ -16,6 +16,7 @@ const NAV = [
   { href: '/admin/reportes',  icon: Flag,             label: 'Reportes',  emoji: '🚨' },
   { href: '/admin/metricas',  icon: BarChart3,        label: 'Métricas',  emoji: '📈' },
   { href: '/admin/recomendaciones', icon: Clapperboard, label: 'Recomendaciones', emoji: '🎥' },
+  { href: '/admin/inicio',    icon: Pin,              label: 'Inicio de la app', emoji: '📌' },
   { href: '/admin/noticias',  icon: Newspaper,        label: 'Noticias',  emoji: '📰' },
   // El juego lleva su ícono en vez de un emoji. Ver `app/admin/potion/page.tsx`.
   { href: '/admin/potion', icon: FlaskConical, label: 'Potion Bottle', emoji: '🧪', imagen: '/potion-icono.png' },
