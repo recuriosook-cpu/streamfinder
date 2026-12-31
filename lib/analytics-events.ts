@@ -500,6 +500,16 @@ export const EVENT_NAMES = [
    */
   'resena_leida',
 
+  // ── El inicio de la app (desde la que sigue a la 1.0.30) ─────────────────
+  //
+  // Ninguno de los dos se guarda en `analytics_events`: `/api/track` se los
+  // pasa a `inicio_registrar`. Ver `lib/medicion-inicio.ts`.
+
+  /** Qué secciones vio en una visita y hasta dónde bajó. Se repite, cada vez más completo. */
+  'inicio_visita',
+  /** Tocó algo de una sección. props: { visita, seccion, posicion, destino, lugar } */
+  'inicio_toque',
+
   /**
    * La app, hasta la 1.0.28: guardó la historia del Wrapped en la galería.
    * props: { anio, propio }. Después va como `compartido`.

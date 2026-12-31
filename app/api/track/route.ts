@@ -6,6 +6,7 @@ import { classifyUserAgent, motivoLinuxDeAfuera } from '@/lib/analytics-bots'
 import { paisDelPedido, motivoPaisBloqueado } from '@/lib/geo'
 import { aparatoDe, detectarDispositivo, esAparato, sistemaDeLaApp } from '@/lib/device'
 import { esRed, esTipo } from '@/lib/compartir-datos'
+import { filaFicha, filaToque, filaVisita, type LoteInicio } from '@/lib/medicion-inicio'
 import {
   scrubString,
   sanitizeProps,
@@ -154,6 +155,7 @@ export async function POST(req: NextRequest) {
     const lecturas: Lectura[] = []
     const noticias: LecturaNoticia[] = []
     const compartidos: Compartidos = { toques: [], visitas: [], altas: [] }
+    const inicio: LoteInicio = { visitas: [], toques: [], fichas: [] }
     let discarded = 0
 
     for (const raw of rawEvents.slice(0, MAX_EVENTS_PER_BATCH)) {
@@ -203,6 +205,18 @@ export async function POST(req: NextRequest) {
         continue
       }
 
+      // Lo que se vio y se tocó en el inicio de la app, a sus tablas.
+      if (ev.name === 'inicio_visita' || ev.name === 'inicio_toque') {
+        const p = (ev.props ?? {}) as Record<string, unknown>
+        const quien = { a: anonId, u: cleanUuid(ev.user_id) }
+        const visita = ev.name === 'inicio_visita' ? filaVisita(p, quien, sistema) : null
+        const toque = ev.name === 'inicio_toque' ? filaToque(p, quien) : null
+        if (verdict.isBot || (!visita && !toque)) { discarded++; continue }
+        if (visita) inicio.visitas.push(visita)
+        if (toque) inicio.toques.push(toque)
+        continue
+      }
+
       const props = sanitizeProps(ev.props)
       if (props === null) { discarded++; continue }  // se pasó de 2KB
 
@@ -229,6 +243,12 @@ export async function POST(req: NextRequest) {
       if (alta && !verdict.isBot && !automatizado) {
         compartidos.altas.push({ u: alta, a: anonId, propio: props.propio === true })
       }
+
+      // Una ficha abierta desde el inicio: se guarda también de qué sección vino.
+      const ficha = ev.name === 'media_opened' && esApp && !verdict.isBot
+        ? filaFicha(props, { a: anonId, u: cleanUuid(ev.user_id) })
+        : null
+      if (ficha) inicio.fichas.push(ficha)
 
       // Quién entró a cada noticia, para /admin/noticias. El evento se guarda
       // igual; acá sólo se descartan los robots y los aparatos del dueño. Que
@@ -259,7 +279,8 @@ export async function POST(req: NextRequest) {
     }
 
     const hayCompartidos = Object.values(compartidos).some(l => l.length > 0)
-    if (rows.length === 0 && lecturas.length === 0 && !hayCompartidos) {
+    const hayInicio = Object.values(inicio).some(l => l.length > 0)
+    if (rows.length === 0 && lecturas.length === 0 && !hayCompartidos && !hayInicio) {
       return NextResponse.json({ ok: true, accepted: 0, discarded })
     }
 
@@ -282,6 +303,10 @@ export async function POST(req: NextRequest) {
     if (hayCompartidos) {
       const { error: errCompartidos } = await admin.rpc('compartidos_registrar', { p_lote: compartidos })
       if (errCompartidos) console.error('[track] compartidos:', errCompartidos.message)
+    }
+    if (hayInicio) {
+      const { error: errInicio } = await admin.rpc('inicio_registrar', { p_lote: inicio })
+      if (errInicio) console.error('[track] inicio:', errInicio.message)
     }
     if (rows.length === 0) return NextResponse.json({ ok: true, accepted: 0, discarded })
 
