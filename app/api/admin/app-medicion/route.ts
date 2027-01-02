@@ -127,11 +127,16 @@ export interface MedicionApp {
     personas: number
     tarjetasPromedio: number | null
     tarjetasMediana: number | null
+    /** Hasta la 1.0.31, cuando deslizar guardaba. */
     acciones: { accion: string; nombre: string; veces: number; pct: number | null }[]
     deshechas: number
+    /** Antes y después de la 1.0.32. `null` si falta correr `supabase-modo-deslizar-2027-01.sql`. */
+    comparacion: ComparacionDeslizar[] | null
   }
   /** El carrusel "Listas de [nombre]". `null` si falta correr `supabase-panel-listas-perfil-2027-01.sql`. */
   listasPerfil: ListasPerfil[] | null
+  /** "Coinciden en un X%" en perfiles ajenos. `null` si falta correr `supabase-panel-compatibilidad-2027-01.sql`. */
+  compatibilidad: Compatibilidad[] | null
   anuncios: {
     /** El primer `ad_cargado` con ubicación de la ventana. */
     desde: string | null
@@ -163,6 +168,35 @@ export interface ListasPerfil {
   crear: number
   /** Personas que tocaron algo, sobre las que lo vieron. */
   pctTocaron: number | null
+}
+
+/** El cartel de compatibilidad en el perfil de otros, últimos 30 días. */
+export interface Compatibilidad {
+  /** Con el porcentaje, o con "Califiquen más para ver cuánto coinciden". */
+  con: 'porcentaje' | 'pocas'
+  vistas: number
+  personas: number
+  /** Vistas de quien todavía no la seguía. */
+  sinSeguir: number
+  siguieron: number
+  /** Siguieron sobre `sinSeguir`. */
+  pctSiguieron: number | null
+}
+
+/** Cuánto se usa y se califica en el modo deslizar: antes o ahora, en "Qué ver" o en las listas. */
+export interface ComparacionDeslizar {
+  clave: string
+  nombre: string
+  personas: number
+  tarjetas: number
+  /** Por persona y día de uso. */
+  porDia: number | null
+  /** Tarjetas con algo marcado, de cada 100. */
+  marcadas: number | null
+  /** Botones y estrellas, cada 100 tarjetas. */
+  calificaciones: number | null
+  /** Qué marcaron. Vacío en "antes": está en `acciones`. */
+  marcas: { nombre: string; veces: number }[]
 }
 
 /** El anuncio del modo deslizar en una plataforma, últimos 30 días. */
@@ -238,6 +272,12 @@ interface Sql {
     acciones: Record<string, number>
     totalAcciones: number
     deshechas: number
+    /** Faltan si no se corrió `supabase-modo-deslizar-2027-01.sql`. */
+    comparacion?: {
+      version: string; lugar: string; personas: number; tarjetas: number; por_dia: number | null
+      marcadas_100: number | null; calificaciones_100: number | null
+    }[]
+    marcas?: { lugar: string; marca: string; veces: number }[]
   }
   /** Falta si no se corrió `supabase-panel-listas-perfil-2027-01.sql`. */
   listasPerfil?: {
@@ -399,9 +439,22 @@ const ACCIONES = [
   { accion: 'pasar', nombre: 'Pasar' },
 ]
 
+const COMPARAR = [
+  { version: 'antes', lugar: 'que_ver', nombre: 'Qué ver, antes' },
+  { version: 'ahora', lugar: 'que_ver', nombre: 'Qué ver, ahora' },
+  { version: 'ahora', lugar: 'lista', nombre: 'Listas, ahora' },
+]
+
+const MARCAS: Record<string, string> = {
+  me_gusto: 'Me gustó',
+  no_me_gusto: 'No me gustó',
+  quiero_verla: 'Quiero verla',
+  la_vi: 'La vi (sola)',
+  estrellas: 'Estrellas',
+}
+
 /**
- * Tarjetas por persona (las cuenta el SQL): sus acciones menos las que
- * deshizo, sobre todos los que entraron (los que entraron y no pasaron
+ * Tarjetas por persona en "Qué ver" (las cuenta el SQL): las que pasó, sobre todos los que entraron (los que entraron y no pasaron
  * ninguna cuentan como cero).
  */
 function deslizar(d: Sql['deslizar']): MedicionApp['deslizar'] {
@@ -420,6 +473,23 @@ function deslizar(d: Sql['deslizar']): MedicionApp['deslizar'] {
       return { accion, nombre, veces, pct: pct(veces, Number(d.totalAcciones)) }
     }),
     deshechas: Number(d.deshechas),
+    comparacion: d.comparacion
+      ? COMPARAR.map(({ version, lugar, nombre }) => {
+          const c = d.comparacion?.find(x => x.version === version && x.lugar === lugar)
+          return {
+            clave: `${version}-${lugar}`,
+            nombre,
+            personas: Number(c?.personas ?? 0),
+            tarjetas: Number(c?.tarjetas ?? 0),
+            porDia: num(c?.por_dia ?? null),
+            marcadas: num(c?.marcadas_100 ?? null),
+            calificaciones: num(c?.calificaciones_100 ?? null),
+            marcas: version === 'antes' ? [] : (d.marcas ?? [])
+              .filter(m => m.lugar === lugar)
+              .map(m => ({ nombre: MARCAS[m.marca] ?? m.marca, veces: Number(m.veces) })),
+          }
+        })
+      : null,
   }
 }
 
@@ -528,11 +598,12 @@ export async function GET() {
   if (failure) return failure
 
   try {
-    const [conteos, porUsuario, uso, perfiles, ...apagadosPor] = await Promise.all([
+    const [conteos, porUsuario, uso, perfiles, compat, ...apagadosPor] = await Promise.all([
       precalculado(admin, 'admin_app_medicion', SIEMPRE_CACHE, () => admin.rpc('admin_app_medicion')),
       tokens(admin),
       precalculado(admin, 'admin_app_uso', SIEMPRE_CACHE, () => admin.rpc('admin_app_uso')),
       admin.from('profiles').select('id', { count: 'exact', head: true }),
+      admin.rpc('admin_compatibilidad'),
       ...INTERRUPTORES.map(i => apagados(admin, i.clave)),
     ])
 
@@ -544,6 +615,7 @@ export async function GET() {
     const sql = conteos.data as Sql
 
     if (uso.error) console.error('[admin/app-medicion] admin_app_uso:', uso.error.message)
+    if (compat.error && !faltaLaFuncion(compat.error)) console.error('[admin/app-medicion] admin_compatibilidad:', compat.error.message)
     const fila = (uso.data as { activas: number; con_sesion: number; desde: string | null }[] | null)?.[0]
 
     const medicion: MedicionApp = {
@@ -579,6 +651,16 @@ export async function GET() {
         verTodas: Number(l.ver_todas),
         crear: Number(l.crear),
         pctTocaron: pct(Number(l.tocaron), Number(l.personas)),
+      })) ?? null,
+      compatibilidad: (compat.data as {
+        con: Compatibilidad['con']; vistas: number; personas: number; sin_seguir: number; siguieron: number
+      }[] | null)?.map(c => ({
+        con: c.con,
+        vistas: Number(c.vistas),
+        personas: Number(c.personas),
+        sinSeguir: Number(c.sin_seguir),
+        siguieron: Number(c.siguieron),
+        pctSiguieron: pct(Number(c.siguieron), Number(c.sin_seguir)),
       })) ?? null,
       anuncios: anuncios(sql.anuncios),
     }

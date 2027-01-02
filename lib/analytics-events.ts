@@ -357,7 +357,7 @@ export const EVENT_NAMES = [
   // Cuánto se usa: entradas y tarjetas por persona. Ver `lib/useSwipeDeck.ts`
   // de glynbox-mobile.
 
-  /** Entró al modo deslizar. props: { origen } */
+  /** Entró al modo deslizar. props: { origen }; desde la 1.0.32 también 'lista' y 'lista_*'. */
   'deslizar_abierto',
   /**
    * Una tarjeta. props: { accion: 'me_gusto' | 'no_me_gusto' | 'quiero_verla' |
@@ -371,9 +371,13 @@ export const EVENT_NAMES = [
    * `con_estrellas` y `estrellas` (desde el 27/10): si calificó con las
    * estrellas de la tarjeta antes de la acción, y con cuánto (0.5 a 5; `null`
    * sin estrellas). Con estrellas, esa nota reemplaza al 4 o el 2.
+   *
+   * Desde la 1.0.32 deslizar ya no guarda, y `accion` es 'v2|lugar|qué|marcas'
+   * ('v2|que_ver|tarjeta|me_gusto+estrellas'), sin `gesto` ni `con_estrellas`.
+   * Ver `lib/medicionDeslizar.ts` de glynbox-mobile.
    */
   'deslizar_accion',
-  /** Deshizo la última. props: { accion, media_type, media_id } */
+  /** Deshizo la última, hasta la 1.0.31. props: { accion, media_type, media_id } */
   'deslizar_deshacer',
 
   // ── Recomendaciones (sólo la app, 1.0.16) ───────────────────────────────
@@ -438,6 +442,13 @@ export const EVENT_NAMES = [
    */
   'perfil_listas_visto',
   'perfil_listas_toque',
+  /**
+   * Sólo de la app (1.0.32): "Coinciden en un X%" en el perfil de otra persona.
+   * Se vio (una vez por perfil cada media hora): { con: 'porcentaje' | 'pocas',
+   * porcentaje, ya_sigue }. La siguió después de verlo: { con, porcentaje }.
+   */
+  'compatibilidad_visto',
+  'compatibilidad_seguir',
 
   // ── Gente con tu gusto (web y app, 2026-10) ─────────────────────────────
 

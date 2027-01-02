@@ -192,6 +192,71 @@ function TablaVistos({ an }: { an: MedicionApp['anuncios'] }) {
   )
 }
 
+const ORIGENES: Record<string, string> = {
+  que_ver: 'Qué ver',
+  home: 'Home',
+  wrapped: 'el Wrapped',
+  lista: 'una lista',
+  lista_watched: 'Ya vi',
+  lista_watchlist: 'Para ver',
+  lista_favorites: 'Me gusta',
+}
+
+const decimal = (n: number | null) => n?.toLocaleString('es-AR') ?? '—'
+
+/** Si con los botones se califica más o menos que cuando deslizar guardaba. */
+function ComparacionModoDeslizar({ filas }: { filas: MedicionApp['deslizar']['comparacion'] }) {
+  return (
+    <div className="mb-6">
+      <p className="text-xs font-semibold text-white mb-1">Antes y después del cambio (1.0.32)</p>
+      {!filas ? (
+        <p className="text-xs text-[#A0A0B0] py-3">Falta correr supabase-modo-deslizar-2027-01.sql.</p>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-[11px] uppercase tracking-wide text-[#A0A0B0] border-b border-[#2A2A3A]">
+                  <th className="text-left font-medium py-2 pr-3">Dónde</th>
+                  <th className="text-right font-medium py-2 px-2">Personas</th>
+                  <th className="text-right font-medium py-2 px-2">Tarjetas</th>
+                  <th className="text-right font-medium py-2 px-2">Por persona y día</th>
+                  <th className="text-right font-medium py-2 px-2">Marcadas c/100</th>
+                  <th className="text-right font-medium py-2 pl-2">Calificaciones c/100</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map(f => (
+                  <tr key={f.clave} className="border-b border-[#2A2A3A]/60 last:border-0 align-top">
+                    <td className="py-2 pr-3 text-white">
+                      {f.nombre}
+                      {f.marcas.length > 0 && (
+                        <span className="block text-[11px] text-[#A0A0B0] mt-0.5">
+                          {f.marcas.map(m => `${m.nombre} ${numero(m.veces)}`).join(' · ')}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 px-2 text-right tabular-nums text-zinc-400">{numero(f.personas)}</td>
+                    <td className="py-2 px-2 text-right tabular-nums text-zinc-400">{numero(f.tarjetas)}</td>
+                    <td className="py-2 px-2 text-right tabular-nums text-white font-semibold">{decimal(f.porDia)}</td>
+                    <td className="py-2 px-2 text-right tabular-nums text-white font-semibold">{decimal(f.marcadas)}</td>
+                    <td className="py-2 pl-2 text-right tabular-nums text-emerald-400 font-semibold">{decimal(f.calificaciones)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[10px] text-[#A0A0B0] mt-3 leading-relaxed">
+            Antes = los 30 días previos al cambio; ahora = los últimos 30. Para comparar, mirá Marcadas: tarjetas con
+            algo marcado. Calificaciones cuenta cada botón y las estrellas, y ahora una tarjeta puede sumar varias;
+            antes sumaba una sola (las estrellas de antes no se contaban aparte). De las listas no hay datos de antes.
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
 /** Si el anuncio del modo deslizar espanta: cuántos lo pasaron y cuántos se fueron ahí. */
 function TablaEnDeslizar({ filas }: { filas: MedicionApp['anuncios']['enDeslizar'] }) {
   return (
@@ -272,6 +337,44 @@ function TablaListasPerfil({ filas }: { filas: MedicionApp['listasPerfil'] }) {
       <p className="text-[10px] text-[#A0A0B0] mt-3 leading-relaxed">
         Vista = un segundo en pantalla, una por perfil cada media hora. % tocaron = personas que tocaron algo sobre las
         que lo vieron. Llega desde la app 1.0.32.
+      </p>
+    </>
+  )
+}
+
+function TablaCompatibilidad({ filas }: { filas: MedicionApp['compatibilidad'] }) {
+  if (!filas) return <p className="text-xs text-[#A0A0B0] py-3">Falta correr supabase-panel-compatibilidad-2027-01.sql.</p>
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-[11px] uppercase tracking-wide text-[#A0A0B0] border-b border-[#2A2A3A]">
+              <th className="text-left font-medium py-2 pr-3">Qué vieron</th>
+              <th className="text-right font-medium py-2 px-2">Veces</th>
+              <th className="text-right font-medium py-2 px-2">Personas</th>
+              <th className="text-right font-medium py-2 px-2">Sin seguirla todavía</th>
+              <th className="text-right font-medium py-2 px-2">La siguieron</th>
+              <th className="text-right font-medium py-2 pl-2">% siguieron</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(f => (
+              <tr key={f.con} className="border-b border-[#2A2A3A]/60 last:border-0">
+                <td className="py-2 pr-3 text-white">{f.con === 'porcentaje' ? '“Coinciden en un X%”' : '“Califiquen más…”'}</td>
+                <td className="py-2 px-2 text-right tabular-nums text-white font-semibold">{numero(f.vistas)}</td>
+                <td className="py-2 px-2 text-right tabular-nums text-zinc-400">{numero(f.personas)}</td>
+                <td className="py-2 px-2 text-right tabular-nums text-zinc-300">{numero(f.sinSeguir)}</td>
+                <td className="py-2 px-2 text-right tabular-nums text-zinc-300">{numero(f.siguieron)}</td>
+                <td className="py-2 pl-2 text-right tabular-nums text-emerald-400 font-semibold">{pct(f.pctSiguieron)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[10px] text-[#A0A0B0] mt-3 leading-relaxed">
+        Cuenta una vez por perfil cada media hora. % siguieron = la siguieron desde ese perfil después de verlo, sobre las
+        veces que lo vio alguien que todavía no la seguía. Llega desde la app 1.0.32.
       </p>
     </>
   )
@@ -369,7 +472,7 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
     )
   }
 
-  const { onboarding, notificaciones: n, deslizar: d, anuncios: an, listasPerfil } = datos
+  const { onboarding, notificaciones: n, deslizar: d, anuncios: an, listasPerfil, compatibilidad } = datos
 
   return (
     <>
@@ -428,7 +531,7 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
               {d.aperturas.map(a => (
                 <Cifra
                   key={a.origen}
-                  label={`Abrieron desde ${a.origen === 'que_ver' ? 'Qué ver' : a.origen === 'home' ? 'Home' : a.origen}`}
+                  label={`Abrieron desde ${ORIGENES[a.origen] ?? a.origen}`}
                   valor={numero(a.personas)}
                   detalle={`${numero(a.veces)} ${a.veces === 1 ? 'vez' : 'veces'}`}
                 />
@@ -440,6 +543,9 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
               />
             </div>
 
+            <ComparacionModoDeslizar filas={d.comparacion} />
+
+            <p className="text-xs font-semibold text-white mb-1">Hasta la 1.0.31, cuando deslizar guardaba</p>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-[11px] uppercase tracking-wide text-[#A0A0B0] border-b border-[#2A2A3A]">
@@ -461,8 +567,8 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
               </tbody>
             </table>
             <p className="text-[10px] text-[#A0A0B0] mt-3 leading-relaxed">
-              Tarjetas por persona = acciones menos las que deshizo, sobre todos los que entraron (quien entró y no
-              pasó ninguna cuenta como cero). El reparto cuenta todas las acciones; se deshicieron {numero(d.deshechas)}.
+              Tarjetas por persona = las que pasó en Qué ver desde siempre, sobre todos los que entraron (quien entró y
+              no pasó ninguna cuenta como cero). El reparto cuenta todas las acciones; se deshicieron {numero(d.deshechas)}.
             </p>
           </>
         )}
@@ -470,6 +576,10 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
 
       <Bloque titulo="Listas en el perfil" subtitulo="El carrusel “Listas de [nombre]” · últimos 30 días">
         <TablaListasPerfil filas={listasPerfil} />
+      </Bloque>
+
+      <Bloque titulo="Compatibilidad en el perfil de otros" subtitulo="El cartel “Coinciden en un X%” · últimos 30 días">
+        <TablaCompatibilidad filas={compatibilidad} />
       </Bloque>
 
       <Bloque

@@ -17,7 +17,9 @@ import { coincidenciaCon, coincidenciasCon, genteConTuGusto } from '@/lib/gusto'
  * /api/community/gusto — "Gente con tu gusto". La lógica está en `lib/gusto.ts`.
  *
  *   GET                  el carrusel de quien pide
- *   GET ?con=<id>        "Coinciden en X%" con esa persona, para su perfil
+ *   GET ?con=<id>        "Coinciden en X%" con esa persona, para su perfil, y
+ *                        hasta dos títulos que les encantaron a los dos;
+ *                        `pocas` si tienen menos de 5 en común
  *   GET ?con=<id>,<id>…  con varias (hasta 100): la pestaña "Compatibilidad"
  *                        de la web, con la gente que sigue
  *
@@ -48,8 +50,8 @@ export async function GET(req: NextRequest) {
     }
     if (con) {
       if (!UUID.test(con)) return jsonError('Usuario inválido', 400)
-      const c = await coincidenciaCon(admin, userId, con)
-      return NextResponse.json({ coincidencia: c }, { headers: { ...CORS_HEADERS, ...privateCache(600) } })
+      const resultado = await coincidenciaCon(admin, userId, con)
+      return NextResponse.json(resultado, { headers: { ...CORS_HEADERS, ...privateCache(600) } })
     }
 
     // A quién ya sigue y los bloqueos, en las dos direcciones. Los bloqueos
