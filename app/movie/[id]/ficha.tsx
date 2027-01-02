@@ -3,6 +3,7 @@ import TextoEspana from '@/components/TextoEspana'
 import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { hoyDeFicha, reducirFechas } from '@/lib/estreno-pais'
 import { COUNTRIES } from '@/lib/countries'
+import PuntajeGlynbox from '@/components/PuntajeGlynbox'
 import PosterAmpliado from '@/components/PosterAmpliado'
 import { parseAwards } from '@/lib/omdb'
 import { getOMDBRatings } from '@/lib/omdb-cache'
@@ -400,6 +401,8 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
                 </span>
               )}
             </div>
+
+            <PuntajeGlynbox nota={nota} titulo={movie.title} idioma={idioma} />
 
             {/* Genres */}
             {movie.genres?.length > 0 && (

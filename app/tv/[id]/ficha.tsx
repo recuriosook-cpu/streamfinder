@@ -42,6 +42,7 @@ import Image from 'next/image'
 import Link from '@/components/Enlace'
 import { Star, Tv, Calendar } from 'lucide-react'
 import StreamingSection from '@/components/StreamingSection'
+import PuntajeGlynbox from '@/components/PuntajeGlynbox'
 import PosterAmpliado from '@/components/PosterAmpliado'
 import { EpisodiosVistosProvider, ProgresoSerie } from '@/components/EpisodiosVistos'
 import { hoyDeFicha } from '@/lib/estreno-pais'
@@ -368,6 +369,8 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
                 </span>
               )}
             </div>
+
+            <PuntajeGlynbox nota={nota} titulo={show.name} idioma={idioma} />
 
             {show.genres?.length > 0 && (
               <div className="flex flex-wrap gap-2 mb-3">
