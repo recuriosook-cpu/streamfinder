@@ -1,4 +1,6 @@
 ﻿import { getMovieDetails, originalTitleIfDifferent, getMovieProviders, getMovieCredits, getBackdropUrl, getPosterUrl, getMovieReleaseDates } from '@/lib/tmdb'
+import TextoEspana from '@/components/TextoEspana'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { hoyDeFicha, reducirFechas } from '@/lib/estreno-pais'
 import { COUNTRIES } from '@/lib/countries'
 import PosterAmpliado from '@/components/PosterAmpliado'
@@ -76,20 +78,20 @@ async function getTrailerKey(id: number, type: 'movie' | 'tv', idioma: Idioma = 
   try {
     // En inglés, el tráiler en inglés es el primero (y el único) que se pide.
     if (idioma === 'en') {
-      const r = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=en-US`, { next: { revalidate: 3600 } })
+      const r = await fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=en-US`, { next: { revalidate: 3600 } })
       if (!r.ok) return null
       const d = await r.json()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (d.results ?? []).find((v: any) => v.type === 'Trailer' && v.site === 'YouTube')?.key ?? null
     }
-    const r1 = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`, { next: { revalidate: 3600 } })
+    const r1 = await fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`, { next: { revalidate: 3600 } })
     if (r1.ok) {
       const d1 = await r1.json()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const t1 = (d1.results ?? []).find((v: any) => v.type === 'Trailer' && v.site === 'YouTube')
       if (t1) return t1.key as string
     }
-    const r2 = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=en-US`, { next: { revalidate: 3600 } })
+    const r2 = await fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=en-US`, { next: { revalidate: 3600 } })
     if (!r2.ok) return null
     const d2 = await r2.json()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -100,7 +102,7 @@ async function getTrailerKey(id: number, type: 'movie' | 'tv', idioma: Idioma = 
 
 async function getCollection(collectionId: number, idioma: Idioma = 'es'): Promise<CollectionData | null> {
   try {
-    const res = await fetch(
+    const res = await fetchTmdb(
       `https://api.themoviedb.org/3/collection/${collectionId}?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`,
       { next: { revalidate: 3600 } }
     )
@@ -114,8 +116,8 @@ async function getRecommendations(id: number, type: 'movie' | 'tv', idioma: Idio
   const lang = idiomaTmdb(idioma)
   try {
     const [recRes, simRes] = await Promise.all([
-      fetch(`https://api.themoviedb.org/3/${type}/${id}/recommendations?api_key=${TMDB_KEY}&language=${lang}`, { next: { revalidate: 3600 } }),
-      fetch(`https://api.themoviedb.org/3/${type}/${id}/similar?api_key=${TMDB_KEY}&language=${lang}`,         { next: { revalidate: 3600 } }),
+      fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/recommendations?api_key=${TMDB_KEY}&language=${lang}`, { next: { revalidate: 3600 } }),
+      fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/similar?api_key=${TMDB_KEY}&language=${lang}`,         { next: { revalidate: 3600 } }),
     ])
     const recData = recRes.ok ? await recRes.json() : { results: [] }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -360,7 +362,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
 
           {/* Info */}
           <div className="flex-1 min-w-0">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-2 text-white">{movie.title}</h1>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-2 text-white"><TextoEspana tipo="movie" id={movie.id} que="titulo">{movie.title}</TextoEspana></h1>
             {originalTitle && (
               <p className="-mt-1 mb-3 text-xs text-zinc-500">{t.tituloOriginal}{originalTitle}</p>
             )}
@@ -457,7 +459,7 @@ export default async function FichaPelicula({ rawId, idioma }: { rawId: string; 
               <div className="mb-6">
                 <h2 className="text-lg font-semibold mb-2">{t.sinopsis}</h2>
                 {/* En inglés sólo cuando TMDB no tiene sinopsis en el idioma de la ficha. */}
-                <p className="text-zinc-300 leading-relaxed" lang={texto.ingles ? 'en' : undefined}>{texto.texto}</p>
+                <p className="text-zinc-300 leading-relaxed" lang={texto.ingles ? 'en' : undefined}><TextoEspana tipo="movie" id={movie.id} que="sinopsis">{texto.texto}</TextoEspana></p>
               </div>
             )}
 

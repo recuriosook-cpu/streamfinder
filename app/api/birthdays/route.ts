@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 
 const API_KEY  = process.env.NEXT_PUBLIC_TMDB_API_KEY
 const BASE_URL = 'https://api.themoviedb.org/3'
@@ -18,7 +19,7 @@ async function tmdb(path: string, timeoutMs = 8000): Promise<unknown> {
   const controller = new AbortController()
   const timer      = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const res = await fetch(`${BASE_URL}${path}?api_key=${API_KEY}&language=es-AR`, {
+    const res = await fetchTmdb(`${BASE_URL}${path}?api_key=${API_KEY}&language=es-MX`, {
       signal: controller.signal,
       cache:  'no-store', // always fresh — we cache at the response level below
     })

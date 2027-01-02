@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import MediaCard from './MediaCard'
 import { useIdioma, useTr } from '@/components/useIdioma'
-import { tr } from '@/lib/idioma'
+import { paramTitulos, tr } from '@/lib/idioma'
 import { PROVIDER_FILTER_OPTIONS } from '@/lib/providers'
 
 interface Genre { id: number; name: string }
@@ -48,7 +48,7 @@ export default function HomeFilters() {
       const params = new URLSearchParams({ type: mediaType })
       if (selectedGenre) params.set('genre', selectedGenre)
       if (selectedProvider) params.set('provider', selectedProvider)
-      const res = await fetch(`/api/discover?${params}${lang}`)
+      const res = await fetch(`/api/discover?${params}${lang}${paramTitulos()}`)
       const data = await res.json()
       setResults(data.results ?? [])
       setLoading(false)

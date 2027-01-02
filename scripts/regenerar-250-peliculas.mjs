@@ -139,7 +139,7 @@ const aplicar = process.argv.includes('--aplicar')
 const db = createClient(URL, CLAVE, { auth: { persistSession: false } })
 
 async function tmdb(ruta, params = {}) {
-  const q = new URLSearchParams({ api_key: TMDB, language: 'es-ES', ...params })
+  const q = new URLSearchParams({ api_key: TMDB, language: 'es-MX', ...params })
   const r = await fetch(`https://api.themoviedb.org/3${ruta}?${q}`)
   if (!r.ok) throw new Error(`TMDB ${r.status} en ${ruta}`)
   return r.json()

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   CORS_HEADERS,
@@ -15,7 +16,7 @@ import {
 } from '@/lib/community-api'
 import { enforceRateLimit } from '@/lib/rate-limit'
 import { detectarPaisEnSegundoPlano } from '@/lib/pais-perfil'
-import { idiomaTmdb, normalizarIdioma, tr, type Idioma } from '@/lib/idioma'
+import { idiomaTmdb, normalizarIdioma, pideTitulosDeEspana, tr, type Idioma } from '@/lib/idioma'
 import { nivelEn } from '@/lib/notification-content'
 import {
   POCOS_SEGUIDOS,
@@ -568,7 +569,8 @@ async function loadLevelUps(
 async function loadRecommendations(
   supabase: SupabaseClient,
   userId: string,
-  idioma: Idioma
+  idioma: Idioma,
+  espana: boolean
 ): Promise<RecommendationItem[]> {
   if (!TMDB_KEY) return []
 
@@ -590,9 +592,9 @@ async function loadRecommendations(
     genreIds.length > 0 ? `&with_genres=${genreIds.join(',')}` : ''
 
   try {
-    const res = await fetch(
+    const res = await fetchTmdb(
       `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_KEY}` +
-        `&language=${idiomaTmdb(idioma)}&sort_by=vote_average.desc` +
+        `&language=${idiomaTmdb(idioma, espana)}&sort_by=vote_average.desc` +
         `&vote_count.gte=${RECOMMENDATION_MIN_VOTES}&page=1${genreParam}`,
       { next: { revalidate: 3600 } }
     )
@@ -677,6 +679,7 @@ export async function GET(req: NextRequest) {
   const rawMode = req.nextUrl.searchParams.get('mode') ?? 'all'
   // La app manda `lang=en` (1.0.16) o `lang=pt` (1.0.29): los títulos recomendados de TMDB.
   const idioma = normalizarIdioma(req.nextUrl.searchParams.get('lang'))
+  const espana = pideTitulosDeEspana(req.nextUrl.searchParams)
   const mode: FeedMode = (MODES as string[]).includes(rawMode)
     ? (rawMode as FeedMode)
     : 'all'
@@ -733,7 +736,7 @@ export async function GET(req: NextRequest) {
     completar ? cuentasDestacadas(db, userId, followIds).then(ids => actividadDe(ids, true)) : [],
     v2 && mode === 'all'
       ? Promise.all([
-          recomendacionesFerlage(db, idioma),
+          recomendacionesFerlage(db, idioma, espana),
           cumpleanosDeFamosos(db, userId),
           estrenosDeFamosos(db, userId, idioma),
         ]).then(p => p.flat())
@@ -762,7 +765,7 @@ export async function GET(req: NextRequest) {
     getProfilesById(db, profileIds),
     // Sólo en el modo completo: filtrando por "reseñas" o por "listas", meter
     // sugerencias de TMDB rompería el filtro que el usuario acaba de elegir.
-    mode === 'all' ? loadRecommendations(db, userId, idioma) : [],
+    mode === 'all' ? loadRecommendations(db, userId, idioma, espana) : [],
   ])
 
   const body: CommunityFeedResponse = {

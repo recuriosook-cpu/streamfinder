@@ -11,6 +11,8 @@
  * por día no tiene nada que guardar ahí.
  */
 
+import { fetchTmdb } from './tmdb-castellano'
+
 const TMDB = 'https://api.themoviedb.org/3'
 
 /**
@@ -44,7 +46,7 @@ export async function tmdbConEstado<T>(
     : { cache: 'no-store' }
   for (let intento = 0; intento < 2; intento++) {
     try {
-      const res = await fetch(`${TMDB}${ruta}?${qs}`, cache)
+      const res = await fetchTmdb(`${TMDB}${ruta}?${qs}`, cache)
       if (res.status === 429) {
         // Límite de TMDB: se espera un poco y se reintenta una vez.
         await new Promise(r => setTimeout(r, 1500))

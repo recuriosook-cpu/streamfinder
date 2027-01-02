@@ -1,4 +1,5 @@
 import { NextResponse, after, type NextRequest } from 'next/server'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -245,7 +246,7 @@ async function nombreDe(mediaType: 'movie' | 'tv', tmdbId: number, idioma: Idiom
   const key = process.env.NEXT_PUBLIC_TMDB_API_KEY
   if (!key) return null
   try {
-    const res = await fetch(
+    const res = await fetchTmdb(
       `https://api.themoviedb.org/3/${mediaType}/${tmdbId}?api_key=${key}&language=${idiomaTmdb(idioma)}`,
       { cache: 'no-store' }
     )

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { createServerClient } from '@/lib/supabase-server'
 import { enforceRateLimit } from '@/lib/rate-limit'
 import { normalizarIdioma, tr } from '@/lib/idioma'
@@ -24,8 +25,8 @@ const GENRE_MAP: Record<number, string> = {
 // ── Safe TMDB fetch (returns null on error) ────────────────────────────────
 async function tmdb(path: string): Promise<Record<string, unknown> | null> {
   try {
-    const res = await fetch(
-      `https://api.themoviedb.org/3${path}?api_key=${KEY}&language=es-AR`,
+    const res = await fetchTmdb(
+      `https://api.themoviedb.org/3${path}?api_key=${KEY}&language=es-MX`,
       { next: { revalidate: 3600 } },
     )
     return res.ok ? res.json() : null

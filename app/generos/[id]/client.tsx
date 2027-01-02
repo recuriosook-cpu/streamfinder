@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import Image from 'next/image'
 import Link from '@/components/Enlace'
 import { useIdioma, useTr } from '@/components/useIdioma'
@@ -104,7 +105,7 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
 
   const fetchMovies = useCallback(async (page: number) => {
     if (!TMDB_KEY) return
-    const res = await fetch(
+    const res = await fetchTmdb(
       `${TMDB}/discover/movie?api_key=${TMDB_KEY}&with_genres=${genreId}&language=${lenguaje}&region=${country}&sort_by=popularity.desc&vote_count.gte=50&page=${page}`
     )
     if (!res.ok) return
@@ -125,7 +126,7 @@ export default function GenreClient({ genreId, inicial }: { genreId: number; ini
 
   const fetchTV = useCallback(async (page: number) => {
     if (!TMDB_KEY) return
-    const res = await fetch(
+    const res = await fetchTmdb(
       `${TMDB}/discover/tv?api_key=${TMDB_KEY}&with_genres=${genreId}&language=${lenguaje}&sort_by=popularity.desc&vote_count.gte=20&page=${page}`
     )
     if (!res.ok) return

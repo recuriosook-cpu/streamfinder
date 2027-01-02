@@ -1,4 +1,5 @@
 import { createServerClient } from '@/lib/supabase-server'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { idiomaTmdb, type Idioma } from '@/lib/idioma'
 import {
   normalizar,
@@ -71,17 +72,17 @@ export function consultaIndice(qn: string): string {
   return qn.split(' ').filter(p => p.length > 1 && !PALABRAS_COMUNES.has(p)).join(' ')
 }
 
-async function buscarEnTmdb(q: string, tipo: TipoBusqueda, page: number, idioma: Idioma): Promise<PaginaTmdb> {
+async function buscarEnTmdb(q: string, tipo: TipoBusqueda, page: number, idioma: Idioma, espana: boolean): Promise<PaginaTmdb> {
   const vacio = { page, total_pages: 0, total_results: 0, results: [] }
   const params = new URLSearchParams({
     api_key: TMDB_KEY ?? '',
-    language: idiomaTmdb(idioma),
+    language: idiomaTmdb(idioma, espana),
     include_adult: 'false',
     query: q,
     page: String(page),
   })
   try {
-    const res = await fetch(`https://api.themoviedb.org/3/search/${tipo === 'all' ? 'multi' : tipo}?${params}`, {
+    const res = await fetchTmdb(`https://api.themoviedb.org/3/search/${tipo === 'all' ? 'multi' : tipo}?${params}`, {
       next: { revalidate: 3600 },
       signal: AbortSignal.timeout(8000),
     })
@@ -115,11 +116,11 @@ async function buscarEnIndice(qn: string, tipo: TipoBusqueda): Promise<FilaIndic
 }
 
 /** `idioma`: el de la app (inglés desde la 1.0.16, portugués desde la 1.0.29) o el de la página. */
-export async function buscar(q: string, tipo: TipoBusqueda = 'all', page = 1, idioma: Idioma = 'es'): Promise<ResultadoBusqueda> {
+export async function buscar(q: string, tipo: TipoBusqueda = 'all', page = 1, idioma: Idioma = 'es', espana = false): Promise<ResultadoBusqueda> {
   const texto = q.trim()
   const qn = normalizar(texto)
   if (!qn) return { page, total_pages: 0, total_results: 0, results: [], correction: null }
 
-  const [tmdb, indice] = await Promise.all([buscarEnTmdb(texto, tipo, page, idioma), buscarEnIndice(qn, tipo)])
+  const [tmdb, indice] = await Promise.all([buscarEnTmdb(texto, tipo, page, idioma, espana), buscarEnIndice(qn, tipo)])
   return combinarResultados(qn, page, tmdb, indice, idioma)
 }

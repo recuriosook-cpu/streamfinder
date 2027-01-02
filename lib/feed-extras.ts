@@ -118,7 +118,7 @@ const FICHA_FERLAGE_SEGUNDOS = 86_400
  * título y el póster se piden a TMDB en el idioma de quien mira: son 3
  * pedidos, compartidos por todos y cacheados un día (no dependen de quién mira).
  */
-export async function recomendacionesFerlage(db: SupabaseClient, idioma: Idioma): Promise<FerlageItem[]> {
+export async function recomendacionesFerlage(db: SupabaseClient, idioma: Idioma, espana = false): Promise<FerlageItem[]> {
   const desde = new Date(Date.now() - RECS_FERLAGE_DIAS * 86_400_000).toISOString()
   const [recs, perfil] = await Promise.all([
     db.from('creator_recommendations')
@@ -135,7 +135,7 @@ export async function recomendacionesFerlage(db: SupabaseClient, idioma: Idioma)
   const filas = (recs.data ?? []) as Row[]
   const fichas = await Promise.all(filas.map(r =>
     tmdbJson<{ title?: string; name?: string; poster_path?: string | null }>(
-      `/${r.media_type}/${r.tmdb_id}`, { language: idiomaTmdb(idioma) },
+      `/${r.media_type}/${r.tmdb_id}`, { language: idiomaTmdb(idioma, espana) },
       { revalidate: FICHA_FERLAGE_SEGUNDOS })))
 
   return filas.flatMap((r, i) => {

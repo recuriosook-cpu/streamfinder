@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { buscar, type TipoBusqueda } from '@/lib/search'
-import { normalizarIdioma } from '@/lib/idioma'
+import { normalizarIdioma, pideTitulosDeEspana } from '@/lib/idioma'
 
 /**
- * GET /api/search?q=<texto>&type=all|movie|tv|person&page=1&lang=es|en|pt
+ * GET /api/search?q=<texto>&type=all|movie|tv|person&page=1&lang=es|en|pt[&titulos=ES]
  *
  * El buscador de películas, series y personas; ver `lib/search.ts`. Lo usan
  * las sugerencias del Navbar y la app. Devuelve la forma de `/search/multi`
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'page tiene que ser un entero entre 1 y 500' }, { status: 400 })
   }
 
-  const resultado = await buscar(q, tipo, page, idioma)
+  const resultado = await buscar(q, tipo, page, idioma, pideTitulosDeEspana(params))
 
   return NextResponse.json(resultado, {
     headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' },

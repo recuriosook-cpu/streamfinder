@@ -1,4 +1,5 @@
 import Papa from 'papaparse'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import type JSZip from 'jszip'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { tieneLink } from './sin-links'
@@ -228,7 +229,7 @@ async function pedirTmdb<T>(ruta: string, params: Record<string, string>, o: Opc
   const q = new URLSearchParams({ api_key: o.clave, language: o.idioma, ...params })
   for (let i = 1; ; i++) {
     let res: Response | null = null
-    try { res = await fetch(`https://api.themoviedb.org/3${ruta}?${q}`) } catch { /* sin red: se reintenta */ }
+    try { res = await fetchTmdb(`https://api.themoviedb.org/3${ruta}?${q}`) } catch { /* sin red: se reintenta */ }
     if (res?.ok) return await res.json() as T
     if (res && res.status !== 429 && res.status < 500) {
       if (res.status === 404) return null

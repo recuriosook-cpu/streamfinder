@@ -1,6 +1,7 @@
 ﻿'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import Image from 'next/image'
 import Link from '@/components/Enlace'
 import { ArrowLeft, Star } from 'lucide-react'
@@ -218,7 +219,7 @@ export default function PlatformPageClient({
     const isTV: boolean = type === 'series' || type === 'miniseries' || type === 'anime'
     const mediaType: 'movie' | 'tv' = isTV ? 'tv' : 'movie'
 
-    fetch(buildUrl(idsEnElPais, type, genres, country, filtPage, lenguaje), { signal: ac.signal })
+    fetchTmdb(buildUrl(idsEnElPais, type, genres, country, filtPage, lenguaje), { signal: ac.signal })
       .then(r => r.json())
       .then(data => {
         const mapped: FilteredItem[] = (data.results ?? [])

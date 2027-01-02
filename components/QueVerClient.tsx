@@ -1,6 +1,7 @@
 ﻿'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import Image from 'next/image'
 import Link from '@/components/Enlace'
 import { Star, EyeOff } from 'lucide-react'
@@ -247,7 +248,7 @@ export default function QueVerClient({ initialGenre, initialType }: Props) {
     const isTV = params.contentType === 'series' || params.contentType === 'miniseries'
     const mediaType: 'movie' | 'tv' = isTV ? 'tv' : 'movie'
 
-    fetch(buildDiscoverUrl(params, lenguaje), { signal: ac.signal })
+    fetchTmdb(buildDiscoverUrl(params, lenguaje), { signal: ac.signal })
       .then(r => r.json())
       .then(data => {
         const mapped: ResultItem[] = (data.results ?? [])

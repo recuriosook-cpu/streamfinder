@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { revalidateTag } from 'next/cache'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
@@ -114,8 +115,8 @@ export interface RecomendacionAdmin {
  */
 async function tituloDe(mediaType: MediaType, tmdbId: number): Promise<{ title: string; year: string | null } | null> {
   try {
-    const res = await fetch(
-      `https://api.themoviedb.org/3/${mediaType}/${tmdbId}?api_key=${TMDB_KEY}&language=es-AR`,
+    const res = await fetchTmdb(
+      `https://api.themoviedb.org/3/${mediaType}/${tmdbId}?api_key=${TMDB_KEY}&language=es-MX`,
       { next: { revalidate: TITULO_REVALIDATE } },
     )
     if (!res.ok) return null

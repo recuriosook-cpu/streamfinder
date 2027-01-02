@@ -11,9 +11,9 @@
  * cargado tiene unas 4.000 películas con 20 votos o más). Si algún tramo se
  * pasa, se parte en dos y se vuelve a intentar.
  *
- * Cada tramo se pide en tres idiomas —es-AR, es-MX, en-US— y se juntan por id:
- * así cada título queda con su nombre argentino (o español, que es lo que TMDB
- * devuelve si no hay argentino), mexicano, inglés y original. Son ~13.000
+ * Cada tramo se pide en tres idiomas —es-MX, es-ES, en-US— y se juntan por id:
+ * así cada título queda con su nombre latino (el que se muestra), español, inglés
+ * y original, y se lo encuentra por cualquiera: "a todo gas" y "rápido y furioso". Son ~13.000
  * pedidos para el catálogo entero; TMDB aguanta ~50 por segundo y acá van de a
  * 8 a la vez, con reintento si contesta 429.
  *
@@ -26,13 +26,14 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { normalizar } from './search-ranking.ts'
+import { sinTraducir } from './tmdb-castellano.ts'
 
 export type MediaType = 'movie' | 'tv'
 
 /** Umbral de votos para entrar al índice. Medido: ~66.000 películas y ~19.500 series. */
 export const VOTOS_MINIMOS: Record<MediaType, number> = { movie: 20, tv: 10 }
 
-const IDIOMAS = ['es-AR', 'es-MX', 'en-US'] as const
+const IDIOMAS = ['es-MX', 'es-ES', 'en-US'] as const
 const CONCURRENCIA = 8
 const REINTENTOS = 4
 const LOTE_UPSERT = 500
@@ -92,6 +93,7 @@ interface FilaTmdb {
   name?: string
   original_title?: string
   original_name?: string
+  original_language?: string
   poster_path: string | null
   release_date?: string
   first_air_date?: string
@@ -186,7 +188,7 @@ export interface FilaIndice {
 }
 
 function armarFilas(mediaType: MediaType, porIdioma: FilaTmdb[][]): FilaIndice[] {
-  const [es, ...otros] = porIdioma
+  const [latino, ...otros] = porIdioma
   const titulosPorId = new Map<number, string[]>()
   for (const filas of otros) {
     for (const f of filas) {
@@ -195,13 +197,18 @@ function armarFilas(mediaType: MediaType, porIdioma: FilaTmdb[][]): FilaIndice[]
     }
   }
 
+  const deEspana = new Map((otros[0] ?? []).map(f => [f.id, f]))
+
   const out: FilaIndice[] = []
   const vistos = new Set<number>()
-  for (const f of es) {
-    const title = f.title ?? f.name
+  for (const f of latino) {
+    // Lo que falta en latino, de España (ver `lib/tmdb-castellano.ts`).
+    const es = deEspana.get(f.id)
+    const title = (sinTraducir(f) && (es?.title ?? es?.name)) || (f.title ?? f.name)
     if (!title || vistos.has(f.id)) continue
     vistos.add(f.id)
     const original = f.original_title ?? f.original_name ?? null
+    const overview = f.overview || es?.overview
     const names = [...new Set(
       [title, original, ...(titulosPorId.get(f.id) ?? [])]
         .filter((n): n is string => !!n)
@@ -219,7 +226,7 @@ function armarFilas(mediaType: MediaType, porIdioma: FilaTmdb[][]): FilaIndice[]
       vote_count: f.vote_count ?? 0,
       vote_average: f.vote_average ?? null,
       popularity: f.popularity ?? null,
-      overview: f.overview ? f.overview.slice(0, LARGO_SINOPSIS) : null,
+      overview: overview ? overview.slice(0, LARGO_SINOPSIS) : null,
       names,
     })
   }

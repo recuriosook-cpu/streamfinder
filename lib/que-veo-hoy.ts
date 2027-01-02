@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee calificaciones y plataformas con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { todasLasFilas } from './todas-las-filas'
 import { plataformasDe } from './resumen-semanal'
 import { idiomaTmdb, type Idioma } from './idioma'
@@ -189,14 +190,14 @@ type Fila = {
 
 class Tmdb {
   private memoria = new Map<string, Promise<unknown>>()
-  constructor(private key: string, private idioma: Idioma) {}
+  constructor(private key: string, private idioma: Idioma, private espana = false) {}
 
   get<T>(ruta: string, params: Record<string, string> = {}): Promise<T | null> {
-    const qs = new URLSearchParams({ api_key: this.key, language: idiomaTmdb(this.idioma), ...params })
+    const qs = new URLSearchParams({ api_key: this.key, language: idiomaTmdb(this.idioma, this.espana), ...params })
     const url = `${TMDB}${ruta}?${qs}`
     let p = this.memoria.get(url) as Promise<T | null> | undefined
     if (!p) {
-      p = fetch(url, { next: { revalidate: 3600 } })
+      p = fetchTmdb(url, { next: { revalidate: 3600 } })
         .then(r => (r.ok ? (r.json() as Promise<T>) : null))
         .catch(() => null)
       this.memoria.set(url, p)
@@ -366,12 +367,14 @@ export async function queVeoHoy(
     duracion: Duracion
     pais: string
     idioma: Idioma
+    /** Los títulos de España (`pideTitulosDeEspana`). */
+    espana?: boolean
     excluir: Set<string>
   }
 ): Promise<ResultadoQueVeoHoy[]> {
   const key = process.env.NEXT_PUBLIC_TMDB_API_KEY
   if (!key) throw new Error('Falta NEXT_PUBLIC_TMDB_API_KEY.')
-  const tmdb = new Tmdb(key, opts.idioma)
+  const tmdb = new Tmdb(key, opts.idioma, opts.espana)
   const generos = generosPara(opts.ganas, opts.compania)
   // TMDB no tiene terror ni suspenso entre los géneros de series: "asustarme"
   // sería siempre "no encontramos nada". Lo más cercano es misterio y lo sobrenatural.

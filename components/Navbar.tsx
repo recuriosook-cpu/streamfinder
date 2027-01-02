@@ -12,7 +12,7 @@ import { getLevelInfo, nombreNivel } from '@/lib/points'
 import type { User } from '@supabase/supabase-js'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { useIdioma, useTr } from '@/components/useIdioma'
-import { tr, type Idioma } from '@/lib/idioma'
+import { paramTitulos, tr, type Idioma } from '@/lib/idioma'
 
 
 interface SearchResult {
@@ -312,7 +312,7 @@ export default function Navbar() {
     const termino = q.trim().toLowerCase()
     try {
       const [mediaRes, usersRes] = await Promise.all([
-        fetch(`/api/search?type=all&q=${encodeURIComponent(termino)}${t('', '&lang=pt', '&lang=en')}`)
+        fetch(`/api/search?type=all&q=${encodeURIComponent(termino)}${t('', '&lang=pt', '&lang=en')}${paramTitulos()}`)
           .then(r => r.ok ? r.json() : { results: [], correction: null }) as Promise<{
             results: Array<{ media_type: string } & Record<string, unknown>>
             correction: string | null

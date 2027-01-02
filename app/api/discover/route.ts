@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { discoverMovies, discoverTV } from '@/lib/tmdb'
-import { idiomaTmdb, normalizarIdioma } from '@/lib/idioma'
+import { idiomaTmdb, normalizarIdioma, pideTitulosDeEspana } from '@/lib/idioma'
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams
@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
 
   const params: Record<string, string> = { sort_by: 'popularity.desc' }
   const idioma = normalizarIdioma(sp.get('lang'))
-  if (idioma !== 'es') params.language = idiomaTmdb(idioma)
+  params.language = idiomaTmdb(idioma, pideTitulosDeEspana(sp))
   if (genre) params.with_genres = genre
   if (provider) {
     params.with_watch_providers = provider

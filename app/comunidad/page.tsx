@@ -1,6 +1,7 @@
 ﻿'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import Image from 'next/image'
 import Link from '@/components/Enlace'
 import { useRouter } from '@/components/useRouter'
@@ -1019,7 +1020,7 @@ export default function ComunidadPage() {
     const genreIds = genres.map(g => GENRE_TO_ID[g]).filter(Boolean).slice(0, 3)
     const genreParam = genreIds.length > 0 ? `&with_genres=${genreIds.join(',')}` : ''
     try {
-      const res = await fetch(`${TMDB}/discover/movie?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}&sort_by=vote_average.desc&vote_count.gte=500&page=1${genreParam}`)
+      const res = await fetchTmdb(`${TMDB}/discover/movie?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}&sort_by=vote_average.desc&vote_count.gte=500&page=1${genreParam}`)
       if (!res.ok) return
       const data = await res.json()
       type M = { id: number; title: string; release_date?: string; poster_path: string | null; backdrop_path: string | null }
@@ -1198,7 +1199,7 @@ export default function ComunidadPage() {
       if (TMDB_KEY) {
         await Promise.all(followedActors.slice(0, 3).map(async actor => {
           try {
-            const res = await fetch(`${TMDB}/person/${actor.actor_id}/combined_credits?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`)
+            const res = await fetchTmdb(`${TMDB}/person/${actor.actor_id}/combined_credits?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`)
             if (!res.ok) return
             const credits = await res.json()
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1301,7 +1302,7 @@ export default function ComunidadPage() {
     const tmdbCache = new Map<string, TmdbData>()
     await runConcurrently([...toFetch.values()].slice(0, 80).map(({ media_id, media_type }) => async () => {
       try {
-        const res = await fetch(`${TMDB}/${media_type}/${media_id}?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`)
+        const res = await fetchTmdb(`${TMDB}/${media_type}/${media_id}?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`)
         if (!res.ok) return
         const d = await res.json()
         tmdbCache.set(`${media_type}:${media_id}`, { genre_ids: d.genre_ids ?? d.genres?.map((g: { id: number }) => g.id) ?? [], original_language: d.original_language, release_date: d.release_date ?? d.first_air_date })

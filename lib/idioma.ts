@@ -1,6 +1,7 @@
 // SERVER-ONLY en lo que lee la base; `normalizarIdioma` y `idiomaTmdb` son puras.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { DE_ESPANA, LATINO } from './tmdb-castellano'
 
 /**
  * El idioma de cada usuario, para lo que escribe el servidor: las push, la
@@ -34,14 +35,35 @@ export function tr<T>(idioma: Idioma, es: T, pt: T, en: T = es): T {
   return idioma === 'pt' ? pt : idioma === 'en' ? en : es
 }
 
-/** El parámetro `language` de TMDB para cada idioma. */
-export function idiomaTmdb(idioma: Idioma): string {
-  return LOCALES[idioma]
+/**
+ * El parámetro `language` de TMDB para cada idioma. El castellano es el latino,
+ * salvo para quien eligió España (`espana`). Ver `lib/tmdb-castellano.ts`.
+ *
+ * En el navegador alcanza con `idiomaTmdb(idioma)`: sabe si eligió España por
+ * `fijarTitulosDeEspana`. En el servidor hay que decírselo.
+ */
+export function idiomaTmdb(idioma: Idioma, espana = deEspana): string {
+  return idioma === 'es' ? (espana ? DE_ESPANA : LATINO) : LOCALES[idioma]
 }
+
+/**
+ * Si quien mira eligió España como país (a mano: el que sale de la IP no
+ * cuenta). Lo pone `CountryContext`, sólo en el navegador: en el servidor esta
+ * variable la comparten todas las visitas y queda siempre en `false`.
+ */
+let deEspana = false
+export function fijarTitulosDeEspana(si: boolean): void {
+  if (typeof window !== 'undefined') deEspana = si
+}
+export const titulosDeEspana = (): boolean => deEspana
+
+/** Lo mismo para las rutas de `/api`, en la URL: así la CDN guarda las dos versiones aparte. */
+export const paramTitulos = (): string => (deEspana ? '&titulos=ES' : '')
+export const pideTitulosDeEspana = (sp: URLSearchParams): boolean => sp.get('titulos') === 'ES'
 
 const LOCALES: Record<Idioma, string> = { es: 'es-AR', en: 'en-US', pt: 'pt-BR' }
 
-/** Para `Intl`, `toLocaleString`, `toLocaleDateString` y `localeCompare`. */
+/** El formato de fechas y números, que sigue siendo el argentino. Para `Intl`, `toLocaleString`, `toLocaleDateString` y `localeCompare`. */
 export const localeDe = (idioma: Idioma): string => LOCALES[idioma]
 
 /** El `locale` de Open Graph, para desparramar en la metadata: en castellano, nada (lo pone el layout raíz). */
@@ -91,6 +113,24 @@ export async function idiomasDe(admin: SupabaseClient, ids: string[]): Promise<M
     }
   }
   return mapa
+}
+
+/**
+ * De esas personas, las que eligieron España a mano: reciben los títulos de
+ * allá. El país que sale de la IP (`country_source = 'auto'`) no cuenta.
+ */
+export async function eligieronEspana(admin: SupabaseClient, ids: string[]): Promise<Set<string>> {
+  const salida = new Set<string>()
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await admin.from('profiles').select('id')
+      .in('id', ids.slice(i, i + 200)).eq('country', 'ES').eq('country_source', 'manual')
+    if (error) {
+      console.error('[idioma] no se pudo leer quién eligió España:', error.message)
+      return salida
+    }
+    for (const fila of (data ?? []) as { id: string }[]) salida.add(fila.id)
+  }
+  return salida
 }
 
 // ── El idioma de cada página ─────────────────────────────────────────────────

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { itunesPara } from '@/lib/tiendas'
 import { notFound } from 'next/navigation'
 import GenreClient, { type InicialGenero, type MediaItem } from './client'
@@ -46,8 +47,8 @@ async function primeraPagina(genreId: number, idioma: Idioma): Promise<InicialGe
   const base = `https://api.themoviedb.org/3/discover`
   try {
     const [m, t] = await Promise.all([
-      fetch(`${base}/movie?api_key=${key}&with_genres=${genreId}&language=${idiomaTmdb(idioma)}&region=${paisDeFicha(idioma)}&sort_by=popularity.desc&vote_count.gte=50&page=1`, { next: { revalidate: 3600 } }).then(r => (r.ok ? r.json() : null)),
-      fetch(`${base}/tv?api_key=${key}&with_genres=${genreId}&language=${idiomaTmdb(idioma)}&sort_by=popularity.desc&vote_count.gte=20&page=1`, { next: { revalidate: 3600 } }).then(r => (r.ok ? r.json() : null)),
+      fetchTmdb(`${base}/movie?api_key=${key}&with_genres=${genreId}&language=${idiomaTmdb(idioma)}&region=${paisDeFicha(idioma)}&sort_by=popularity.desc&vote_count.gte=50&page=1`, { next: { revalidate: 3600 } }).then(r => (r.ok ? r.json() : null)),
+      fetchTmdb(`${base}/tv?api_key=${key}&with_genres=${genreId}&language=${idiomaTmdb(idioma)}&sort_by=popularity.desc&vote_count.gte=20&page=1`, { next: { revalidate: 3600 } }).then(r => (r.ok ? r.json() : null)),
     ])
     if (!m || !t) return undefined
     type R = { id: number; title?: string; name?: string; poster_path: string | null; vote_average: number; release_date?: string; first_air_date?: string }

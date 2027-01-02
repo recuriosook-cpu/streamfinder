@@ -2,6 +2,7 @@
 // sólo imports relativos, nada de `@/` ni de `next/*`.
 
 import { elegidasEnElPais, plataformasDelPais, type PlataformaPais } from './plataformas-pais'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { conIdioma, normalizarIdioma, idiomaTmdb, type Idioma } from './idioma'
 import { enPlataformaPt } from './plataforma-pt'
 
@@ -97,7 +98,7 @@ function tmdb<T>(ruta: string, params: Record<string, string>): Promise<T | null
   if (!p) {
     p = (async () => {
       for (let intento = 0; intento < 3; intento++) {
-        const r = await fetch(url).catch(() => null)
+        const r = await fetchTmdb(url).catch(() => null)
         if (r?.ok) return (await r.json()) as T
         if (r && r.status !== 429 && r.status < 500) return null
         await new Promise(res => setTimeout(res, 800 * (intento + 1)))
@@ -307,7 +308,7 @@ export async function armarContenido(
 
 /** Para comprobar el id de la recomendación antes de mandar nada. */
 export async function existeEnTmdb(mediaType: MediaType, id: number): Promise<string | null> {
-  const json = await tmdb<FichaTmdb>(`/${mediaType}/${id}`, { language: 'es-AR' })
+  const json = await tmdb<FichaTmdb>(`/${mediaType}/${id}`, { language: idiomaTmdb('es') })
   return (mediaType === 'movie' ? json?.title : json?.name) ?? null
 }
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, useState, useEffect, useRef } from 'react'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import Image from 'next/image'
 import { useSearchParams } from 'next/navigation'
 import { useRouter } from '@/components/useRouter'
@@ -85,7 +86,7 @@ function NuevaListaContent() {
       if (!TMDB_KEY) return
       setSearchLoading(true)
       try {
-        const res = await fetch(
+        const res = await fetchTmdb(
           `https://api.themoviedb.org/3/search/multi?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}&query=${encodeURIComponent(query)}&page=1`
         )
         const data = await res.json()

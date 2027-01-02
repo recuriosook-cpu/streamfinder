@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee y escribe con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { LATINO } from './tmdb-castellano'
 import type { Novedad } from './avisos-push'
 import { diaArgentina, enParalelo, tmdbJson } from './cron-tmdb'
 
@@ -239,7 +240,7 @@ export async function novedadesDeFamosos(
 
   async function revisarFamoso(personId: number) {
     const [es, en] = await Promise.all([
-      tmdbJson<PersonaTmdb>(`/person/${personId}`, { append_to_response: 'combined_credits', language: 'es-AR' }),
+      tmdbJson<PersonaTmdb>(`/person/${personId}`, { append_to_response: 'combined_credits', language: LATINO }),
       tmdbJson<PersonaTmdb>(`/person/${personId}`, { append_to_response: 'combined_credits', language: 'en-US' }),
     ])
     if (!es) { resumen.sinRespuesta++; return }

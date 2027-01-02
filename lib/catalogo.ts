@@ -1,7 +1,8 @@
 // SERVER-ONLY — lee y escribe con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { diaArgentina } from './cron-tmdb'
+import { LATINO, sinTraducir } from './tmdb-castellano'
+import { diaArgentina, enParalelo, tmdbJson } from './cron-tmdb'
 import { PAGINAS_ESTRENOS, type PaginaEstrenos } from './estrenos-paginas'
 
 /**
@@ -44,6 +45,7 @@ const AUSENTE_DIAS = 30
 type Tipo = 'movie' | 'tv'
 interface Resultado {
   id: number; title?: string; name?: string; poster_path: string | null
+  original_title?: string; original_name?: string; original_language?: string
   release_date?: string; first_air_date?: string; popularity?: number
 }
 interface Pagina { total_pages: number; total_results: number; results: Resultado[] }
@@ -112,7 +114,7 @@ class Lector {
       with_watch_providers: p.plataforma.ids.join('|'),
       with_watch_monetization_types: 'flatrate|free|ads',
       include_adult: 'false',
-      language: 'es-AR',
+      language: LATINO,
       // Un orden que no se mueve mientras se recorre (la popularidad, sí).
       sort_by: `${campo}.desc`,
     }
@@ -167,9 +169,18 @@ async function fotografiar(admin: SupabaseClient, lector: Lector, p: PaginaEstre
   if (catalogo.size === 0 && (previa?.ids.length ?? 0) > 0) throw new Error(`${p.ruta} ${tipo}: catálogo vacío`)
 
   const c = previa ? comparar(previa, new Set(catalogo.keys()), dia) : null
-  const filas = (c?.llegadas ?? []).flatMap(id => {
+  const llegadas = c?.llegadas ?? []
+  // Los que TMDB no tiene en latino, de a uno y sólo los que llegaron: completar
+  // el catálogo entero duplicaría los pedidos.
+  const deEspana = new Map<number, string>()
+  await enParalelo(llegadas.filter(id => sinTraducir(catalogo.get(id)!)), 6, async id => {
+    const f = await tmdbJson<Resultado>(`/${tipo}/${id}`, { language: LATINO })
+    const t = (f?.title ?? f?.name)?.trim()
+    if (t) deEspana.set(id, t)
+  })
+  const filas = llegadas.flatMap(id => {
     const r = catalogo.get(id)!
-    const titulo = (r.title ?? r.name)?.trim()
+    const titulo = deEspana.get(id) ?? (r.title ?? r.name)?.trim()
     const fecha = r.release_date || r.first_air_date
     return titulo && fecha && r.poster_path
       ? [{ plataforma: clave.plataforma, pais: clave.pais, media_type: tipo, media_id: id, dia, titulo, poster_path: r.poster_path, fecha, popularidad: r.popularity ?? 0 }]

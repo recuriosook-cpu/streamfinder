@@ -1,4 +1,6 @@
 ﻿import { getTVDetails, originalTitleIfDifferent, getTVProviders, getTVExternalIds, getTVCredits, getBackdropUrl, getPosterUrl } from '@/lib/tmdb'
+import TextoEspana from '@/components/TextoEspana'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { parseAwards } from '@/lib/omdb'
 import { getOMDBRatings } from '@/lib/omdb-cache'
 import { createServerClient } from '@/lib/supabase-server'
@@ -73,20 +75,20 @@ async function getTrailerKey(id: number, type: 'movie' | 'tv', idioma: Idioma = 
   try {
     // En inglés, el tráiler en inglés es el primero (y el único) que se pide.
     if (idioma === 'en') {
-      const r = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=en-US`, { next: { revalidate: 3600 } })
+      const r = await fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=en-US`, { next: { revalidate: 3600 } })
       if (!r.ok) return null
       const d = await r.json()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (d.results ?? []).find((v: any) => v.type === 'Trailer' && v.site === 'YouTube')?.key ?? null
     }
-    const r1 = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`, { next: { revalidate: 3600 } })
+    const r1 = await fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`, { next: { revalidate: 3600 } })
     if (r1.ok) {
       const d1 = await r1.json()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const t1 = (d1.results ?? []).find((v: any) => v.type === 'Trailer' && v.site === 'YouTube')
       if (t1) return t1.key as string
     }
-    const r2 = await fetch(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=en-US`, { next: { revalidate: 3600 } })
+    const r2 = await fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/videos?api_key=${TMDB_KEY}&language=en-US`, { next: { revalidate: 3600 } })
     if (!r2.ok) return null
     const d2 = await r2.json()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -100,8 +102,8 @@ async function getRecommendations(id: number, type: 'movie' | 'tv', idioma: Idio
   const lang = idiomaTmdb(idioma)
   try {
     const [recRes, simRes] = await Promise.all([
-      fetch(`https://api.themoviedb.org/3/${type}/${id}/recommendations?api_key=${TMDB_KEY}&language=${lang}`, { next: { revalidate: 3600 } }),
-      fetch(`https://api.themoviedb.org/3/${type}/${id}/similar?api_key=${TMDB_KEY}&language=${lang}`,         { next: { revalidate: 3600 } }),
+      fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/recommendations?api_key=${TMDB_KEY}&language=${lang}`, { next: { revalidate: 3600 } }),
+      fetchTmdb(`https://api.themoviedb.org/3/${type}/${id}/similar?api_key=${TMDB_KEY}&language=${lang}`,         { next: { revalidate: 3600 } }),
     ])
     const recData = recRes.ok ? await recRes.json() : { results: [] }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -325,7 +327,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
           </div>
 
           <div className="flex-1 min-w-0">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-2 text-white">{show.name}</h1>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-2 text-white"><TextoEspana tipo="tv" id={show.id} que="titulo">{show.name}</TextoEspana></h1>
             {originalTitle && (
               <p className="-mt-1 mb-3 text-xs text-zinc-500">{t.tituloOriginal}{originalTitle}</p>
             )}
@@ -393,7 +395,7 @@ export default async function FichaSerie({ rawId, idioma }: { rawId: string; idi
               <div className="mb-6">
                 <h2 className="text-lg font-semibold mb-2">{t.sinopsis}</h2>
                 {/* En inglés sólo cuando TMDB no tiene sinopsis en el idioma de la ficha. */}
-                <p className="text-zinc-300 leading-relaxed" lang={texto.ingles ? 'en' : undefined}>{texto.texto}</p>
+                <p className="text-zinc-300 leading-relaxed" lang={texto.ingles ? 'en' : undefined}><TextoEspana tipo="tv" id={show.id} que="sinopsis">{texto.texto}</TextoEspana></p>
               </div>
             )}
 

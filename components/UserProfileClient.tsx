@@ -1,6 +1,7 @@
 ﻿'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import Image from 'next/image'
 import Link from '@/components/Enlace'
 import {
@@ -715,7 +716,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
     if (!searchQuery.trim()) { setSearchResults([]); setSearchBusy(false); return }
     setSearchBusy(true)
     debounceTimer.current = setTimeout(async () => {
-      const res  = await fetch(
+      const res  = await fetchTmdb(
         `https://api.themoviedb.org/3/search/multi?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}&query=${encodeURIComponent(searchQuery.trim())}&language=${idiomaTmdb(idioma)}`
       )
       const data = await res.json()
@@ -863,7 +864,7 @@ export default function UserProfileClient({ profile }: { profile: PublicProfile 
         const providerCounts = new Map<string, { name: string; logoPath: string; count: number }>()
         await Promise.allSettled((recentMovies as { media_id: number }[]).map(async item => {
           try {
-            const res = await fetch(`https://api.themoviedb.org/3/movie/${item.media_id}/watch/providers?api_key=${TMDB_KEY}`)
+            const res = await fetchTmdb(`https://api.themoviedb.org/3/movie/${item.media_id}/watch/providers?api_key=${TMDB_KEY}`)
             if (!res.ok) return
             const d = await res.json()
             const providers = d.results?.[country]?.flatrate ?? []

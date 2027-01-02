@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { requireAdmin } from '@/lib/admin-sesion'
 import { requireAdminClient } from '@/lib/service-role'
 
@@ -46,7 +47,7 @@ const ultimoDia = (hasta: string) => new Date(Date.parse(hasta) - 27 * 3600_000)
 /** `null` si TMDB no contestó; `'no-existe'` si la ficha no está. */
 async function fichaDe(tipo: 'movie' | 'tv', id: number) {
   try {
-    const res = await fetch(`https://api.themoviedb.org/3/${tipo}/${id}?api_key=${TMDB_KEY}&language=es-AR`, { cache: 'no-store' })
+    const res = await fetchTmdb(`https://api.themoviedb.org/3/${tipo}/${id}?api_key=${TMDB_KEY}&language=es-MX`, { cache: 'no-store' })
     if (res.status === 404) return 'no-existe' as const
     if (!res.ok) return null
     const d = await res.json() as { title?: string; name?: string; backdrop_path: string | null }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import Image from 'next/image'
 import Link from '@/components/Enlace'
 import { useIdioma, useTr } from '@/components/useIdioma'
@@ -21,7 +22,7 @@ export default function DirectorCollaborators({ films }: { films: FilmRef[] }) {
 
     Promise.all(
       batch.map(f =>
-        fetch(`https://api.themoviedb.org/3/${f.mediaType}/${f.id}/credits?api_key=${key}&language=${idiomaTmdb(idioma)}`)
+        fetchTmdb(`https://api.themoviedb.org/3/${f.mediaType}/${f.id}/credits?api_key=${key}&language=${idiomaTmdb(idioma)}`)
           .then(r => r.ok ? r.json() : { cast: [] })
           .catch(() => ({ cast: [] }))
       )

@@ -1,4 +1,5 @@
 import { getAllGuides, getGuideBySlug, type GuideFrontmatter } from '@/lib/guides'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { idiomaTmdb, type Idioma } from '@/lib/idioma'
 
 /**
@@ -314,20 +315,20 @@ function yearOf(value: string | undefined): number | null {
  * borró un id o cambió de tipo, es mejor una grilla con una película menos que
  * un 500.
  */
-async function resolveRefs(refs: PendingRef[], idioma: Idioma): Promise<Map<string, GuiaItem>> {
+async function resolveRefs(refs: PendingRef[], idioma: Idioma, espana: boolean): Promise<Map<string, GuiaItem>> {
   const resolved = new Map<string, GuiaItem>()
   if (!TMDB_API_KEY || refs.length === 0) return resolved
 
   const unique = new Map<string, PendingRef>()
   for (const ref of refs) unique.set(`${ref.mediaType}:${ref.id}`, ref)
 
-  const language = idiomaTmdb(idioma)
+  const language = idiomaTmdb(idioma, espana)
 
   await Promise.all(
     [...unique.entries()].map(async ([key, ref]) => {
       try {
         const url = `${TMDB_BASE}/${ref.mediaType}/${ref.id}?api_key=${TMDB_API_KEY}&language=${language}`
-        const res = await fetch(url, { next: { revalidate: GUIAS_TTL_SECONDS } })
+        const res = await fetchTmdb(url, { next: { revalidate: GUIAS_TTL_SECONDS } })
         if (!res.ok) return
 
         const data = (await res.json()) as TmdbResponse
@@ -389,7 +390,7 @@ export function buildIndex(idioma: Idioma = 'es'): GuiaIndexEntry[] {
 }
 
 /** Una guía entera, con los títulos ya resueltos. `null` si el slug no existe. Sin traducción, en castellano. */
-export async function buildDetail(slug: string, idioma: Idioma = 'es'): Promise<GuiaDetail | null> {
+export async function buildDetail(slug: string, idioma: Idioma = 'es', espana = false): Promise<GuiaDetail | null> {
   const guide = getGuideBySlug(slug, idioma)
   if (!guide) return null
 
@@ -401,7 +402,7 @@ export async function buildDetail(slug: string, idioma: Idioma = 'es'): Promise<
     else if (section.type === 'movie_card') refs.push(section.ref)
   }
 
-  const resolved = await resolveRefs(refs, idioma)
+  const resolved = await resolveRefs(refs, idioma, espana)
   const pick = (ref: PendingRef) => resolved.get(`${ref.mediaType}:${ref.id}`)
 
   const sections: GuiaSection[] = []

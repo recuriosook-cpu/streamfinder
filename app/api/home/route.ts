@@ -5,7 +5,7 @@ import {
   getProviderTV,
 } from '@/lib/tmdb'
 import { COUNTRIES } from '@/lib/countries'
-import { idiomaTmdb, normalizarIdioma } from '@/lib/idioma'
+import { idiomaTmdb, normalizarIdioma, pideTitulosDeEspana } from '@/lib/idioma'
 import { PLATAFORMAS_DE_RESPALDO, plataformasParaOfrecer } from '@/lib/plataformas-pais'
 
 /** Cuántas plataformas del país tienen carrusel en el inicio: las más populares. */
@@ -23,9 +23,9 @@ interface RawTV {
 
 export async function GET(req: NextRequest) {
   const country = req.nextUrl.searchParams.get('country') ?? 'AR'
-  // `lang=pt` y `lang=en`: los títulos en ese idioma. Va en la URL, así que la CDN guarda cada idioma aparte.
+  // `lang=pt` y `lang=en`: los títulos en ese idioma; `titulos=ES`, los de España. Va en la URL, así que la CDN guarda cada idioma aparte.
   const idioma = normalizarIdioma(req.nextUrl.searchParams.get('lang'))
-  const language = idioma === 'es' ? undefined : idiomaTmdb(idioma)
+  const language = idiomaTmdb(idioma, pideTitulosDeEspana(req.nextUrl.searchParams))
 
   // Validate country code — only allow known ones
   if (!COUNTRIES.find(c => c.code === country)) {

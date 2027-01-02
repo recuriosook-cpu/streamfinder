@@ -10,7 +10,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
 
 function fetchTMDB(path) {
   return new Promise((resolve) => {
-    https.get('https://api.themoviedb.org/3' + path + '&api_key=' + TMDB_KEY + '&language=es-AR', (res) => {
+    https.get('https://api.themoviedb.org/3' + path + '&api_key=' + TMDB_KEY + '&language=es-MX', (res) => {
       let data = ''
       res.on('data', chunk => data += chunk)
       res.on('end', () => { try { resolve(JSON.parse(data)) } catch(e) { resolve({}) } })

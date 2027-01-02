@@ -1,10 +1,11 @@
 // SERVER-ONLY — lee altas, perfiles, eventos y tokens con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { todasLasFilas } from './todas-las-filas'
 import { deleteDeadTokens, sendExpoPushMessages, type ExpoMessage } from './expo-push'
 import { envioApagado, faltaLaTabla } from './push-envios'
-import { idiomaTmdb, idiomasDe, tr, type Idioma } from './idioma'
+import { eligieronEspana, idiomaTmdb, idiomasDe, tr, type Idioma } from './idioma'
 import { enPlataformaPt } from './plataforma-pt'
 import {
   enParalelo,
@@ -152,7 +153,7 @@ class Tmdb {
     const url = `${TMDB}${ruta}?${qs}`
     let p = this.memoria.get(url) as Promise<T | null> | undefined
     if (!p) {
-      p = fetch(url, { cache: 'no-store' })
+      p = fetchTmdb(url, { cache: 'no-store' })
         .then(r => (r.ok ? (r.json() as Promise<T>) : null))
         .catch(() => null)
       this.memoria.set(url, p)
@@ -160,14 +161,14 @@ class Tmdb {
     return p
   }
 
-  async nombre(mediaType: MediaType, id: number, idioma: Idioma): Promise<string | null> {
-    const json = await this.get<{ title?: string; name?: string }>(`/${mediaType}/${id}`, { language: idiomaTmdb(idioma) })
+  async nombre(mediaType: MediaType, id: number, idioma: Idioma, espana: boolean): Promise<string | null> {
+    const json = await this.get<{ title?: string; name?: string }>(`/${mediaType}/${id}`, { language: idiomaTmdb(idioma, espana) })
     return (mediaType === 'movie' ? json?.title : json?.name)?.trim() || null
   }
 
-  async recomendaciones(mediaType: MediaType, id: number, idioma: Idioma): Promise<Recomendado[]> {
+  async recomendaciones(mediaType: MediaType, id: number, idioma: Idioma, espana: boolean): Promise<Recomendado[]> {
     type R = { id: number; title?: string; name?: string; vote_count?: number; vote_average?: number }
-    const json = await this.get<{ results?: R[] }>(`/${mediaType}/${id}/recommendations`, { language: idiomaTmdb(idioma) })
+    const json = await this.get<{ results?: R[] }>(`/${mediaType}/${id}/recommendations`, { language: idiomaTmdb(idioma, espana) })
     return (json?.results ?? []).map(r => ({
       mediaType,
       id: r.id,
@@ -240,7 +241,8 @@ async function elegirDia1(
   admin: SupabaseClient,
   tmdb: Tmdb,
   perfil: PerfilDia1,
-  idioma: Idioma
+  idioma: Idioma,
+  espana: boolean,
 ): Promise<EleccionDia1 | SinEleccionDia1> {
   const plataformas = plataformasDe(perfil.favorite_platforms)
   if (plataformas.size === 0) return 'sin_plataformas'
@@ -263,7 +265,7 @@ async function elegirDia1(
 
   for (const semilla of semillas) {
     const tipo = semilla.media_type as MediaType
-    const candidatos = (await tmdb.recomendaciones(tipo, semilla.media_id, idioma))
+    const candidatos = (await tmdb.recomendaciones(tipo, semilla.media_id, idioma, espana))
       .filter(r => r.nombre && r.votos >= VOTOS_MINIMOS && r.nota >= NOTA_TMDB_MINIMA)
       .filter(r => !excluidos.has(clave(r.mediaType, r.id)))
       .slice(0, POR_SEMILLA)
@@ -274,7 +276,7 @@ async function elegirDia1(
       const c = candidatos[i]
       const plataforma = plataformas.get(id) || tr(idioma, 'tus plataformas', 'suas plataformas', 'your services')
       const porNombre = (idioma === 'es' ? semilla.title?.trim() : null)
-        || (await tmdb.nombre(tipo, semilla.media_id, idioma))
+        || (await tmdb.nombre(tipo, semilla.media_id, idioma, espana))
         || semilla.title?.trim()
         || ''
       if (!porNombre) continue
@@ -448,10 +450,11 @@ export async function correrDia1(admin: SupabaseClient, ahora = Date.now()): Pro
   if (candidatos.length === 0) return resumen
 
   const tmdb = nuevoTmdb()
-  const idiomas = await idiomasDe(admin, candidatos.map(e => e.perfil.id))
+  const ids = candidatos.map(e => e.perfil.id)
+  const [idiomas, deEspana] = await Promise.all([idiomasDe(admin, ids), eligieronEspana(admin, ids)])
   const elecciones = await enParalelo(candidatos, 4, async ({ perfil }) => {
     try {
-      return { perfil, eleccion: await elegirDia1(admin, tmdb, perfil, idiomas.get(perfil.id) ?? 'es') }
+      return { perfil, eleccion: await elegirDia1(admin, tmdb, perfil, idiomas.get(perfil.id) ?? 'es', deEspana.has(perfil.id)) }
     } catch (err) {
       console.error(`[dia1] ${perfil.id}:`, (err as Error).message)
       return { perfil, eleccion: null }
@@ -576,7 +579,7 @@ export async function probarDia1(admin: SupabaseClient, userId: string): Promise
 
   const vacio = { avisos, envioId: null, destinatarios: 0, enviados: 0, fallidos: 0 }
   const idioma = (await idiomasDe(admin, [userId])).get(userId) ?? 'es'
-  const eleccion = await elegirDia1(admin, nuevoTmdb(), perfil, idioma)
+  const eleccion = await elegirDia1(admin, nuevoTmdb(), perfil, idioma, (await eligieronEspana(admin, [userId])).has(userId))
   if (eleccion === 'sin_plataformas') {
     return { ...vacio, eleccion: null, sinEleccion: 'No elegiste plataformas en tu perfil: no te tocaría ninguna.' }
   }

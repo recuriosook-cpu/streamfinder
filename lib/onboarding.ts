@@ -1,4 +1,5 @@
 import { idiomaTmdb, type Idioma } from '@/lib/idioma'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { idCanonico, type PlatformConfig } from '@/lib/providers'
 import { plataformaDeId, plataformasDelPais, PLATAFORMAS_DE_RESPALDO, type PlataformaPais } from '@/lib/plataformas-pais'
 
@@ -28,7 +29,7 @@ async function tmdb<T>(endpoint: string, params: Record<string, string | number 
   const url = new URL(`${TMDB}${endpoint}`)
   url.searchParams.set('api_key', TMDB_KEY ?? '')
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v))
-  const res = await fetch(url.toString())
+  const res = await fetchTmdb(url.toString())
   if (!res.ok) throw new Error(`TMDB ${res.status}`)
   return res.json() as Promise<T>
 }

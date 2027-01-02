@@ -1,6 +1,7 @@
 ﻿'use client'
 
 import { useEffect, useState, useRef } from 'react'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { useRouter } from '@/components/useRouter'
 import Image from 'next/image'
 import Link from '@/components/Enlace'
@@ -18,7 +19,7 @@ import HeroCarousel, { type HeroSlide } from '@/components/HeroCarousel'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { EtiquetaDestacada, Lecturas } from '@/components/ExtrasResena'
 import { useIdioma, useTr } from '@/components/useIdioma'
-import { idiomaTmdb, localeDe, tr, type Idioma } from '@/lib/idioma'
+import { idiomaTmdb, localeDe, paramTitulos, tr, type Idioma } from '@/lib/idioma'
 import { useLectura } from '@/lib/lecturas-cliente'
 import CartelWrapped from '@/components/CartelWrapped'
 
@@ -785,7 +786,7 @@ async function enSuIdioma<T>(idioma: Idioma, items: T[], ref: (i: T) => string, 
   if (!TMDB_KEY || idioma === 'es') return items
   return Promise.all(items.map(async i => {
     try {
-      const res = await fetch(`${TMDB}/${ref(i)}?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`)
+      const res = await fetchTmdb(`${TMDB}/${ref(i)}?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`)
       if (!res.ok) return i
       const d = await res.json() as { title?: string; name?: string; poster_path?: string | null }
       const titulo = d.title ?? d.name
@@ -976,7 +977,7 @@ export default function HomeClient() {
       const [authRes, heroRes] = await Promise.all([
         supabase.auth.getUser(),
         TMDB_KEY
-          ? fetch(`${TMDB}/trending/all/week?api_key=${TMDB_KEY}&language=${lenguaje}`)
+          ? fetchTmdb(`${TMDB}/trending/all/week?api_key=${TMDB_KEY}&language=${lenguaje}`)
               .then(r => r.ok ? r.json() : null)
               .catch(() => null)
           : Promise.resolve(null),
@@ -1096,7 +1097,7 @@ export default function HomeClient() {
     setForYouLoading(true)
     const genreIds = favoriteGenres.map(g => GENRE_TO_ID[g]).filter(Boolean).slice(0, 3)
     Promise.all([
-      fetch(`${TMDB}/discover/movie?api_key=${TMDB_KEY}&language=${lenguaje}&sort_by=vote_average.desc&vote_count.gte=300&with_genres=${genreIds.join(',')}&page=1`).then(r => r.ok ? r.json() : { results: [] }),
+      fetchTmdb(`${TMDB}/discover/movie?api_key=${TMDB_KEY}&language=${lenguaje}&sort_by=vote_average.desc&vote_count.gte=300&with_genres=${genreIds.join(',')}&page=1`).then(r => r.ok ? r.json() : { results: [] }),
       todasLasFilas<{ media_id: number; media_type: string }>((d, h) =>
         supabase.from('watched').select('media_id, media_type').eq('user_id', user.id).order('id').range(d, h)),
       todasLasFilas<{ media_id: number; media_type: string }>((d, h) =>
@@ -1132,7 +1133,7 @@ export default function HomeClient() {
     if (prevCountry.current === country) return
     prevCountry.current = country
     setPlatformLoading(true)
-    fetch(`/api/home?country=${country}${t('', '&lang=pt', '&lang=en')}`)
+    fetch(`/api/home?country=${country}${t('', '&lang=pt', '&lang=en')}${paramTitulos()}`)
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then((d: HomeData) => { setPlatformData(d); setPlatformLoading(false) })
       .catch(() => setPlatformLoading(false))
@@ -1148,9 +1149,9 @@ export default function HomeClient() {
     async function loadRecent() {
       const base = `api_key=${TMDB_KEY}&language=${lenguaje}&page=1&watch_region=${country}&with_watch_providers=${idsDeEstrenos}`
       const [movRes, tvRes, nowPlayingRes] = await Promise.all([
-        fetch(`${TMDB}/discover/movie?${base}&sort_by=release_date.desc`).then(r => r.ok ? r.json() : { results: [] }),
-        fetch(`${TMDB}/discover/tv?${base}&sort_by=first_air_date.desc`).then(r => r.ok ? r.json() : { results: [] }),
-        fetch(`${TMDB}/movie/now_playing?api_key=${TMDB_KEY}&language=${lenguaje}&region=${country}&page=1`).then(r => r.ok ? r.json() : { results: [] }),
+        fetchTmdb(`${TMDB}/discover/movie?${base}&sort_by=release_date.desc`).then(r => r.ok ? r.json() : { results: [] }),
+        fetchTmdb(`${TMDB}/discover/tv?${base}&sort_by=first_air_date.desc`).then(r => r.ok ? r.json() : { results: [] }),
+        fetchTmdb(`${TMDB}/movie/now_playing?api_key=${TMDB_KEY}&language=${lenguaje}&region=${country}&page=1`).then(r => r.ok ? r.json() : { results: [] }),
       ])
 
       type RawMovie = { id: number; title?: string; name?: string; poster_path: string | null; release_date?: string; first_air_date?: string; vote_average?: number }
@@ -1246,7 +1247,7 @@ export default function HomeClient() {
     async function useTmdbPopular() {
       if (!TMDB_KEY) { setTrendingLoading(false); return }
       try {
-        const res = await fetch(`${TMDB}/movie/popular?api_key=${TMDB_KEY}&language=${lenguaje}&page=1`)
+        const res = await fetchTmdb(`${TMDB}/movie/popular?api_key=${TMDB_KEY}&language=${lenguaje}&page=1`)
         const d = await res.json()
         type Pop = { id: number; title: string; poster_path: string | null }
         const items: TrendingItem[] = ((d.results ?? []) as Pop[]).filter(m => m.poster_path).slice(0, 10).map(m => ({

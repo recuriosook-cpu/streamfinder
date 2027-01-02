@@ -35,7 +35,7 @@ async function tmdb(path) {
 async function topRatedMovies(pages = 13) {
   const out = []
   for (let p = 1; p <= pages; p++) {
-    const d = await tmdb(`/movie/top_rated?language=es-AR&page=${p}`)
+    const d = await tmdb(`/movie/top_rated?language=es-MX&page=${p}`)
     out.push(...(d.results ?? []))
     if ((d.total_pages ?? 0) < p + 1) break
   }
@@ -45,7 +45,7 @@ async function topRatedMovies(pages = 13) {
 async function topRatedTV(pages = 13) {
   const out = []
   for (let p = 1; p <= pages; p++) {
-    const d = await tmdb(`/tv/top_rated?language=es-AR&page=${p}`)
+    const d = await tmdb(`/tv/top_rated?language=es-MX&page=${p}`)
     out.push(...(d.results ?? []))
     if ((d.total_pages ?? 0) < p + 1) break
   }
@@ -55,7 +55,7 @@ async function topRatedTV(pages = 13) {
 async function discover(params, pages = 4) {
   const out = []
   for (let p = 1; p <= pages; p++) {
-    const d = await tmdb(`/discover/movie?language=es-AR&page=${p}&${params}`)
+    const d = await tmdb(`/discover/movie?language=es-MX&page=${p}&${params}`)
     out.push(...(d.results ?? []))
     if ((d.total_pages ?? 0) < p + 1) break
   }

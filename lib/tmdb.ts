@@ -1,3 +1,5 @@
+import { LATINO, fetchTmdb } from '@/lib/tmdb-castellano'
+
 const TMDB_API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY
 const BASE_URL = 'https://api.themoviedb.org/3'
 const IMAGE_BASE = 'https://image.tmdb.org/t/p'
@@ -36,7 +38,7 @@ type FetchOptions = {
    * pierde si hace esperar a la landing.
    */
   revalidate?: number
-  /** El idioma de TMDB (`idiomaTmdb`), si no es el castellano. */
+  /** El idioma de TMDB (`idiomaTmdb`), si no es el castellano latino. */
   language?: string
 }
 
@@ -47,11 +49,11 @@ async function tmdbFetch(
 ) {
   const url = new URL(`${BASE_URL}${endpoint}`)
   url.searchParams.set('api_key', TMDB_API_KEY!)
-  url.searchParams.set('language', options.language ?? 'es-AR')
+  url.searchParams.set('language', options.language ?? LATINO)
   for (const [k, v] of Object.entries(params)) {
     url.searchParams.set(k, v)
   }
-  const res = await fetch(url.toString(), {
+  const res = await fetchTmdb(url, {
     next: { revalidate: options.revalidate ?? DEFAULT_REVALIDATE },
   })
   if (!res.ok) throw new TMDBError(res.status)
@@ -100,7 +102,7 @@ export async function getTVDetails(id: number, language?: string) {
  * Una temporada con sus episodios (`/tv/{id}/season/{n}`). La ficha no los trae:
  * es un pedido aparte, que usa la página de temporada. Tira si no existe.
  */
-export async function getTVSeason(id: number, seasonNumber: number, language = 'es-AR') {
+export async function getTVSeason(id: number, seasonNumber: number, language = LATINO) {
   return tmdbFetch(`/tv/${id}/season/${seasonNumber}`, { language })
 }
 

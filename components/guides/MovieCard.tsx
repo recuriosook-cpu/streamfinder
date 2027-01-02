@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import Link from '@/components/Enlace'
 import { useIdioma } from '@/components/useIdioma'
 import { idiomaTmdb } from '@/lib/idioma'
@@ -30,7 +31,7 @@ export function MovieCard({ tmdbId, mediaType = 'movie' }: MovieCardProps) {
 
   useEffect(() => {
     if (!TMDB_KEY) { setLoading(false); return }
-    fetch(
+    fetchTmdb(
       `https://api.themoviedb.org/3/${mediaType}/${tmdbId}?api_key=${TMDB_KEY}&language=${idiomaTmdb(idioma)}`,
       { cache: 'force-cache' }
     )

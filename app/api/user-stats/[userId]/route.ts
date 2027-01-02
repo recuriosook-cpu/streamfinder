@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { createClient } from '@supabase/supabase-js'
 import { enforceRateLimit } from '@/lib/rate-limit'
 import { normalizarIdioma } from '@/lib/idioma'
@@ -154,9 +155,9 @@ type TMDBDetails = {
 /** Devuelve `null` ante cualquier fallo: un título que no responde se saltea. */
 async function tmdb(path: string): Promise<TMDBDetails | null> {
   try {
-    const res = await fetch(
+    const res = await fetchTmdb(
       `https://api.themoviedb.org/3${path}?api_key=${TMDB_KEY}` +
-        '&language=es-AR&append_to_response=credits',
+        '&language=es-MX&append_to_response=credits',
       { next: { revalidate: CACHE_SECONDS } }
     )
     return res.ok ? ((await res.json()) as TMDBDetails) : null

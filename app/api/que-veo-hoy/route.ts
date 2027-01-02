@@ -3,7 +3,7 @@ import { CORS_HEADERS, corsPreflight, jsonError } from '@/lib/community-api'
 import { getRequestUserId } from '@/lib/request-user'
 import { getAdminClient } from '@/lib/service-role'
 import { enforceRateLimit } from '@/lib/rate-limit'
-import { normalizarIdioma, paisDeFicha } from '@/lib/idioma'
+import { normalizarIdioma, paisDeFicha, pideTitulosDeEspana } from '@/lib/idioma'
 import {
   COMPANIAS,
   DURACIONES,
@@ -26,7 +26,7 @@ import {
  *       &ganas=reirme|emocionarme|asustarme|accion|intriga
  *       &duracion=corta|hasta2|larga|capitulo|sinApuro  (sin ella, sin apuro)
  *       &pais=AR (sin él, Argentina; en portugués, Brasil)
- *       &idioma=es|en|pt  &excluir=movie:1,tv:2  (lo mostrado hace poco)
+ *       &titulos=ES (los títulos de España)  &idioma=es|en|pt  &excluir=movie:1,tv:2  (lo mostrado hace poco)
  *
  * Con sesión (Bearer desde la app, cookie desde la web) usa sus plataformas y
  * lo que calificó; sin sesión, conocidas del país. Responde `{ resultados }`,
@@ -73,6 +73,7 @@ export async function GET(req: NextRequest) {
       duracion,
       pais,
       idioma,
+      espana: pideTitulosDeEspana(q),
       excluir,
     })
     return NextResponse.json(

@@ -1,4 +1,5 @@
 import { unstable_cache } from 'next/cache'
+import { fetchTmdb } from '@/lib/tmdb-castellano'
 import { idiomaTmdb, type Idioma } from '@/lib/idioma'
 
 /**
@@ -24,7 +25,7 @@ const pedirTitulos = unstable_cache(
     for (let i = 0; i < claves.length; i += TANDA) {
       await Promise.all(claves.slice(i, i + TANDA).map(async clave => {
         try {
-          const res = await fetch(
+          const res = await fetchTmdb(
             `https://api.themoviedb.org/3/${clave}?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}&language=${language}`,
             { cache: 'no-store', signal: AbortSignal.timeout(6000) },
           )

@@ -4,9 +4,24 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef } f
 import { COUNTRIES, DEFAULT_COUNTRY, getCountry, type Country } from '@/lib/countries'
 import { createClient } from '@/lib/supabase'
 import { usePathname } from 'next/navigation'
-import { idiomaDeRuta, paisDeFicha } from '@/lib/idioma'
+import { fijarTitulosDeEspana, idiomaDeRuta, paisDeFicha } from '@/lib/idioma'
 
 const LS_KEY = 'glynbox_country'
+/** '1' si el país guardado lo eligió la persona y no salió de la IP. */
+const LS_A_MANO = 'glynbox_country_manual'
+
+/**
+ * Los títulos van en español de España sólo si la persona eligió ese país: una
+ * IP de España no alcanza. Se llama antes de cambiar el país, para que lo que
+ * se vuelve a pedir por el cambio ya salga en el idioma que va.
+ */
+function anotarOrigen(code: string, aMano: boolean) {
+  fijarTitulosDeEspana(aMano && code === 'ES')
+  try {
+    if (aMano) localStorage.setItem(LS_A_MANO, '1')
+    else localStorage.removeItem(LS_A_MANO)
+  } catch { /* sin storage: vale para esta visita */ }
+}
 
 interface CountryCtx {
   country: string
@@ -42,7 +57,10 @@ export function CountryProvider({ children }: { children: React.ReactNode }) {
       // Lo guardado, de entrada: si no, hasta que responden la sesión y el
       // servidor se ve y se pide todo de Argentina.
       const saved = localStorage.getItem(LS_KEY)
-      if (valido(saved)) setCountryState(saved)
+      if (valido(saved)) {
+        fijarTitulosDeEspana(saved === 'ES' && localStorage.getItem(LS_A_MANO) === '1')
+        setCountryState(saved)
+      }
       const { data: { user } } = await supabase.auth.getUser()
 
       // Sin sesión y con un país ya guardado en este navegador (elegido o
@@ -57,11 +75,12 @@ export function CountryProvider({ children }: { children: React.ReactNode }) {
       // que la persona lo haya elegido a mano (ver /api/perfil/pais).
       try {
         const res = await fetch('/api/perfil/pais', { method: user ? 'POST' : 'GET' })
-        const { pais } = (await res.json()) as { pais?: string | null }
+        const { pais, origen } = (await res.json()) as { pais?: string | null; origen?: string | null }
         // Un país real que no está en COUNTRIES queda en el perfil para las
         // métricas, pero la página sigue con el guardado o el de por defecto:
         // no hay catálogo de streaming para mostrarle.
         if (valido(pais)) {
+          anotarOrigen(pais, origen === 'manual')
           setCountryState(pais)
           localStorage.setItem(LS_KEY, pais)
           return
@@ -80,6 +99,7 @@ export function CountryProvider({ children }: { children: React.ReactNode }) {
   const setCountry = useCallback(async (code: string) => {
     const de = actual.current
     if (de !== code) setCambio(c => ({ n: (c?.n ?? 0) + 1, de, a: code }))
+    anotarOrigen(code, true)
     setCountryState(code)
     localStorage.setItem(LS_KEY, code)
     const { data: { user } } = await supabase.auth.getUser()

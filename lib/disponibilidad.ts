@@ -1,6 +1,7 @@
 // SERVER-ONLY — lee y escribe con la service role.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { LATINO } from './tmdb-castellano'
 import { todasLasFilas } from './todas-las-filas'
 import type { Novedad } from './avisos-push'
 import { PLATAFORMA_SIN_NOMBRE } from './notification-content'
@@ -163,7 +164,7 @@ async function dejarPendientes(
     const n = nombres.get(k)!
     const ruta = `/${i.media_type}/${i.media_id}`
     const [es, en] = await Promise.all([
-      n.es ? null : tmdbJson<{ title?: string; name?: string }>(ruta, { language: 'es-AR' }),
+      n.es ? null : tmdbJson<{ title?: string; name?: string }>(ruta, { language: LATINO }),
       n.en ? null : tmdbJson<{ title?: string; name?: string }>(ruta, { language: 'en-US' }),
     ])
     n.es ??= (es?.title ?? es?.name)?.trim() || null

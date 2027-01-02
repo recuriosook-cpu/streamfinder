@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase'
 import { track } from '@/lib/analytics'
 import { useIdioma, useTr } from '@/components/useIdioma'
-import { tr, type Idioma } from '@/lib/idioma'
+import { paramTitulos, tr, type Idioma } from '@/lib/idioma'
 import { enPlataformaPt } from '@/lib/plataforma-pt'
 import { buildProviderUrl } from '@/lib/providers'
 import { useCountry } from '@/context/CountryContext'
@@ -138,7 +138,7 @@ export default function QueVeoHoy() {
         tipo: r.tipo, compania: r.compania, ganas: r.ganas, duracion: r.duracion, pais: country, idioma,
         excluir: Object.keys(mostradas()).slice(-60).join(','),
       })
-      const res = await fetch(`/api/que-veo-hoy?${qs}`, { cache: 'no-store' })
+      const res = await fetch(`/api/que-veo-hoy?${qs}${paramTitulos()}`, { cache: 'no-store' })
       if (!res.ok) throw new Error(`${res.status}`)
       const cuerpo = (await res.json()) as { resultados?: ResultadoQueVeoHoy[]; aviso?: AvisoQueVeoHoy | null }
       const encontradas = cuerpo.resultados ?? []

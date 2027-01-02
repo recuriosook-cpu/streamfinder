@@ -6,7 +6,7 @@ import {
   isKnownSlug,
   sharedCache,
 } from '@/lib/guias-api'
-import { normalizarIdioma } from '@/lib/idioma'
+import { normalizarIdioma, pideTitulosDeEspana } from '@/lib/idioma'
 import { enforceRateLimit } from '@/lib/rate-limit'
 
 /**
@@ -16,6 +16,7 @@ import { enforceRateLimit } from '@/lib/rate-limit'
  * eso, `lib/guides.ts` armaría un path con lo que venga en la URL.
  *
  * `?lang=pt` (o `idioma=pt`): en portugués, o en castellano si falta la traducción.
+ * `?titulos=ES`: con los títulos de España.
  */
 
 export const revalidate = 86_400
@@ -44,6 +45,7 @@ export async function GET(
     const guia = await buildDetail(
       slug,
       normalizarIdioma(req.nextUrl.searchParams.get('lang') ?? req.nextUrl.searchParams.get('idioma')),
+      pideTitulosDeEspana(req.nextUrl.searchParams),
     )
     if (!guia) {
       return NextResponse.json(
