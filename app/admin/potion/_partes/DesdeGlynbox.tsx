@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Loader2, MousePointerClick, Info } from 'lucide-react'
 import type { DescargarPotion, ToqueDescargar } from '@/lib/potion-descargar'
 import type { Jugador } from '@/lib/potion-tablero'
+import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
 import { numero, diaCorto, TablaDeslizable } from './piezas'
 
 /**
@@ -45,6 +46,7 @@ function cruzar(toques: ToqueDescargar[], reales: Jugador[]): Map<string, number
 
 export function DesdeGlynbox({ recarga, reales }: { recarga: unknown; reales: Jugador[] }) {
   const [datos, setDatos] = useState<DescargarPotion | null>(null)
+  const [recibidoEn, setRecibidoEn] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
@@ -52,6 +54,7 @@ export function DesdeGlynbox({ recarga, reales }: { recarga: unknown; reales: Ju
       const res = await fetch('/api/admin/potion/descargar', { cache: 'no-store' })
       if (!res.ok) throw new Error(`el servidor contestó ${res.status}`)
       setDatos(await res.json())
+      setRecibidoEn(Date.now())
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'error desconocido')
@@ -102,6 +105,7 @@ export function DesdeGlynbox({ recarga, reales }: { recarga: unknown; reales: Ju
       <p className="text-[11px] text-zinc-500 mb-3 sm:ml-10">
         Personas que tocaron &quot;Jugar&quot;, el banner o la tira de Potion. Por día de Argentina, más nuevo arriba.
       </p>
+      <div className="-mt-2 mb-3 sm:ml-10"><HoraCalculo calculadoEn={datos.calculadoEn} recibidoEn={recibidoEn} /></div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4 sm:ml-10">
         <div>
           <p className="text-[11px] font-semibold text-white">Tocaron (personas)</p>

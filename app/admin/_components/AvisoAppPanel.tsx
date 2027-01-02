@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Eye, Download, Globe, MinusCircle, Search, Smartphone } from 'lucide-react'
+import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
 import type { AvisoAppResumen } from '@/app/api/admin/aviso-app/route'
 import { VENTANAS, VENTANA_POR_DEFECTO, type Ventana } from '@/lib/metricas-ventanas'
 
@@ -49,6 +50,7 @@ function Tile({ icono, label, valor, detalle }: { icono: React.ReactNode; label:
 export function AvisoAppPanel({ recarga = 0 }: { recarga?: number }) {
   const [dias, setDias] = useState<Ventana>(VENTANA_POR_DEFECTO)
   const [datos, setDatos] = useState<AvisoAppResumen | null>(null)
+  const [recibidoEn, setRecibidoEn] = useState(0)
   const [cargando, setCargando] = useState(true)
 
   const cargar = useCallback(async (ventana: Ventana) => {
@@ -56,6 +58,7 @@ export function AvisoAppPanel({ recarga = 0 }: { recarga?: number }) {
     try {
       const r = await fetch(`/api/admin/aviso-app?dias=${ventana}`, { cache: 'no-store' })
       setDatos(r.ok ? ((await r.json()) as AvisoAppResumen) : null)
+      setRecibidoEn(Date.now())
     } catch {
       setDatos(null)
     } finally {
@@ -96,6 +99,7 @@ export function AvisoAppPanel({ recarga = 0 }: { recarga?: number }) {
         {' · '}se actualiza cada hora
       </p>
 
+      {datos && <div className="-mt-3 mb-5"><HoraCalculo calculadoEn={datos.calculadoEn} recibidoEn={recibidoEn} /></div>}
       {cargando ? (
         <div className="flex justify-center py-10"><Loader2 size={20} className="animate-spin text-[#FFFD02]" /></div>
       ) : !datos ? (

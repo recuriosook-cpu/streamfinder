@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { requireAdminClient } from '@/lib/service-role'
+import { precalculado, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/premium — la prueba de demanda "Glynbox Premium —
@@ -9,13 +10,13 @@ import { requireAdminClient } from '@/lib/service-role'
  * demanda)" de `/admin/metricas`.
  *
  * Todo en personas distintas (`user_id`, o `anon_id` si no tenía sesión),
- * sin bots, desde `DESDE`: el día del update que lo sacó. Los eventos y sus
+ * sin bots, desde el 14/12/2026: el día del update que lo sacó. Los eventos y sus
  * props están en `lib/analytics-events.ts` y en `src/lib/premium.ts` de
  * glynbox-mobile.
  *
- * Se lee la tabla directo, paginada: son cuatro eventos que salen sólo de una
- * tarjeta y una pantalla, muy pocas filas al lado de `page_view`. Si algún
- * día pesan, pasa a una función en la base como los otros bloques.
+ * Lo calcula la base cada hora (`admin_premium`,
+ * supabase-panel-sin-cortes-2027-01.sql) y acá se lee lo guardado. Hasta el
+ * 2/1/2027 se bajaban los eventos en cada visita y a veces se cortaba por tiempo.
  *
  * Los desgloses de "Avisame" (región, país, aparato) toman el primer
  * `premium_notify_me` de cada persona: la app lo manda una sola vez por
@@ -24,12 +25,6 @@ import { requireAdminClient } from '@/lib/service-role'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
-
-/** El update de la 1.0.27 con Premium: 14/12/2026, hora de Argentina. */
-const DESDE = '2026-12-14T00:00:00-03:00'
-
-const EVENTOS = ['premium_card_view', 'premium_screen_open', 'premium_notify_me', 'premium_dismiss'] as const
-type Evento = (typeof EVENTOS)[number]
 
 async function requireAdmin() {
   const cookieStore = await cookies()
@@ -71,13 +66,8 @@ export interface PremiumDemanda {
   /** Top 10 de países, de más a menos. */
   porPais: { pais: string; personas: number }[]
   porAparato: { ios: number; android: number; otro: number }
-}
-
-interface Fila {
-  name: Evento
-  user_id: string | null
-  anon_id: string
-  props: Record<string, unknown> | null
+  /** Cuándo se calculó. `null` si fue en vivo. */
+  calculadoEn: string | null
 }
 
 // ── GET ────────────────────────────────────────────────────────────────────
@@ -89,77 +79,21 @@ export async function GET() {
   const { admin, failure } = requireAdminClient('admin/premium')
   if (failure) return failure
 
-  const desde = new Date(DESDE).toISOString()
-  const filas: Fila[] = []
-  // Paginado: PostgREST corta en 1000 filas aunque se pida más.
-  for (let pagina = 0; ; pagina++) {
-    const { data, error } = await admin
-      .from('analytics_events')
-      .select('name, user_id, anon_id, props')
-      .in('name', EVENTOS as unknown as string[])
-      .eq('is_bot', false)
-      .gte('created_at', desde)
-      .order('id', { ascending: true })
-      .range(pagina * 1000, pagina * 1000 + 999)
-    if (error) {
-      console.error('[admin/premium]', error.message)
-      return NextResponse.json({ message: error.message }, { status: 500 })
-    }
-    filas.push(...((data ?? []) as Fila[]))
-    if (!data || data.length < 1000) break
+  const { data, error, calculadoEn } = await precalculado(admin, 'admin_premium', SIEMPRE_CACHE,
+    () => admin.rpc('admin_premium'))
+  if (error) {
+    console.error('[admin/premium]', error.message)
+    const falta = error.code === 'PGRST202'
+    return NextResponse.json(
+      { message: falta ? 'falta correr supabase-panel-sin-cortes-2027-01.sql en Supabase' : error.message },
+      { status: 500 },
+    )
   }
 
-  const personas: Record<Evento, Set<string>> = {
-    premium_card_view: new Set(),
-    premium_screen_open: new Set(),
-    premium_notify_me: new Set(),
-    premium_dismiss: new Set(),
-  }
-  // `premium_dismiss` trae `via`: "Ahora no" y atrás se cuentan por separado.
-  const atras = new Set<string>()
-  const porRegion = { latam: 0, resto: 0 }
-  const porAparato = { ios: 0, android: 0, otro: 0 }
-  const paises = new Map<string, number>()
-
-  for (const f of filas) {
-    const quien = f.user_id ?? f.anon_id
-    if (f.name === 'premium_dismiss' && f.props?.via !== 'ahora_no') {
-      atras.add(quien)
-      continue
-    }
-    const set = personas[f.name]
-    if (set.has(quien)) continue
-    set.add(quien)
-
-    if (f.name !== 'premium_notify_me') continue
-    const p = f.props ?? {}
-    if (p.region === 'latam') porRegion.latam++
-    else porRegion.resto++
-    const plataforma = String(p.plataforma ?? '')
-    if (plataforma === 'ios') porAparato.ios++
-    else if (plataforma === 'android') porAparato.android++
-    else porAparato.otro++
-    const pais = typeof p.pais === 'string' && p.pais ? p.pais : '—'
-    paises.set(pais, (paises.get(pais) ?? 0) + 1)
-  }
-
-  const abrieron = personas.premium_screen_open.size
-  const avisame = personas.premium_notify_me.size
-
-  const respuesta: PremiumDemanda = {
-    desde: DESDE,
-    vieronTarjeta: personas.premium_card_view.size,
-    abrieronPantalla: abrieron,
-    avisame,
-    ahoraNo: personas.premium_dismiss.size,
-    atras: atras.size,
-    pctAvisame: abrieron > 0 ? Math.round((avisame / abrieron) * 1000) / 10 : null,
-    porRegion,
-    porPais: [...paises.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .map(([pais, n]) => ({ pais, personas: n })),
-    porAparato,
-  }
-  return NextResponse.json(respuesta)
+  const d = data as Omit<PremiumDemanda, 'pctAvisame' | 'calculadoEn'>
+  return NextResponse.json({
+    ...d,
+    pctAvisame: d.abrieronPantalla > 0 ? Math.round((d.avisame / d.abrieronPantalla) * 1000) / 10 : null,
+    calculadoEn,
+  } satisfies PremiumDemanda)
 }

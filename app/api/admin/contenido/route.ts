@@ -3,7 +3,7 @@ import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { requireAdminClient } from '@/lib/service-role'
-import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
+import { precalculado, EN_VIVO, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/contenido?parte=semana|historico
@@ -111,7 +111,7 @@ const TTL = 60_000
 // ── Cálculo ────────────────────────────────────────────────────────────────
 
 async function porHoraDe(admin: SupabaseClient): Promise<ContenidoHistorico['porHora']> {
-  const { data, error } = await precalculado(admin, 'admin_actividad_por_hora:30', FRESCO_RAPIDO,
+  const { data, error } = await precalculado(admin, 'admin_actividad_por_hora:30', SIEMPRE_CACHE,
     () => admin.rpc('admin_actividad_por_hora', { p_dias: 30 }))
   if (error) {
     console.warn('[admin/contenido] admin_actividad_por_hora:', error.message)
@@ -123,7 +123,8 @@ async function porHoraDe(admin: SupabaseClient): Promise<ContenidoHistorico['por
 }
 
 async function buildSemana(admin: SupabaseClient): Promise<ContenidoSemana> {
-  const { data, error } = await admin.rpc('admin_contenido_semana')
+  const { data, error } = await precalculado(admin, 'admin_contenido_semana', EN_VIVO,
+    () => admin.rpc('admin_contenido_semana'))
   if (error) throw new Error(`admin_contenido_semana: ${error.message}`)
   const d = data as Omit<ContenidoSemana, 'generadoEn'>
   return { ...d, generadoEn: new Date().toISOString() }
@@ -131,7 +132,7 @@ async function buildSemana(admin: SupabaseClient): Promise<ContenidoSemana> {
 
 async function buildHistorico(admin: SupabaseClient): Promise<ContenidoHistorico> {
   const [tops, porHora] = await Promise.all([
-    precalculado(admin, 'admin_contenido_historico', FRESCO_RAPIDO,
+    precalculado(admin, 'admin_contenido_historico', SIEMPRE_CACHE,
       () => admin.rpc('admin_contenido_historico')),
     porHoraDe(admin),
   ])

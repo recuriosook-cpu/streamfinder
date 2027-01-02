@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
 import type { GrupoMailPrueba, MailPruebaResumen } from '@/app/api/admin/mail-prueba/route'
 
 /**
@@ -18,6 +19,7 @@ const fecha = (iso: string | null) =>
 
 export function MailPruebaPanel({ recarga = 0 }: { recarga?: number }) {
   const [datos, setDatos] = useState<MailPruebaResumen | null>(null)
+  const [recibidoEn, setRecibidoEn] = useState(0)
   const [cargando, setCargando] = useState(true)
 
   const cargar = useCallback(async () => {
@@ -25,6 +27,7 @@ export function MailPruebaPanel({ recarga = 0 }: { recarga?: number }) {
     try {
       const r = await fetch('/api/admin/mail-prueba', { cache: 'no-store' })
       setDatos(r.ok ? ((await r.json()) as MailPruebaResumen) : null)
+      setRecibidoEn(Date.now())
     } catch {
       setDatos(null)
     } finally {
@@ -73,6 +76,7 @@ export function MailPruebaPanel({ recarga = 0 }: { recarga?: number }) {
         {mail?.primerEnvio && <> · Envíos del {fecha(mail.primerEnvio)} al {fecha(mail.ultimoEnvio)}</>}
       </p>
 
+      {datos?.estado === 'ok' && <div className="-mt-3 mb-5"><HoraCalculo calculadoEn={datos.calculadoEn} recibidoEn={recibidoEn} /></div>}
       {cargando ? (
         <div className="flex justify-center py-10"><Loader2 size={20} className="animate-spin text-[#FFFD02]" /></div>
       ) : !datos || datos.estado === 'error' ? (

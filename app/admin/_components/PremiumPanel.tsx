@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import type { PremiumDemanda } from '@/app/api/admin/premium/route'
 import { Bloque, Cifra, numero } from '@/app/admin/_components/AppMedicionPanel'
+import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
 
 /**
  * "Glynbox Premium (prueba de demanda)": cuánta gente vio la tarjeta de la
@@ -58,6 +59,7 @@ function Sub({ titulo, children }: { titulo: string; children: React.ReactNode }
 
 export function PremiumPanel({ recarga }: { recarga: number }) {
   const [datos, setDatos] = useState<PremiumDemanda | null>(null)
+  const [recibidoEn, setRecibidoEn] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export function PremiumPanel({ recarga }: { recarga: number }) {
       .then(async res => {
         const json = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(json.message ?? `Error ${res.status}`)
-        if (vivo) { setDatos(json as PremiumDemanda); setError(null) }
+        if (vivo) { setDatos(json as PremiumDemanda); setRecibidoEn(Date.now()); setError(null) }
       })
       .catch(e => { if (vivo) setError(e instanceof Error ? e.message : 'No se pudo cargar') })
     return () => { vivo = false }
@@ -99,6 +101,7 @@ export function PremiumPanel({ recarga }: { recarga: number }) {
         </>
       }
     >
+      <div className="-mt-3 mb-5"><HoraCalculo calculadoEn={datos.calculadoEn} recibidoEn={recibidoEn} /></div>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Cifra label="Vieron la tarjeta" valor={numero(datos.vieronTarjeta)} detalle="inicio, perfil o Ajustes" />
         <Cifra

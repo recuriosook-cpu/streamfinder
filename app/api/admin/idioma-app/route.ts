@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { requireAdminClient } from '@/lib/service-role'
-import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
+import { precalculado, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/idioma-app — en qué idioma usan la app las instalaciones que
@@ -72,6 +72,8 @@ export interface IdiomaApp {
   desde: string | null
   /** Elecciones en Ajustes en la ventana, por idioma elegido. */
   cambios: { aEs: number; aEn: number; aPt?: number }
+  /** Cuándo se calculó. `null` si fue en vivo. */
+  calculadoEn: string | null
 }
 
 // ── GET ────────────────────────────────────────────────────────────────────
@@ -83,7 +85,7 @@ export async function GET() {
   const { admin, failure } = requireAdminClient('admin/idioma-app')
   if (failure) return failure
 
-  const { data, error } = await precalculado(admin, 'admin_idioma_app', FRESCO_RAPIDO,
+  const { data, error, calculadoEn } = await precalculado(admin, 'admin_idioma_app', SIEMPRE_CACHE,
     () => admin.rpc('admin_idioma_app'))
   if (error) {
     const falta = error.code === '42883' || error.code === 'PGRST202'
@@ -93,5 +95,5 @@ export async function GET() {
       { status: 500 }
     )
   }
-  return NextResponse.json(data as IdiomaApp)
+  return NextResponse.json({ ...(data as Omit<IdiomaApp, 'calculadoEn'>), calculadoEn } satisfies IdiomaApp)
 }

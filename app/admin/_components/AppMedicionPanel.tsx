@@ -9,6 +9,7 @@ import type {
   Provisional,
   VistosPlataforma,
 } from '@/app/api/admin/app-medicion/route'
+import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
 
 /**
  * Lo nuevo de la app: embudo de onboarding por flujo, notificaciones y modo
@@ -338,6 +339,7 @@ function Embudo({ flujo }: { flujo: EmbudoOnboarding }) {
 
 export function AppMedicionPanel({ recarga }: { recarga: number }) {
   const [datos, setDatos] = useState<MedicionApp | null>(null)
+  const [recibidoEn, setRecibidoEn] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -346,7 +348,7 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
       .then(async res => {
         const json = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(json.message ?? `Error ${res.status}`)
-        if (vivo) { setDatos(json as MedicionApp); setError(null) }
+        if (vivo) { setDatos(json as MedicionApp); setRecibidoEn(Date.now()); setError(null) }
       })
       .catch(e => { if (vivo) setError(e instanceof Error ? e.message : 'No se pudo cargar') })
     return () => { vivo = false }
@@ -375,6 +377,7 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
         titulo="Embudo de onboarding"
         subtitulo="Personas (instalaciones o navegadores) que vieron cada paso, por flujo. Los flujos viejos aparecen mientras sigan llegando datos (últimos 30 días)."
       >
+        <div className="-mt-3 mb-5"><HoraCalculo calculadoEn={datos.calculadoEn} recibidoEn={recibidoEn} /></div>
         <div className="space-y-4">
           {onboarding.map(f => <Embudo key={f.clave} flujo={f} />)}
         </div>

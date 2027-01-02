@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import type { EstrenosMetricas } from '@/app/api/admin/estrenos/route'
 import { Bloque, Cifra, numero } from '@/app/admin/_components/AppMedicionPanel'
+import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
 
 /** Visitas a `/estrenos` y toques de "Bajar la app". Datos: `/api/admin/estrenos`. */
 
@@ -11,6 +12,7 @@ const pct = (n: number, de: number) => (de > 0 ? `${(Math.round((n / de) * 1000)
 
 export function EstrenosPanel({ recarga }: { recarga: number }) {
   const [datos, setDatos] = useState<EstrenosMetricas | null>(null)
+  const [recibidoEn, setRecibidoEn] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [ventana, setVentana] = useState<'d7' | 'd30'>('d7')
 
@@ -20,7 +22,7 @@ export function EstrenosPanel({ recarga }: { recarga: number }) {
       .then(async res => {
         const json = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(json.message ?? `Error ${res.status}`)
-        if (vivo) { setDatos(json as EstrenosMetricas); setError(null) }
+        if (vivo) { setDatos(json as EstrenosMetricas); setRecibidoEn(Date.now()); setError(null) }
       })
       .catch(e => { if (vivo) setError(e instanceof Error ? e.message : 'No se pudo cargar') })
     return () => { vivo = false }
@@ -40,6 +42,7 @@ export function EstrenosPanel({ recarga }: { recarga: number }) {
       titulo="Estrenos de la semana"
       subtitulo={<>Visitas de personas a /estrenos y sus páginas, y quiénes tocaron “Bajar la app” ahí. Sin bots ni tus aparatos.</>}
     >
+      <div className="-mt-3 mb-5"><HoraCalculo calculadoEn={datos.calculadoEn} recibidoEn={recibidoEn} /></div>
       <div className="flex gap-2 mb-4">
         {(['d7', 'd30'] as const).map(k => (
           <button

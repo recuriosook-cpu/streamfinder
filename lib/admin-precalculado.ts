@@ -32,7 +32,8 @@ export interface Precalculado {
 
 /**
  * Desde el 29/10 los crons corren cada hora (las de hoy a las :10, usuarios a
- * las :30) y retención cinco veces al día fuera del pico (7:45 a 19:45 UTC):
+ * las :30; desde el 2/1/2027 cada grupo pesado tiene el suyo,
+ * supabase-panel-sin-cortes-2027-01.sql) y retención cinco veces al día fuera del pico (7:45 a 19:45 UTC):
  * cada 10 minutos saturaban la base del plan Free (supabase-crons-escalonados-2026-10.sql).
  * Desde el 22/12 retención también va cada hora, partida en tres corridas
  * (supabase-metricas-cache-2026-12.sql).
@@ -50,6 +51,11 @@ export const FRESCO_LENTO = 16 * 60
  * muestra la hora de `calculadoEn`.
  */
 export const SIEMPRE_CACHE = Number.POSITIVE_INFINITY
+/**
+ * Siempre en vivo; lo guardado es sólo el respaldo si la consulta falla. Para
+ * lo del Resumen que tiene que ser de ahora y casi siempre entra en tiempo.
+ */
+export const EN_VIVO = 0
 
 export async function precalculado(
   admin: SupabaseClient,

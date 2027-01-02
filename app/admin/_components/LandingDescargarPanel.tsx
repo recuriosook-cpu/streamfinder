@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, ExternalLink, Globe, UserPlus, Eye, Clock, Files } from 'lucide-react'
 import { DISPOSITIVO_LABEL } from '@/lib/device'
+import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
 import type { DescargarResumen, PasoEmbudo } from '@/app/api/admin/descargar/route'
 import { VENTANAS, VENTANA_POR_DEFECTO, type Ventana } from '@/lib/metricas-ventanas'
 
@@ -122,6 +123,7 @@ function Tile({
 export function LandingDescargarPanel({ recarga = 0 }: { recarga?: number }) {
   const [dias, setDias] = useState<Ventana>(VENTANA_POR_DEFECTO)
   const [datos, setDatos] = useState<DescargarResumen | null>(null)
+  const [recibidoEn, setRecibidoEn] = useState(0)
   const [cargando, setCargando] = useState(true)
 
   const cargar = useCallback(async (ventana: Ventana) => {
@@ -129,6 +131,7 @@ export function LandingDescargarPanel({ recarga = 0 }: { recarga?: number }) {
     try {
       const r = await fetch(`/api/admin/descargar?dias=${ventana}`, { cache: 'no-store' })
       setDatos(r.ok ? ((await r.json()) as DescargarResumen) : null)
+      setRecibidoEn(Date.now())
     } catch {
       setDatos(null)
     } finally {
@@ -175,6 +178,7 @@ export function LandingDescargarPanel({ recarga = 0 }: { recarga?: number }) {
         {datos?.desde && <> · medimos desde el {new Date(datos.desde).toLocaleDateString('es-AR')}</>}
       </p>
 
+      {datos?.disponible && <div className="-mt-3 mb-5"><HoraCalculo calculadoEn={datos.calculadoEn} recibidoEn={recibidoEn} /></div>}
       {cargando ? (
         <div className="flex justify-center py-10">
           <Loader2 size={20} className="animate-spin text-[#FFFD02]" />

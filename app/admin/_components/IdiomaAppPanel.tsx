@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import type { ConteoIdioma, IdiomaApp } from '@/app/api/admin/idioma-app/route'
 import { Bloque, Cifra, numero } from '@/app/admin/_components/AppMedicionPanel'
+import { HoraCalculo } from '@/app/admin/_components/HoraCalculo'
 
 /**
  * "Idioma de la app": cuántas instalaciones la usan en castellano, en inglés y en
@@ -25,6 +26,7 @@ function Detalle({ c, conDato }: { c: ConteoIdioma; conDato: number }) {
 
 export function IdiomaAppPanel({ recarga }: { recarga: number }) {
   const [datos, setDatos] = useState<IdiomaApp | null>(null)
+  const [recibidoEn, setRecibidoEn] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function IdiomaAppPanel({ recarga }: { recarga: number }) {
       .then(async res => {
         const json = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(json.message ?? `Error ${res.status}`)
-        if (vivo) { setDatos(json as IdiomaApp); setError(null) }
+        if (vivo) { setDatos(json as IdiomaApp); setRecibidoEn(Date.now()); setError(null) }
       })
       .catch(e => { if (vivo) setError(e instanceof Error ? e.message : 'No se pudo cargar') })
     return () => { vivo = false }
@@ -71,6 +73,7 @@ export function IdiomaAppPanel({ recarga }: { recarga: number }) {
         </>
       }
     >
+      <div className="-mt-3 mb-5"><HoraCalculo calculadoEn={datos.calculadoEn} recibidoEn={recibidoEn} /></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Cifra label="Castellano" valor={numero(datos.es.total)} detalle={<Detalle c={datos.es} conDato={conDato} />} />
         <Cifra label="Inglés" valor={numero(datos.en.total)} detalle={<Detalle c={datos.en} conDato={conDato} />} />

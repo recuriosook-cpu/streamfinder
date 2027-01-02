@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { requireAdminClient } from '@/lib/service-role'
-import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
+import { precalculado, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/mail-prueba — bloque "Prueba mail-1" de `/admin/metricas`.
@@ -61,6 +61,8 @@ export interface MailPruebaResumen {
   prueba: string
   estado: 'ok' | 'sin_migracion' | 'sin_asignar' | 'error'
   grupos: GrupoMailPrueba[]
+  /** Cuándo se calculó. `null` si fue en vivo. */
+  calculadoEn: string | null
 }
 
 function faltaLaMigracion(error: { code?: string; message?: string } | null): boolean {
@@ -77,11 +79,11 @@ export async function GET() {
   const { admin, failure } = requireAdminClient('admin/mail-prueba')
   if (failure) return failure
 
-  const salida: MailPruebaResumen = { prueba: PRUEBA, estado: 'ok', grupos: [] }
+  const salida: MailPruebaResumen = { prueba: PRUEBA, estado: 'ok', grupos: [], calculadoEn: null }
   // La deja calculada pg_cron cada hora (supabase-panel-rapido-2026-11.sql,
   // con la prueba escrita ahí: si cambia PRUEBA, cambiar también la clave del
-  // precálculo). Sin fila fresca, en vivo.
-  const { data, error } = await precalculado(admin, `mail_prueba_resultado:${PRUEBA}`, FRESCO_RAPIDO,
+  // precálculo). En vivo sólo si no hay fila.
+  const { data, error, calculadoEn } = await precalculado(admin, `mail_prueba_resultado:${PRUEBA}`, SIEMPRE_CACHE,
     () => admin.rpc('mail_prueba_resultado', { p_prueba: PRUEBA }))
   if (faltaLaMigracion(error)) return NextResponse.json({ ...salida, estado: 'sin_migracion' })
   if (error) {
@@ -89,6 +91,7 @@ export async function GET() {
     return NextResponse.json({ ...salida, estado: 'error' })
   }
 
+  salida.calculadoEn = calculadoEn
   const n = (v: unknown) => Number(v) || 0
   salida.grupos = ((data ?? []) as Record<string, unknown>[]).map(r => ({
     grupo: r.grupo === 'mail' ? 'mail' : 'control',

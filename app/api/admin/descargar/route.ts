@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAdminClient } from '@/lib/service-role'
-import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
+import { precalculado, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 import { DISPOSITIVOS, esDispositivo, type Dispositivo } from '@/lib/device'
 import {
   VENTANA_POR_DEFECTO,
@@ -175,6 +174,8 @@ export interface DescargarResumen {
   }
 
   porDispositivo: FilaDispositivo[]
+  /** Cuándo lo calculó la base. `null` si fue en vivo o no hay datos. */
+  calculadoEn: string | null
   generadoEn: string
 }
 
@@ -209,48 +210,6 @@ interface FilaDispositivoSql {
 
 // ── Ayudas ─────────────────────────────────────────────────────────────────
 
-/**
- * Altas atribuidas a la landing en la ventana: usuarios distintos, en total y
- * por el aparato con el que vieron la landing. Ver el encabezado.
- */
-async function contarRegistros(
-  admin: SupabaseClient,
-  dias: Ventana,
-): Promise<{ total: number; porDispositivo: Map<string, number> } | null> {
-  const desde = new Date(Date.now() - dias * 86400_000).toISOString()
-  // Paginado: PostgREST corta en 1000 filas aunque se pida más con `.limit`.
-  const data: { user_id: string | null; anon_id: string; props: Record<string, unknown> | null }[] = []
-  for (let pagina = 0; ; pagina++) {
-    const { data: filas, error } = await admin
-      .from('analytics_events')
-      .select('user_id, anon_id, props')
-      .eq('name', 'signup_completed')
-      .eq('is_bot', false)
-      .eq('props->>origen_registro', 'descargar')
-      .gte('created_at', desde)
-      .order('id', { ascending: true })
-      .range(pagina * 1000, pagina * 1000 + 999)
-
-    if (error) {
-      console.error('[admin/descargar] conteo de registros falló:', error.message)
-      return null
-    }
-    data.push(...((filas ?? []) as typeof data))
-    if (!filas || filas.length < 1000) break
-  }
-
-  const vistos = new Set<string>()
-  const porDispositivo = new Map<string, number>()
-  for (const f of data) {
-    const quien = f.user_id ?? f.anon_id
-    if (vistos.has(quien)) continue
-    vistos.add(quien)
-    const aparato = String(f.props?.origen_dispositivo ?? 'desconocido')
-    porDispositivo.set(aparato, (porDispositivo.get(aparato) ?? 0) + 1)
-  }
-  return { total: vistos.size, porDispositivo }
-}
-
 function porcentaje(parte: number, total: number): number | null {
   if (total <= 0) return null
   return Math.round((parte / total) * 1000) / 10
@@ -265,6 +224,7 @@ function vacio(dias: Ventana, motivo: 'sin_migracion' | 'sin_datos' | 'error'): 
     embudo: { pasos: [], aPlayStore: 0, aAppStore: 0, aWeb: 0, registrosSobreWebPct: null },
     sesion: { segundosPromedio: null, vistasPromedio: null },
     porDispositivo: [],
+    calculadoEn: null,
     generadoEn: new Date().toISOString(),
   }
 }
@@ -298,15 +258,18 @@ export async function GET(req: NextRequest) {
 
   // Las dos funciones recorren todas las sesiones marcadas antes de aplicar
   // la ventana, y con el tráfico del 23/10 se pasaban de los 8 segundos de la
-  // service role. Las deja calculadas pg_cron (`supabase-rendimiento-2026-10.sql`);
-  // sin fila fresca, en vivo como antes.
-  const [resumenRes, dispositivosRes, altas] = await Promise.all([
-    precalculado(admin, `analytics_descargar_resumen:${dias}`, FRESCO_RAPIDO,
+  // service role. Las deja calculadas pg_cron cada hora; en vivo sólo si no hay fila.
+  const [resumenRes, dispositivosRes, altasRes] = await Promise.all([
+    precalculado(admin, `analytics_descargar_resumen:${dias}`, SIEMPRE_CACHE,
       () => admin.rpc('analytics_descargar_resumen', { p_dias: dias })),
-    precalculado(admin, `analytics_descargar_dispositivos:${dias}`, FRESCO_RAPIDO,
+    precalculado(admin, `analytics_descargar_dispositivos:${dias}`, SIEMPRE_CACHE,
       () => admin.rpc('analytics_descargar_dispositivos', { p_dias: dias })),
-    contarRegistros(admin, dias),
+    // Usuarios distintos, en total y por el aparato con el que vieron la landing.
+    precalculado(admin, `admin_descargar_registros:${dias}`, SIEMPRE_CACHE,
+      () => admin.rpc('admin_descargar_registros', { p_dias: dias })),
   ])
+  if (altasRes.error) console.error('[admin/descargar] admin_descargar_registros:', altasRes.error.message)
+  const altas = altasRes.data as { total: number; porDispositivo: Record<string, number> } | null
 
   if (faltaLaMigracion(resumenRes.error) || faltaLaMigracion(dispositivosRes.error)) {
     console.warn('[admin/descargar] falta correr supabase-analytics-descargar.sql')
@@ -392,7 +355,7 @@ export async function GET(req: NextRequest) {
       aAppStore: appD,
       aWeb: webD,
       clicks: clicksD,
-      registros: altas ? (altas.porDispositivo.get(dispositivo) ?? 0) : Number(f?.registros ?? 0),
+      registros: altas ? (altas.porDispositivo[dispositivo] ?? 0) : Number(f?.registros ?? 0),
       conversionPct: porcentaje(clicksD, visitasD),
     }
   })
@@ -424,6 +387,7 @@ export async function GET(req: NextRequest) {
       vistasPromedio:   fila.vistas_promedio   === null ? null : Number(fila.vistas_promedio),
     },
     porDispositivo,
+    calculadoEn: resumenRes.calculadoEn,
     generadoEn: new Date().toISOString(),
   }
 

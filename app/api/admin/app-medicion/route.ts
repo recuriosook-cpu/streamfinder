@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAdminClient } from '@/lib/service-role'
-import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
+import { precalculado, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/app-medicion — lo nuevo de la app en `/admin/metricas`.
@@ -104,6 +104,8 @@ export interface Provisional {
 }
 
 export interface MedicionApp {
+  /** Cuándo se calculó. `null` si fue en vivo. */
+  calculadoEn: string | null
   onboarding: EmbudoOnboarding[]
   notificaciones: {
     permisoDesde: string | null
@@ -527,9 +529,9 @@ export async function GET() {
 
   try {
     const [conteos, porUsuario, uso, perfiles, ...apagadosPor] = await Promise.all([
-      precalculado(admin, 'admin_app_medicion', FRESCO_RAPIDO, () => admin.rpc('admin_app_medicion')),
+      precalculado(admin, 'admin_app_medicion', SIEMPRE_CACHE, () => admin.rpc('admin_app_medicion')),
       tokens(admin),
-      precalculado(admin, 'admin_app_uso', FRESCO_RAPIDO, () => admin.rpc('admin_app_uso')),
+      precalculado(admin, 'admin_app_uso', SIEMPRE_CACHE, () => admin.rpc('admin_app_uso')),
       admin.from('profiles').select('id', { count: 'exact', head: true }),
       ...INTERRUPTORES.map(i => apagados(admin, i.clave)),
     ])
@@ -545,6 +547,7 @@ export async function GET() {
     const fila = (uso.data as { activas: number; con_sesion: number; desde: string | null }[] | null)?.[0]
 
     const medicion: MedicionApp = {
+      calculadoEn: conteos.calculadoEn,
       onboarding: embudos(sql.onboarding ?? []),
       notificaciones: {
         permisoDesde: sql.notificaciones.desde,

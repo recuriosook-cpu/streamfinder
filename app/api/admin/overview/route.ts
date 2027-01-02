@@ -8,7 +8,7 @@ import { ALL_PLATFORMS, LOGOS_TMDB } from '@/lib/providers'
 import { normalizeSavedPlatforms } from '@/lib/onboarding'
 import { nombresDeProveedores } from '@/lib/nombres-plataformas'
 import { leerMedicionDesde } from '@/lib/analytics-medicion'
-import { precalculado, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
+import { precalculado, EN_VIVO, FRESCO_RAPIDO } from '@/lib/admin-precalculado'
 
 /**
  * GET /api/admin/overview
@@ -279,7 +279,8 @@ interface Conteos {
 }
 
 async function fetchConteos(admin: SupabaseClient): Promise<Conteos> {
-  const { data, error } = await admin.rpc('admin_overview_conteos')
+  const { data, error } = await precalculado(admin, 'admin_overview_conteos', EN_VIVO,
+    () => admin.rpc('admin_overview_conteos'))
   if (error) throw new Error(`admin_overview_conteos: ${error.message}`)
   return data as Conteos
 }

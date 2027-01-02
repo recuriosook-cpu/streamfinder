@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { precalculado, SIEMPRE_CACHE } from '@/lib/admin-precalculado'
 
 /**
  * Cuántas personas tocaron Potion Bottle en glynbox.com/descargar, por día
@@ -28,14 +29,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * Se descarta el navegador entero, no sólo el evento. Cuántos se fueron por
  * cada motivo va en `descartados`.
  *
- * Lee `analytics_events` directo: este evento no está en la lista de masivos
+ * Los toques y el resumen de cada navegador los deja la base cada hora
+ * (`admin_potion_descargar`, supabase-panel-sin-cortes-2027-01.sql). Este evento no está en la lista de masivos
  * de `analytics_limpiar`, así que se guarda 60 días y alcanza para la ventana.
  */
 
 const ZONA = 'America/Argentina/Buenos_Aires'
 const DIAS = 30
-const PAGINA = 1000
-const DUENO = 'Ferlageok'
 
 /**
  * Corridas de pruebas automáticas contra producción de antes de que el sitio
@@ -104,6 +104,8 @@ export interface DescargarPotion {
   medidoDesde: string | null
   /** El primer día de los 30. */
   inicioVentana: string
+  /** Cuándo lo calculó la base. `null` si fue en vivo. */
+  calculadoEn: string | null
   generadoEn: string
 }
 
@@ -117,51 +119,25 @@ interface Fila {
 
 type Motivo = 'automaticas' | 'admin' | 'propios'
 
-/**
- * Por qué no cuenta cada navegador que tocó. Mira toda su historia, no sólo
- * los toques: el admin y la marca `propio` pueden estar en otro evento.
- */
-async function descartar(admin: SupabaseClient, filas: Fila[]): Promise<Map<string, Motivo> | { error: string }> {
+/** Un navegador que tocó, resumido de toda su historia y no sólo de los toques. */
+interface Navegador {
+  anon_id: string
+  desde: string
+  hasta: string
+  /** Abrió `/admin` o usó la cuenta del dueño. */
+  admin: boolean
+  /** Tiene la marca `propio` en algún evento. */
+  propio: boolean
+}
+
+/** Por qué no cuenta cada navegador que tocó. */
+function descartar(navegadores: Navegador[]): Map<string, Motivo> {
   const motivos = new Map<string, Motivo>()
-  const anons = [...new Set(filas.map(f => f.anon_id).filter((a): a is string => !!a))]
-  for (const a of anons) if (APARATOS_PROPIOS.has(a)) motivos.set(a, 'propios')
-  for (const f of filas) if (f.anon_id && f.props?.propio === true) motivos.set(f.anon_id, 'propios')
-
-  const { data: perfil } = await admin.from('profiles').select('id').eq('username', DUENO).maybeSingle()
-  const duenoId = (perfil as { id: string } | null)?.id ?? null
-  for (const f of filas) if (f.anon_id && duenoId && f.user_id === duenoId) motivos.set(f.anon_id, 'admin')
-
-  type Ev = { anon_id: string; created_at: string; user_id: string | null; path: string | null; props: { propio?: boolean } | null }
-  const eventos: Ev[] = []
-  for (let i = 0; i < anons.length; i += 100) {
-    const lote = anons.slice(i, i + 100)
-    for (let pagina = 0; ; pagina++) {
-      const { data, error } = await admin.from('analytics_events')
-        .select('anon_id, created_at, user_id, path, props')
-        .in('anon_id', lote)
-        .order('created_at', { ascending: true })
-        .range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)
-      if (error) return { error: error.message }
-      eventos.push(...((data ?? []) as Ev[]))
-      if (!data || data.length < PAGINA) break
-    }
-  }
-
-  const rango = new Map<string, [string, string]>()
-  for (const e of eventos) {
-    const r = rango.get(e.anon_id)
-    if (!r) rango.set(e.anon_id, [e.created_at, e.created_at])
-    else { if (e.created_at < r[0]) r[0] = e.created_at; if (e.created_at > r[1]) r[1] = e.created_at }
-    if ((e.path ?? '').startsWith('/admin') || (duenoId && e.user_id === duenoId)) {
-      if (!motivos.has(e.anon_id) || motivos.get(e.anon_id) === 'propios') motivos.set(e.anon_id, 'admin')
-    } else if (e.props?.propio === true && !motivos.has(e.anon_id)) {
-      motivos.set(e.anon_id, 'propios')
-    }
-  }
-  for (const [a, [desde, hasta]] of rango) {
-    if (motivos.has(a)) continue
-    const d = Date.parse(desde), h = Date.parse(hasta)
-    if (PRUEBAS_AUTOMATICAS.some(p => d >= Date.parse(p.desde) && h <= Date.parse(p.hasta))) motivos.set(a, 'automaticas')
+  for (const n of navegadores) {
+    const d = Date.parse(n.desde), h = Date.parse(n.hasta)
+    if (n.admin) motivos.set(n.anon_id, 'admin')
+    else if (n.propio || APARATOS_PROPIOS.has(n.anon_id)) motivos.set(n.anon_id, 'propios')
+    else if (PRUEBAS_AUTOMATICAS.some(p => d >= Date.parse(p.desde) && h <= Date.parse(p.hasta))) motivos.set(n.anon_id, 'automaticas')
   }
   return motivos
 }
@@ -178,35 +154,17 @@ function diaAnterior(dia: string): string {
 export async function contarDescargarPotion(admin: SupabaseClient): Promise<DescargarPotion> {
   const vacio: DescargarPotion = {
     disponible: false, descartados: { automaticas: 0, admin: 0, propios: 0 }, quedan: 0, toques: [], dias: [], ventana: { android: 0, ios: 0, desktop: 0, total: 0 },
-    medidoDesde: null, inicioVentana: '', generadoEn: new Date().toISOString(),
+    medidoDesde: null, inicioVentana: '', calculadoEn: null, generadoEn: new Date().toISOString(),
   }
 
-  // Un día de colchón para la zona: se recorta por día de Argentina abajo.
-  const desdeIso = new Date(Date.now() - (DIAS + 1) * 86_400_000).toISOString()
-
-  const filas: Fila[] = []
-  for (let pagina = 0; ; pagina++) {
-    const { data, error } = await admin
-      .from('analytics_events')
-      .select('created_at, user_id, anon_id, country, props')
-      .eq('name', 'descargar_potion_clicked')
-      .gte('created_at', desdeIso)
-      .or('is_bot.is.null,is_bot.eq.false')
-      .order('created_at', { ascending: true })
-      .range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)
-    if (error) {
-      console.error('[admin/potion/descargar] la consulta falló:', error.message)
-      return vacio
-    }
-    filas.push(...((data ?? []) as Fila[]))
-    if (!data || data.length < PAGINA) break
-  }
-
-  const motivos = await descartar(admin, filas)
-  if (!(motivos instanceof Map)) {
-    console.error('[admin/potion/descargar] no se pudo revisar quién descartar:', motivos.error)
+  const { data, error, calculadoEn } = await precalculado(admin, 'admin_potion_descargar', SIEMPRE_CACHE,
+    () => admin.rpc('admin_potion_descargar'))
+  if (error) {
+    console.error('[admin/potion/descargar] la consulta falló:', error.message)
     return vacio
   }
+  const { filas, navegadores } = data as { filas: Fila[]; navegadores: Navegador[] }
+  const motivos = descartar(navegadores)
   const descartadosEnVentana: Record<Motivo, Set<string>> = { automaticas: new Set(), admin: new Set(), propios: new Set() }
   const toques = new Map<string, ToqueDescargar>()
 
@@ -274,6 +232,7 @@ export async function contarDescargarPotion(admin: SupabaseClient): Promise<Desc
     },
     medidoDesde,
     inicioVentana: primero,
+    calculadoEn,
     generadoEn: new Date().toISOString(),
   }
   return resultado
