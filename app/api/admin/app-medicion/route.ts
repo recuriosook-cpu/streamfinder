@@ -143,7 +143,22 @@ export interface MedicionApp {
     vistos: AnuncioVistos[]
     /** Todos los lugares juntos, por plataforma. */
     vistosTotal: { android: VistosPlataforma; ios: VistosPlataforma }
+    /** Qué hicieron con el anuncio del modo deslizar. `null` si falta correr `supabase-panel-anuncio-deslizar-2027-01.sql`. */
+    enDeslizar: AnuncioEnDeslizar[] | null
   }
+}
+
+/** El anuncio del modo deslizar en una plataforma, últimos 30 días. */
+export interface AnuncioEnDeslizar {
+  plataforma: 'android' | 'ios'
+  vistos: number
+  pasaron: number
+  /** De los que pasaron, cuántos con el botón "Pasar". */
+  conBoton: number
+  /** Cerraron el modo deslizar con el anuncio arriba. */
+  salieron: number
+  /** Salieron sobre vistos. */
+  pctSalieron: number | null
 }
 
 /** Vistos contra cargados de un lugar en una plataforma, desde `vistosDesde`. */
@@ -216,6 +231,8 @@ interface Sql {
     /** Faltan si no se corrió `supabase-panel-ad-visto-2026-11.sql`. */
     vistosDesde?: string | null
     vistos?: { ubicacion: string; plataforma: string; cargados: number; vistos: number; reusados: number }[]
+    /** Falta si no se corrió `supabase-panel-anuncio-deslizar-2027-01.sql`. */
+    enDeslizar?: { plataforma: string; vistos: number; pasaron: number; con_boton: number; salieron: number }[]
   }
 }
 
@@ -398,6 +415,9 @@ const LUGARES: Record<string, string> = {
   guia: 'Guías (después del 5.º título, y del 12.º en las largas)',
   comunidad: 'Comunidad',
   perfil: 'Perfil',
+  'modo-deslizar': 'Modo deslizar (tarjetas 8, 14, 20 y después cada 18)',
+  noticia: 'Noticia (después del 2.º párrafo)',
+  'que-ver': 'Qué ver (entre plataformas y Descubrir)',
 }
 
 /**
@@ -459,6 +479,21 @@ function anuncios(d: Sql['anuncios']): MedicionApp['anuncios'] {
     vistosDesde: d.vistosDesde ?? null,
     vistos,
     vistosTotal: { android: plataforma(null, 'android'), ios: plataforma(null, 'ios') },
+    enDeslizar: d.enDeslizar
+      ? (['android', 'ios'] as const).map(p => {
+          const f = d.enDeslizar?.find(x => x.plataforma === p)
+          const vistos = Number(f?.vistos ?? 0)
+          const salieron = Number(f?.salieron ?? 0)
+          return {
+            plataforma: p,
+            vistos,
+            pasaron: Number(f?.pasaron ?? 0),
+            conBoton: Number(f?.con_boton ?? 0),
+            salieron,
+            pctSalieron: pct(salieron, vistos),
+          }
+        })
+      : null,
   }
 }
 

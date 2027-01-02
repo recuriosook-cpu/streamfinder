@@ -191,6 +191,51 @@ function TablaVistos({ an }: { an: MedicionApp['anuncios'] }) {
   )
 }
 
+/** Si el anuncio del modo deslizar espanta: cuántos lo pasaron y cuántos se fueron ahí. */
+function TablaEnDeslizar({ filas }: { filas: MedicionApp['anuncios']['enDeslizar'] }) {
+  return (
+    <div className="mt-6">
+      <p className="text-xs font-semibold text-white mb-1">El anuncio del modo deslizar</p>
+      {!filas ? (
+        <p className="text-xs text-[#A0A0B0] py-3">Falta correr supabase-panel-anuncio-deslizar-2027-01.sql.</p>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-[11px] uppercase tracking-wide text-[#A0A0B0] border-b border-[#2A2A3A]">
+                  <th className="text-left font-medium py-2 pr-3">Sistema</th>
+                  <th className="text-right font-medium py-2 px-2">Vistos</th>
+                  <th className="text-right font-medium py-2 px-2">Lo pasaron</th>
+                  <th className="text-right font-medium py-2 px-2">Con el botón</th>
+                  <th className="text-right font-medium py-2 px-2">Salieron ahí</th>
+                  <th className="text-right font-medium py-2 pl-2">% salieron</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map(f => (
+                  <tr key={f.plataforma} className="border-b border-[#2A2A3A]/60 last:border-0">
+                    <td className="py-2 pr-3 text-white">{f.plataforma === 'ios' ? 'iOS' : 'Android'}</td>
+                    <td className="py-2 px-2 text-right tabular-nums text-zinc-400">{numero(f.vistos)}</td>
+                    <td className="py-2 px-2 text-right tabular-nums text-white font-semibold">{numero(f.pasaron)}</td>
+                    <td className="py-2 px-2 text-right tabular-nums text-zinc-400">{numero(f.conBoton)}</td>
+                    <td className="py-2 px-2 text-right tabular-nums text-white font-semibold">{numero(f.salieron)}</td>
+                    <td className="py-2 pl-2 text-right tabular-nums text-emerald-400 font-semibold">{pct(f.pctSalieron)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[10px] text-[#A0A0B0] mt-3 leading-relaxed">
+            Últimos 30 días, en veces y no en personas. Salieron ahí = cerraron el modo deslizar con el anuncio en
+            pantalla. Los vistos que no lo pasaron ni salieron son, sobre todo, los que cerraron la app en ese momento.
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
 /** Una barra horizontal: el ancho es el porcentaje sobre el primer paso. */
 function Barra({ valor }: { valor: number | null }) {
   return (
@@ -415,6 +460,7 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
         </p>
 
         <TablaVistos an={an} />
+        <TablaEnDeslizar filas={an.enDeslizar} />
       </Bloque>
     </>
   )

@@ -287,6 +287,13 @@ export const EVENT_NAMES = [
    * La app lo mandaba desde antes; acá se acepta desde el 28/12/2026.
    */
   'ad_click',
+  /**
+   * Sólo de la app: el anuncio del modo deslizar. `ad_pasado` = lo pasó
+   * (`via`: 'deslizar' | 'boton'); `ad_salida` = cerró el modo deslizar con el
+   * anuncio arriba. props: { plataforma, version, ubicacion, via? }.
+   */
+  'ad_pasado',
+  'ad_salida',
 
   // ── Permiso de notificaciones, sólo de la app ───────────────────────
   //
