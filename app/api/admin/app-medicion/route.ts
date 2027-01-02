@@ -128,6 +128,8 @@ export interface MedicionApp {
     acciones: { accion: string; nombre: string; veces: number; pct: number | null }[]
     deshechas: number
   }
+  /** El carrusel "Listas de [nombre]". `null` si falta correr `supabase-panel-listas-perfil-2027-01.sql`. */
+  listasPerfil: ListasPerfil[] | null
   anuncios: {
     /** El primer `ad_cargado` con ubicación de la ventana. */
     desde: string | null
@@ -146,6 +148,19 @@ export interface MedicionApp {
     /** Qué hicieron con el anuncio del modo deslizar. `null` si falta correr `supabase-panel-anuncio-deslizar-2027-01.sql`. */
     enDeslizar: AnuncioEnDeslizar[] | null
   }
+}
+
+/** El carrusel de listas del perfil, propio o ajeno, últimos 30 días. */
+export interface ListasPerfil {
+  propio: boolean
+  vistas: number
+  personas: number
+  /** Toques en una lista, en "Ver todas" y en "Creá tu primera lista". */
+  listas: number
+  verTodas: number
+  crear: number
+  /** Personas que tocaron algo, sobre las que lo vieron. */
+  pctTocaron: number | null
 }
 
 /** El anuncio del modo deslizar en una plataforma, últimos 30 días. */
@@ -222,6 +237,10 @@ interface Sql {
     totalAcciones: number
     deshechas: number
   }
+  /** Falta si no se corrió `supabase-panel-listas-perfil-2027-01.sql`. */
+  listasPerfil?: {
+    propio: boolean; vistas: number; personas: number; listas: number; ver_todas: number; crear: number; tocaron: number
+  }[]
   /** Últimos 30 días. */
   anuncios: {
     desde: string | null
@@ -414,7 +433,7 @@ const LUGARES: Record<string, string> = {
   lista: 'Detalle de una lista',
   guia: 'Guías (después del 5.º título, y del 12.º en las largas)',
   comunidad: 'Comunidad',
-  perfil: 'Perfil',
+  perfil: 'Perfil (entre Actividad reciente y Para ver; al pie hasta la 1.0.31)',
   'modo-deslizar': 'Modo deslizar (tarjetas 8, 14, 20 y después cada 18)',
   noticia: 'Noticia (después del 2.º párrafo)',
   'que-ver': 'Qué ver (entre plataformas y Descubrir)',
@@ -549,6 +568,15 @@ export async function GET() {
         })),
       },
       deslizar: deslizar(sql.deslizar),
+      listasPerfil: sql.listasPerfil?.map(l => ({
+        propio: l.propio,
+        vistas: Number(l.vistas),
+        personas: Number(l.personas),
+        listas: Number(l.listas),
+        verTodas: Number(l.ver_todas),
+        crear: Number(l.crear),
+        pctTocaron: pct(Number(l.tocaron), Number(l.personas)),
+      })) ?? null,
       anuncios: anuncios(sql.anuncios),
     }
     return NextResponse.json(medicion)

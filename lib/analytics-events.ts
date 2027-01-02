@@ -431,6 +431,14 @@ export const EVENT_NAMES = [
    */
   'compartir_hecho',
 
+  /**
+   * Sólo de la app (1.0.32): el carrusel "Listas de [nombre]" del perfil. Se vio
+   * (una vez por perfil cada media hora) o se tocó. props: { perfil_propio }; el
+   * toque suma { destino: 'lista' | 'ver-todas' | 'crear', lugar }.
+   */
+  'perfil_listas_visto',
+  'perfil_listas_toque',
+
   // ── Gente con tu gusto (web y app, 2026-10) ─────────────────────────────
 
   /** Se vio el carrusel de Comunidad con gente. props: { personas } */

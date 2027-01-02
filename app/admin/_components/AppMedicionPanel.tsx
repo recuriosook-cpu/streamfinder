@@ -236,6 +236,46 @@ function TablaEnDeslizar({ filas }: { filas: MedicionApp['anuncios']['enDeslizar
   )
 }
 
+function TablaListasPerfil({ filas }: { filas: MedicionApp['listasPerfil'] }) {
+  if (!filas) return <p className="text-xs text-[#A0A0B0] py-3">Falta correr supabase-panel-listas-perfil-2027-01.sql.</p>
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-[11px] uppercase tracking-wide text-[#A0A0B0] border-b border-[#2A2A3A]">
+              <th className="text-left font-medium py-2 pr-3">Perfil</th>
+              <th className="text-right font-medium py-2 px-2">Vistas</th>
+              <th className="text-right font-medium py-2 px-2">Personas</th>
+              <th className="text-right font-medium py-2 px-2">Una lista</th>
+              <th className="text-right font-medium py-2 px-2">“Ver todas”</th>
+              <th className="text-right font-medium py-2 px-2">“Creá tu primera”</th>
+              <th className="text-right font-medium py-2 pl-2">% tocaron</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(f => (
+              <tr key={String(f.propio)} className="border-b border-[#2A2A3A]/60 last:border-0">
+                <td className="py-2 pr-3 text-white">{f.propio ? 'El propio' : 'De otros'}</td>
+                <td className="py-2 px-2 text-right tabular-nums text-white font-semibold">{numero(f.vistas)}</td>
+                <td className="py-2 px-2 text-right tabular-nums text-zinc-400">{numero(f.personas)}</td>
+                <td className="py-2 px-2 text-right tabular-nums text-zinc-300">{numero(f.listas)}</td>
+                <td className="py-2 px-2 text-right tabular-nums text-zinc-300">{numero(f.verTodas)}</td>
+                <td className="py-2 px-2 text-right tabular-nums text-zinc-300">{numero(f.crear)}</td>
+                <td className="py-2 pl-2 text-right tabular-nums text-emerald-400 font-semibold">{pct(f.pctTocaron)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[10px] text-[#A0A0B0] mt-3 leading-relaxed">
+        Vista = un segundo en pantalla, una por perfil cada media hora. % tocaron = personas que tocaron algo sobre las
+        que lo vieron. Llega desde la app 1.0.32.
+      </p>
+    </>
+  )
+}
+
 /** Una barra horizontal: el ancho es el porcentaje sobre el primer paso. */
 function Barra({ valor }: { valor: number | null }) {
   return (
@@ -327,7 +367,7 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
     )
   }
 
-  const { onboarding, notificaciones: n, deslizar: d, anuncios: an } = datos
+  const { onboarding, notificaciones: n, deslizar: d, anuncios: an, listasPerfil } = datos
 
   return (
     <>
@@ -423,6 +463,10 @@ export function AppMedicionPanel({ recarga }: { recarga: number }) {
             </p>
           </>
         )}
+      </Bloque>
+
+      <Bloque titulo="Listas en el perfil" subtitulo="El carrusel “Listas de [nombre]” · últimos 30 días">
+        <TablaListasPerfil filas={listasPerfil} />
       </Bloque>
 
       <Bloque
